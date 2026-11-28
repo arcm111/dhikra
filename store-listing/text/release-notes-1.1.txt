@@ -1,0 +1,20 @@
+<en-US>
+• A clearer main view: what to do now, what's next, and what's left unfinished
+• Progress by day, week, month and year
+• The day now runs from Fajr to Fajr; finish a section even after midnight
+• Program tab: swipe between prayer times, tap Edit to change it
+• Hijri calendar, and a Reminders collection (Quran reminders can start mid-ayah)
+• Share and import programs, favourites and texts as Dhikra files
+• Clearer prayer card and widgets with a live countdown
+• Many fixes and refinements
+</en-US>
+<ar>
+• واجهة رئيسية أوضح: ما عليك الآن، وما يليه، وما لم يكتمل بعد
+• التقدّم يوميًا وأسبوعيًا وشهريًا وسنويًا
+• اليوم من الفجر إلى الفجر؛ أكمل القسم ولو بعد منتصف الليل
+• تبويب البرنامج: اسحب بين أوقات الصلاة، واضغط «تعديل» لتغييره
+• تقويم هجري، ومجموعة «تذكيرات» (يبدأ تذكير القرآن من أي كلمة)
+• شارك البرامج والمفضلة والنصوص واستوردها بملفات ذكرى
+• بطاقة صلاة وودجات أوضح مع عدّ تنازلي مباشر
+• إصلاحات وتحسينات كثيرة
+</ar>
