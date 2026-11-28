@@ -98,10 +98,10 @@ fun TimelineRow(
     content: @Composable () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    // A section all done: its line turns gold from end to end, like its circles.
-    val gold = LocalSectionComplete.current
-    val reached = if (gold) LocalDhikraPalette.current.done else scheme.primary
-    val pending = if (gold) reached else scheme.outlineVariant
+    // A section all done: its line green from end to end, like its circles.
+    val whole = LocalSectionComplete.current
+    val reached = scheme.primary
+    val pending = if (whole) reached else scheme.outlineVariant
     val top by animateColorAsState(
         targetValue = if (segments.topReached) reached else pending,
         animationSpec = tween(450),
@@ -153,9 +153,9 @@ fun TimelineRow(
 @Composable
 fun StepNode(number: Int, state: StepState, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
-    // The whole section done: its circles turn gold, like everything finished in the app.
-    val gold = LocalSectionComplete.current
-    val tone = if (gold) LocalDhikraPalette.current.done else scheme.primary
+    // Done steps' circles in the app's green (as their cards).
+    val gold = false
+    val tone = scheme.primary
     // To do: a light green disc with the step's number; done: filled green with a check.
     val container by animateColorAsState(
         targetValue = when (state) {

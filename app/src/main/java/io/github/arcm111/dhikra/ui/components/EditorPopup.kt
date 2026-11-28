@@ -1,5 +1,13 @@
 package io.github.arcm111.dhikra.ui.components
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -56,39 +64,48 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.github.arcm111.dhikra.R
 
+/** A button of an [EditorPopup]'s footer, before its cancel and save: adding a step... */
+class PopupAction(
+    val label: String,
+    val icon: ImageVector? = null,
+    val enabled: Boolean = true,
+    val onClick: () -> Unit,
+)
+
 /**
- * The editors' popup: a card over the screen (not the whole screen) with a compact header — its
+ * The app's popups: a card over the screen (not the whole screen) with a compact header — its
  * [title], [headerActions] and a close button — the [content] (which scrolls; see [PopupBody]) and a
- * footer with cancel and save. Closing it in any way (the close button, back, a tap outside it)
- * while [dirty] asks first whether to discard the changes; [footerStart] shows next to the buttons.
+ * footer of buttons sharing its whole width, divided by lines: the [actions], cancel, and save
+ * ([onSave]; without it, cancel alone reads "close"). Closing it in any way (the close button,
+ * back, a tap outside it) while [dirty] asks first whether to discard the changes.
  */
 @Composable
 fun EditorPopup(
     title: @Composable () -> Unit,
     onDismiss: () -> Unit,
-    onSave: () -> Unit,
+    onSave: (() -> Unit)?,
     modifier: Modifier = Modifier,
     /** Whether something was changed: closing then asks first, and saving is offered. */
     dirty: Boolean = true,
     saveEnabled: Boolean = true,
+    /** Saving is only offered once something changed ([dirty]); not for a confirmation (importing...). */
+    saveNeedsChange: Boolean = true,
     saveLabel: String = stringResource(R.string.save),
-    /** The colour of the thin strip at the top of the card: what is edited (a collection's accent...). */
+    /** What is edited (a collection's, a section's colour): the header's tint. */
     accent: Color = MaterialTheme.colorScheme.primary,
     headerActions: @Composable RowScope.() -> Unit = {},
-    footerStart: @Composable RowScope.() -> Unit = {},
+    actions: List<PopupAction> = emptyList(),
     /** Something kept at the bottom, over the buttons, while the body scrolls (a search field...). */
     bottomBar: (@Composable ColumnScope.() -> Unit)? = null,
     /** A dot on the save button while [dirty]: there are unsaved changes. */
     unsavedDot: Boolean = false,
-    /** The header's colour, when not the soft tint of [accent]. */
-    barColor: Color? = null,
     /** More of the header, under the title row and as wide as the card (a section's time...). */
     headerExtra: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    // The header and the footer on a soft tint of what is edited, set apart from the white body.
+    // The header on a soft tint of what is edited, the same for every popup, set apart from the body.
     val scheme = MaterialTheme.colorScheme
-    val bars = barColor ?: accent.copy(alpha = 0.08f).compositeOver(scheme.surfaceContainerLow)
+    val bars = accent.copy(alpha = 0.10f).compositeOver(scheme.surfaceContainerLow)
     // The footer a light grey, a shade deeper than the body; the body a shade deeper than its white cards.
     val footer = scheme.surfaceContainerHigh
     val line = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
@@ -142,27 +159,38 @@ fun EditorPopup(
                         if (bottomBar != null) {
                             Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp), content = bottomBar)
                         }
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) { footerStart() }
-                            TextButton(onClick = close) { Text(stringResource(R.string.cancel)) }
-                            Spacer(Modifier.width(4.dp))
-                            Box {
-                                Button(onClick = onSave, enabled = saveEnabled && dirty) { Text(saveLabel) }
-                                if (unsavedDot && dirty) {
-                                    Box(
-                                        Modifier
-                                            .align(Alignment.TopEnd)
-                                            .size(12.dp)
-                                            .clip(CircleShape)
-                                            .background(footer)
-                                            .padding(2.dp)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.tertiary),
-                                    )
-                                }
+                        if (bottomBar != null) HorizontalDivider(Modifier.padding(top = 12.dp), color = line)
+                        // The buttons share the footer's whole width, divided by lines.
+                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = FooterHeight)) {
+                            actions.forEach { action ->
+                                FooterCell(
+                                    label = action.label,
+                                    icon = action.icon,
+                                    enabled = action.enabled,
+                                    ink = scheme.primary,
+                                    onClick = action.onClick,
+                                )
+                                VerticalDivider(color = line)
+                            }
+                            FooterCell(
+                                label = stringResource(if (onSave == null) R.string.close else R.string.cancel),
+                                icon = Icons.Filled.Close,
+                                ink = scheme.onSurfaceVariant,
+                                bold = false,
+                                onClick = close,
+                            )
+                            if (onSave != null) {
+                                VerticalDivider(color = line)
+                                val canSave = saveEnabled && (dirty || !saveNeedsChange)
+                                FooterCell(
+                                    label = saveLabel,
+                                    icon = Icons.Filled.Check,
+                                    enabled = canSave,
+                                    ink = scheme.onPrimary,
+                                    fill = scheme.primary,
+                                    dot = unsavedDot && dirty,
+                                    onClick = onSave,
+                                )
                             }
                         }
                     }
@@ -185,13 +213,85 @@ fun EditorPopup(
     }
 }
 
-/** An [EditorPopup]'s title: one line, with an optional smaller line under it. */
+private val FooterHeight = 54.dp
+
+/** A button of the footer: as wide as the others, as tall as the footer; [fill] for the main one. */
 @Composable
-fun EditorPopupTitle(title: String, subtitle: String? = null, subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
-    Column {
-        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (!subtitle.isNullOrBlank()) {
-            Text(subtitle, style = MaterialTheme.typography.labelMedium, color = subtitleColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun RowScope.FooterCell(
+    label: String,
+    icon: ImageVector?,
+    ink: Color,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    fill: Color? = null,
+    bold: Boolean = true,
+    dot: Boolean = false,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val background = when {
+        fill == null -> Color.Transparent
+        enabled -> fill
+        else -> scheme.onSurface.copy(alpha = 0.10f)
+    }
+    val color = when {
+        !enabled -> scheme.onSurface.copy(alpha = 0.38f)
+        else -> ink
+    }
+    Row(
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxHeight()
+            .background(background)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) {
+            Icon(icon, null, tint = color, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Medium,
+            color = color,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+        if (dot) {
+            Spacer(Modifier.width(6.dp))
+            Box(Modifier.size(8.dp).clip(CircleShape).background(scheme.tertiaryContainer))
+        }
+    }
+}
+
+/**
+ * An [EditorPopup]'s title, the same in every popup: an optional [icon] in a disc of [tint], then
+ * one line, with an optional smaller line under it.
+ */
+@Composable
+fun EditorPopupTitle(
+    title: String,
+    subtitle: String? = null,
+    subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    icon: ImageVector? = null,
+    tint: Color = MaterialTheme.colorScheme.primary,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) {
+            Box(
+                Modifier.size(38.dp).clip(CircleShape).background(tint.copy(alpha = 0.16f).compositeOver(MaterialTheme.colorScheme.surfaceContainerLowest)),
+                contentAlignment = Alignment.Center,
+            ) { Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp)) }
+            Spacer(Modifier.width(12.dp))
+        }
+        Column {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!subtitle.isNullOrBlank()) {
+                Text(subtitle, style = MaterialTheme.typography.labelMedium, color = subtitleColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }

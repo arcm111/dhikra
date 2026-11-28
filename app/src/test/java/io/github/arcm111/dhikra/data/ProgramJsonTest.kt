@@ -158,12 +158,41 @@ class ProgramJsonTest {
         assertEquals(ItemType.DHIKR, items[0].type)
         assertEquals(33, items[0].count)
         assertEquals("سبحان الله", library.entry(items[0].entryId)?.text)
-        assertEquals("البخاري • صحيح", library.entry(items[1].entryId)?.description)
+        // A hadith is a message now, with its source.
+        assertEquals(ItemType.NOTICE, items[1].type)
+        assertEquals("نص\nالبخاري • صحيح", items[1].text)
         assertEquals("صلاة الضحى", items[2].text)
         assertEquals(ItemType.DUA, items[3].type) // unknown types fall back to dua
-        assertEquals(3, library.entries.size)
+        assertEquals(2, library.entries.size)
         assertTrue(items.all { it.id.isNotBlank() })
         assertNull(program.sections.single().reminderMinutes)
+    }
+
+    @Test
+    fun decode_turnsHadithsIntoMessages() {
+        val json = """
+            {"format":"dhikra.program","version":4,"name":"x",
+             "library":[
+               {"id":"h1","type":"hadith","title":"فضل","text":"قال ﷺ","description":"مسلم"},
+               {"id":"h2","type":"hadith","text":"حديث آخر"},
+               {"id":"d1","type":"dua","text":"اللهم"}],
+             "groups":[
+               {"id":"gh","type":"hadith","title":"أحاديث","items":[{"entry":"h1"},{"entry":"h2"}]},
+               {"id":"gd","type":"dua","title":"أدعية","items":[{"entry":"d1"},{"entry":"h2"}]}],
+             "sections":[{"title":"s","items":[
+               {"id":"a","type":"hadith","entry":"h1","note":"ملاحظة"},
+               {"id":"b","type":"hadith","group":"gh"},
+               {"id":"c","type":"dua","group":"gd"}]}]}
+        """.trimIndent()
+        val (program, library) = ProgramJson.decode(json)
+        val items = program.sections.single().items
+        assertEquals(listOf(ItemType.NOTICE, ItemType.NOTICE, ItemType.DUA), items.map { it.type })
+        assertEquals(NoticeKind.INFO, items[0].kind)
+        assertEquals("فضل:\nقال ﷺ\nمسلم\nملاحظة", items[0].text)
+        assertEquals("أحاديث:\n\nفضل:\nقال ﷺ\nمسلم\n\nحديث آخر", items[1].text)
+        assertEquals(listOf("d1"), library.entries.map { it.id })
+        assertEquals(listOf("gd"), library.groups.map { it.id })
+        assertEquals(listOf("d1"), library.group("gd")?.items?.map { it.entryId })
     }
 
     @Test

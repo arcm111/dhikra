@@ -1,5 +1,6 @@
 package io.github.arcm111.dhikra.ui
 
+import io.github.arcm111.dhikra.data.ProgramDay
 import android.app.Application
 import android.net.Uri
 import androidx.annotation.StringRes
@@ -32,6 +33,14 @@ import io.github.arcm111.dhikra.data.QuranDatabase
 import io.github.arcm111.dhikra.data.QuranLookup
 import io.github.arcm111.dhikra.data.ReminderSound
 import io.github.arcm111.dhikra.data.newId
+import io.github.arcm111.dhikra.data.ProgramSummary
+import io.github.arcm111.dhikra.data.DhikraContent
+import io.github.arcm111.dhikra.data.DhikraFile
+import io.github.arcm111.dhikra.data.DhikraKind
+import io.github.arcm111.dhikra.data.ImportReview
+import io.github.arcm111.dhikra.ui.library.collectionName
+import io.github.arcm111.dhikra.reminder.InspirationReminders
+import io.github.arcm111.dhikra.data.isCompleteIn
 import io.github.arcm111.dhikra.reminder.ReminderScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -59,11 +68,20 @@ data class UiState(
     /** All the user's programs, [program] included; they share the [library]. */
     val programs: List<Program> = emptyList(),
     val library: Library = Library(),
+    /** The other programs' own libraries, by program id (each program has its own). */
+    val libraries: Map<String, Library> = emptyMap(),
     /** The program as displayed, with every step's library text filled in. */
     val schedule: Program = Program(name = ""),
+    /** The day whose program is followed: today, or the day before taken up again ([followingPast]). */
     val day: String = "",
-    /** itemId -> repetitions completed today. */
+    /** itemId -> repetitions completed on [day]. */
     val progress: Map<String, Int> = emptyMap(),
+    /** The real today (`yyyy-MM-dd`), whatever [day] is followed. */
+    val today: String = "",
+    /** Today's progress while an earlier [day] is followed: the daily counter always counts today. */
+    val todayProgress: Map<String, Int> = emptyMap(),
+    /** Sections of yesterday's program left unfinished, offered to be taken up again (0: nothing to offer). */
+    val yesterdayLeft: Int = 0,
     /** itemId -> learned reading speed in letters per second. */
     val speeds: Map<String, Float> = emptyMap(),
     val defaultSpeed: Float = ProgramRepository.DEFAULT_LETTERS_PER_SECOND,
@@ -71,8 +89,8 @@ data class UiState(
     val selectedSectionId: String? = null,
     /** The section whose time of day it currently is. */
     val nowSectionId: String? = null,
-    /** A program waiting for the user to confirm its import. */
-    val pendingImport: ProgramBundle? = null,
+    /** A file read and checked, waiting for the user to confirm its import. */
+    val pendingImport: ImportReview? = null,
     /** Today's prayer times in the city the user picked; null until a city is picked. */
     val prayerTimes: PrayerTimetable? = null,
     /** How the prayer times are calculated (method, Asr school, minutes added). */
@@ -81,6 +99,9 @@ data class UiState(
     val sectionSound: ReminderSound = ReminderSound.Default,
     /** The alert of each of the five prayers. */
     val prayerAlerts: Map<Prayer, PrayerAlert> = emptyMap(),
+    /** The reminder before a prayer's time ends (its sections unfinished), and its sound. */
+    val prayerEndReminder: Boolean = true,
+    val prayerEndSound: ReminderSound = ReminderSound.Default,
     /** A section to show in the section view at once (a reminder was tapped); cleared once shown. */
     val openSectionRequest: String? = null,
     /** The floating counter's size, a share of its default. */
@@ -96,11 +117,17 @@ data class UiState(
     /** The library texts and groups marked as favourites, see [Favourites]. */
     val favourites: List<String> = emptyList(),
 ) {
-    /** Today's count of [entryId] on the daily counter. */
-    fun counterCount(entryId: String): Int = progress[DailyCounter.key(entryId)] ?: 0
+    /** Whether yesterday's program is being followed again, rather than today's. */
+    val followingPast: Boolean get() = today.isNotEmpty() && day.isNotEmpty() && day != today
 
-    /** What is stored: every program, the one being followed and the library. */
-    val store: ProgramStore get() = ProgramStore(programs.ifEmpty { listOf(program) }, program.id, library)
+    /** Today's count of [entryId] on the daily counter (today's, even while yesterday is followed). */
+    fun counterCount(entryId: String): Int = (if (followingPast) todayProgress else progress)[DailyCounter.key(entryId)] ?: 0
+
+    /** What is stored: every program with its own library, the one being followed. */
+    val store: ProgramStore get() = ProgramStore(programs.ifEmpty { listOf(program) }, program.id, library, libraries)
+
+    /** The programs reading [library]: only the one followed, each program having its own library. */
+    val libraryReaders: List<Program> get() = listOf(program)
 
     /** Repetitions done today; for a group, how many of its texts are done. */
     fun doneCount(item: ProgramItem): Int =
@@ -112,6 +139,15 @@ data class UiState(
     /** The reading speed of the daily counter of [entryId]. */
     fun counterSpeed(entryId: String): Float = speeds[ReadingSpeeds.counterKey(entryId)] ?: defaultSpeed
     fun completedIn(section: ProgramSection): Int = section.trackableItems.count(::isComplete)
+
+    /**
+     * Whether anything of [section] was counted on [day]: a repetition, a text of a group, a step
+     * marked done (its steps' progress is kept under their ids, a group's texts as "<step id>/…").
+     */
+    fun hasProgress(section: ProgramSection): Boolean {
+        val ids = section.items.mapTo(mutableSetOf()) { it.id.substringBefore('/') }
+        return progress.any { (key, count) -> count > 0 && key.substringBefore('/') in ids }
+    }
 }
 
 sealed interface UiEvent {
@@ -143,7 +179,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             CounterStore.changes.collect { if (it == CounterStore.Source.OUTSIDE) reloadFromStorage() }
         }
         viewModelScope.launch {
-            val today = ProgramRepository.today()
+            val today = ProgramDay.today(getApplication())
             val loaded = withContext(Dispatchers.IO) {
                 val store = repository.load()
                 val timetable = repository.loadPrayerCity()?.let { prayerSource.timetable(it, today) }
@@ -152,8 +188,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     program = store.active,
                     programs = store.programs,
                     library = store.library,
+                    libraries = store.libraries,
                     schedule = store.active.resolvedWith(store.library).withPrayerTimes(timetable),
                     day = today,
+                    today = today,
                     progress = repository.loadProgress(today),
                     speeds = repository.loadSpeeds(),
                     defaultSpeed = repository.loadDefaultSpeed(),
@@ -163,13 +201,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     prayerTimes = timetable,
                     sectionSound = repository.loadSectionSound(),
                     prayerAlerts = repository.loadPrayerAlerts(),
+                    prayerEndReminder = repository.loadPrayerEndReminder(),
+                    prayerEndSound = repository.loadPrayerEndSound(),
                     prayerSettings = repository.loadPrayerSettings(),
                     counters = repository.loadCounters(),
                     favourites = repository.loadFavourites(),
-                    askCity = timetable == null && repository.loadPrayerCity() == null && !repository.loadCityAsked(),
-                )
+                    // The prayer times follow the city: it is asked for until one is chosen.
+                    askCity = repository.loadPrayerCity() == null,
+                ).let { it.copy(yesterdayLeft = yesterdayLeft(store, today)) }
             }
-            val now = currentSectionByTime(loaded.schedule)
+            val now = currentSectionByTime(loaded.schedule, loaded.prayerTimes?.at(Prayer.FAJR))
             val selected = pendingSectionSelection?.takeIf { loaded.program.section(it) != null } ?: now
             _state.update {
                 loaded.copy(
@@ -219,31 +260,140 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * Called whenever the app comes back to the foreground. Resets the counters when a new day has
-     * started, and opens the section of the current time of day when that time slot changed since
-     * it was last shown, so a manual choice is kept while the slot lasts.
+     * Called whenever the app comes back to the foreground (and before each count). Starts the new
+     * day's program when its day has begun (at الفجر, see [ProgramDay]) and follows the current
+     * time slot ([UiState.nowSectionId]), but never moves the section view by itself: a section
+     * coming due while the app is in use does not take the user away from what they are reading.
+     *
+     * [inUse]: a count is being made, or a section is open. The day turning then does not cut it
+     * short: the day just over stays followed (as yesterday's program taken up again, with the way
+     * back to today), its progress kept, until the user goes back to today.
      */
-    fun refreshDay() {
+    fun refreshDay(inUse: Boolean = false) {
+        @Suppress("NAME_SHADOWING") val inUse = inUse || sectionOpen
         val current = _state.value
         if (current.loading) return
-        val today = ProgramRepository.today()
+        val today = ProgramDay.today(getApplication())
+        if (current.followingPast) {
+            // The day just over stays only while its section is still being read; out of it, today's.
+            if (!inUse || current.today != today) backToToday()
+            return
+        }
         val newDay = current.day != today
+        if (newDay && inUse) {
+            // The day ended mid-section: it goes on, followed as the day before.
+            val todayProgress = repository.loadProgress(today)
+            _state.update { it.copy(today = today, todayProgress = todayProgress, yesterdayLeft = 0) }
+            return
+        }
         // A new day has its own prayer times, and the sections tied to them move with them.
         val prayerTimes = if (newDay) current.prayerTimes?.let { t -> prayerSource.timetable(t.city.id, today) } else current.prayerTimes
         val schedule = if (newDay) current.program.resolvedWith(current.library).withPrayerTimes(prayerTimes) else current.schedule
-        val now = currentSectionByTime(schedule)
+        val now = currentSectionByTime(schedule, prayerTimes?.at(Prayer.FAJR))
         if (!newDay && now == current.nowSectionId) return
         _state.update {
             it.copy(
                 day = today,
+                today = today,
                 progress = if (newDay) emptyMap() else it.progress,
                 prayerTimes = prayerTimes,
                 schedule = schedule,
                 nowSectionId = now,
-                selectedSectionId = now ?: it.selectedSectionId,
+                // The day just over, if left unfinished, can be taken up again.
+                yesterdayLeft = if (newDay) unfinishedSections(current.schedule, current.progress) else it.yesterdayLeft,
             )
         }
     }
+
+    /** A section is open (the section view): see [refreshDay]. */
+    private var sectionOpen = false
+
+    fun setSectionOpen(open: Boolean) {
+        sectionOpen = open
+        // Leaving the section that went on past the day's end: on to today's program.
+        if (!open) refreshDay()
+    }
+
+    // ---------------------------------------------------------------- Yesterday
+
+    /**
+     * Takes up yesterday's program again: its sections at yesterday's times, its progress to go on
+     * with. The daily counter keeps counting today. Over when [backToToday] is called, or at midnight.
+     */
+    fun continuePreviousDay() {
+        val current = _state.value
+        if (current.loading || current.followingPast) return
+        val today = ProgramDay.today(getApplication())
+        val yesterday = ProgramRepository.dayBefore(today)
+        viewModelScope.launch {
+            val (progress, timetable) = withContext(Dispatchers.IO) {
+                repository.loadProgress(yesterday) to current.prayerTimes?.let { prayerSource.timetable(it.city.id, yesterday) }
+            }
+            _state.update {
+                val schedule = it.program.resolvedWith(it.library).withPrayerTimes(timetable ?: it.prayerTimes)
+                it.copy(
+                    day = yesterday,
+                    today = today,
+                    todayProgress = it.progress,
+                    progress = progress,
+                    prayerTimes = timetable ?: it.prayerTimes,
+                    schedule = schedule,
+                    yesterdayLeft = 0,
+                )
+            }
+        }
+    }
+
+    /** Back to today's program after following yesterday's. */
+    fun backToToday() {
+        val current = _state.value
+        if (!current.followingPast) return
+        val today = ProgramDay.today(getApplication())
+        viewModelScope.launch {
+            val (progress, timetable) = withContext(Dispatchers.IO) {
+                repository.loadProgress(today) to current.prayerTimes?.let { prayerSource.timetable(it.city.id, today) }
+            }
+            _state.update {
+                val schedule = it.program.resolvedWith(it.library).withPrayerTimes(timetable)
+                it.copy(
+                    day = today,
+                    today = today,
+                    todayProgress = emptyMap(),
+                    progress = progress,
+                    prayerTimes = timetable,
+                    schedule = schedule,
+                    nowSectionId = currentSectionByTime(schedule, timetable?.at(Prayer.FAJR)),
+                    yesterdayLeft = 0,
+                )
+            }
+        }
+    }
+
+    /** The offer to take up yesterday is put aside for today. */
+    fun dismissYesterday() {
+        _state.update { it.copy(yesterdayLeft = 0) }
+        viewModelScope.launch(Dispatchers.IO) { repository.saveYesterdayDismissed(_state.value.today) }
+    }
+
+    /**
+     * How many of the sections of yesterday's program were left unfinished — 0 when the app was not
+     * used yesterday, or the offer was put aside today.
+     */
+    private fun yesterdayLeft(store: ProgramStore, today: String): Int {
+        if (repository.loadYesterdayDismissed() == today) return 0
+        val yesterday = ProgramRepository.dayBefore(today)
+        val progress = repository.history.loadProgress(yesterday) ?: return 0
+        if (progress.keys.none { !it.startsWith("counter/") }) return 0
+        return unfinishedSections(store.active.resolvedWith(store.library), progress)
+    }
+
+    /** The sections of [schedule] with steps, not all of them done in [progress]. */
+    private fun unfinishedSections(schedule: Program, progress: Map<String, Int>): Int =
+        if (progress.isEmpty()) 0
+        else schedule.sections.count { section ->
+            val steps = section.trackableItems
+            steps.isNotEmpty() && steps.any { !it.isCompleteIn(progress) }
+        }
 
     // ---------------------------------------------------------------- Progress
 
@@ -270,6 +420,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** The items whose progress is stored: a group's texts, or the step itself. */
     private fun ProgramItem.trackedParts(): List<ProgramItem> = if (isGroup) members else listOf(this)
+
+    /**
+     * Starts the section [sectionId] over for the day followed: every repetition counted, text of a
+     * group read and step marked done in it is cleared. The other sections keep their progress.
+     */
+    fun resetSection(sectionId: String) {
+        val stepIds = _state.value.program.section(sectionId)?.items?.mapTo(mutableSetOf()) { it.id } ?: return
+        // A group's texts are tracked as "<step id>/<entry id>", a subsection's steps as "<step id>/<its step id>".
+        updateProgress { progress -> progress.keys.removeAll { it.substringBefore('/') in stepIds } }
+    }
 
     /** Starts today over for the program being followed; the other programs keep their progress. */
     fun resetToday() {
@@ -323,7 +483,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun removeCounter(entryId: String) {
         if (CounterOverlayService.shownEntryId == entryId) CounterOverlayService.stop(getApplication())
         saveCounters(_state.value.counters - entryId)
-        updateProgress { it.remove(DailyCounter.key(entryId)) }
+        updateCounterProgress { it.remove(DailyCounter.key(entryId)) }
     }
 
     private fun saveCounters(counters: List<String>) {
@@ -333,18 +493,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** One more on today's count of [entryId]: it has no end, only rising targets. */
-    fun countDhikr(entryId: String) = updateProgress { progress ->
+    fun countDhikr(entryId: String) = updateCounterProgress { progress ->
         val key = DailyCounter.key(entryId)
         progress[key] = (progress[key] ?: 0) + 1
     }
 
-    fun undoDhikr(entryId: String) = updateProgress { progress ->
+    fun undoDhikr(entryId: String) = updateCounterProgress { progress ->
         val key = DailyCounter.key(entryId)
         val count = (progress[key] ?: 0) - 1
         if (count > 0) progress[key] = count else progress.remove(key)
     }
 
-    fun resetDhikr(entryId: String) = updateProgress { it.remove(DailyCounter.key(entryId)) }
+    fun resetDhikr(entryId: String) = updateCounterProgress { it.remove(DailyCounter.key(entryId)) }
 
     // ---------------------------------------------------------------- Favourites
 
@@ -356,16 +516,57 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun updateProgress(block: (MutableMap<String, Int>) -> Unit) {
-        refreshDay()
+        refreshDay(inUse = true)
         val current = _state.value
         val progress = current.progress.toMutableMap().also(block)
         _state.update { it.copy(progress = progress) }
+        val summary = ProgramSummary.of(current.program.id, current.schedule, progress)
         viewModelScope.launch(Dispatchers.IO) {
             repository.saveProgress(current.day, progress)
+            // The day's record, for the overall progress.
+            repository.history.saveSummary(current.day, summary, counterCounts(progress))
             CounterStore.appSaved()
             Widgets.refresh(getApplication())
         }
     }
+
+    /**
+     * Changes the daily counter's counts: today's, even while yesterday's program is followed
+     * (as the widget and the floating counter count).
+     */
+    private fun updateCounterProgress(block: (MutableMap<String, Int>) -> Unit) {
+        refreshDay(inUse = true)
+        val current = _state.value
+        if (!current.followingPast) return updateProgress(block)
+        val progress = current.todayProgress.toMutableMap().also(block)
+        _state.update { it.copy(todayProgress = progress) }
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.saveProgress(current.today, progress)
+            CounterStore.appSaved()
+            Widgets.refresh(getApplication())
+        }
+    }
+
+    /**
+     * The followed program's progress over [period] (the one holding the program's day): the days'
+     * records, today's as counted now.
+     */
+    suspend fun periodProgress(period: io.github.arcm111.dhikra.data.ProgressPeriod): io.github.arcm111.dhikra.data.PeriodProgress {
+        val state = _state.value
+        val today = state.day
+        val live = ProgramSummary.of(state.program.id, state.schedule, state.progress)
+        val weekStart = if (io.github.arcm111.dhikra.ui.AppLanguage.current.isRtl) Calendar.SATURDAY else Calendar.getInstance().firstDayOfWeek
+        return withContext(Dispatchers.IO) {
+            io.github.arcm111.dhikra.data.periodProgress(period, today, weekStart) { day ->
+                if (day == today) live
+                else repository.history.loadSummary(day)?.programs?.firstOrNull { it.programId == state.program.id }
+            }
+        }
+    }
+
+    /** The daily counter's counts among [progress] (entry id → count). */
+    private fun counterCounts(progress: Map<String, Int>): Map<String, Int> =
+        progress.filterKeys { it.startsWith(COUNTER_PREFIX) }.mapKeys { it.key.removePrefix(COUNTER_PREFIX) }
 
     /**
      * Reads today's progress and counters again from storage: a home-screen widget may have
@@ -375,12 +576,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (_state.value.loading) return
         refreshDay()
         val day = _state.value.day
+        val today = _state.value.today
         viewModelScope.launch {
             val (progress, counters) = withContext(Dispatchers.IO) { repository.loadProgress(day) to repository.loadCounters() }
+            val todayProgress = if (day != today) withContext(Dispatchers.IO) { repository.loadProgress(today) } else emptyMap()
             // The floating counter learns reading speeds too.
             val (speeds, defaultSpeed) = withContext(Dispatchers.IO) { repository.loadSpeeds() to repository.loadDefaultSpeed() }
             _state.update {
-                if (it.day == day) it.copy(progress = progress, counters = counters, speeds = speeds, defaultSpeed = defaultSpeed) else it
+                if (it.day == day) {
+                    it.copy(progress = progress, todayProgress = todayProgress, counters = counters, speeds = speeds, defaultSpeed = defaultSpeed)
+                } else {
+                    it
+                }
             }
         }
     }
@@ -416,7 +623,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Shows the prayer times of [cityId] and remembers it as the user's city. */
     fun setPrayerCity(cityId: String) {
-        val day = _state.value.day.ifEmpty { ProgramRepository.today() }
+        val day = _state.value.day.ifEmpty { ProgramDay.today(getApplication()) }
         viewModelScope.launch {
             // The city is read from the bundled database: off the main thread.
             val timetable = withContext(Dispatchers.IO) { prayerSource.timetable(cityId, day) } ?: return@launch
@@ -434,7 +641,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun withPrayerTimes(timetable: PrayerTimetable) {
         _state.update {
             val schedule = it.program.resolvedWith(it.library).withPrayerTimes(timetable)
-            it.copy(prayerTimes = timetable, schedule = schedule, nowSectionId = currentSectionByTime(schedule))
+            it.copy(prayerTimes = timetable, schedule = schedule, nowSectionId = currentSectionByTime(schedule, timetable.at(Prayer.FAJR)))
         }
     }
 
@@ -442,7 +649,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setPrayerSettings(settings: PrayerSettings) {
         _state.update { it.copy(prayerSettings = settings) }
         val cityId = _state.value.prayerTimes?.city?.id
-        val day = _state.value.day.ifEmpty { ProgramRepository.today() }
+        val day = _state.value.day.ifEmpty { ProgramDay.today(getApplication()) }
         viewModelScope.launch {
             val timetable = withContext(Dispatchers.IO) {
                 repository.savePrayerSettings(settings)
@@ -460,6 +667,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(sectionSound = sound) }
         viewModelScope.launch(Dispatchers.IO) {
             repository.saveSectionSound(sound)
+            ReminderScheduler.removeUnusedChannels(getApplication())
+        }
+    }
+
+    /** Turns the reminder before a prayer's time ends on or off. */
+    fun setPrayerEndReminder(enabled: Boolean) {
+        _state.update { it.copy(prayerEndReminder = enabled) }
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.savePrayerEndReminder(enabled)
+            ReminderScheduler.schedulePrayerEnds(getApplication(), _state.value.program)
+        }
+    }
+
+    fun setPrayerEndSound(sound: ReminderSound) {
+        _state.update { it.copy(prayerEndSound = sound) }
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.savePrayerEndSound(sound)
             ReminderScheduler.removeUnusedChannels(getApplication())
         }
     }
@@ -488,7 +712,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Adds or updates an entry of the library collections. */
     fun saveEntry(entry: LibraryEntry) = edit { it.copy(library = it.library.upsert(entry)) }
 
-    /** Deletes a library entry, together with the steps of every program that read it (it also leaves its groups). */
+    /** Deletes a library entry of the followed program, with its steps that read it (it also leaves its groups). */
     fun deleteEntry(entryId: String) = editStore { it.withoutEntry(entryId) }
 
     /** Adds or updates a group of library texts. */
@@ -498,7 +722,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun saveGroupCopy(copy: LibraryGroup, originalId: String) =
         edit { it.copy(library = it.library.upsertGroup(copy, after = originalId)) }
 
-    /** Deletes a group, together with the steps of every program that read it; its texts stay in the library. */
+    /** Deletes a group of the followed program, with its steps that read it; its texts stay in the library. */
     fun deleteGroup(groupId: String) = editStore { it.withoutGroup(groupId) }
 
     /** Edits the program being followed and the library. */
@@ -533,11 +757,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 program = program,
                 programs = store.programs,
                 library = store.library,
+                libraries = store.libraries,
                 schedule = schedule,
-                selectedSectionId = if (reselect) currentSectionByTime(schedule)
+                selectedSectionId = if (reselect) currentSectionByTime(schedule, state.prayerTimes?.at(Prayer.FAJR))
                 else state.selectedSectionId?.takeIf { program.section(it) != null }
                     ?: program.sections.firstOrNull()?.id,
-                nowSectionId = currentSectionByTime(schedule),
+                nowSectionId = currentSectionByTime(schedule, state.prayerTimes?.at(Prayer.FAJR)),
             )
         }
     }
@@ -559,14 +784,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         commit(current.select(programId), reselect = true)
     }
 
-    /** Adds an empty program named [name] and switches to it. */
+    /**
+     * Adds an empty program named [name] and switches to it, with its own copy of the built-in
+     * library: its texts can be changed without touching another program's.
+     */
     fun createProgram(name: String) {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
-        commit(_state.value.store.add(Program(name = trimmed)), reselect = true)
+        addPrograms { it.add(Program(name = trimmed), DefaultProgram.library()) }
     }
 
-    /** Adds a copy of the program followed, named [name] — its sections and steps with fresh ids — and switches to it. */
+    /**
+     * Adds a copy of the program followed, named [name] — its sections and steps with fresh ids,
+     * and a copy of its library — and switches to it.
+     */
     fun duplicateProgram(name: String) {
         val program = _state.value.store.active
         val copy = Program(
@@ -575,7 +806,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 section.copy(id = newId(), items = section.items.map { it.copy(id = newId()) })
             },
         )
-        commit(_state.value.store.add(copy), reselect = true)
+        commit(_state.value.store.let { it.add(copy, it.library) }, reselect = true)
     }
 
     /** Deletes the program [programId], unless it is the last one. */
@@ -586,7 +817,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /**
      * Replaces the program being followed by its built-in version (the starter, for a program of
-     * the user's own); its texts are added back to the library collections.
+     * the user's own); the built-in texts are put back into its library, as they came.
      */
     fun restoreDefault() {
         val library = DefaultProgram.library()
@@ -595,17 +826,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val program = (DefaultProgram.program(store.active.id) ?: DefaultProgram.create())
                 .withIdsOutside(others.flatMapTo(mutableSetOf()) { it.ids })
                 .copy(id = store.active.id)
-            store.copy(library = store.library.merge(library)).add(program)
+            store.add(program, store.library.merge(library))
         }
     }
 
     /**
-     * Adds [bundle]'s program as a new program and switches to it, merging its texts into the
-     * library. Its sections and steps get new ids where they clash with the other programs'.
+     * Adds [bundle]'s program as a new program, with its texts as its own library, and switches to
+     * it. Its sections and steps get new ids where they clash with the other programs'.
      */
     private fun importProgram(bundle: ProgramBundle) = addPrograms { store ->
         val program = bundle.program.copy(id = newId()).withIdsOutside(store.ids)
-        store.copy(library = store.library.merge(bundle.library)).add(program)
+        store.add(program, bundle.library)
     }
 
     /**
@@ -626,13 +857,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun currentBundle() = _state.value.store.bundle
 
+    /** Writes the program followed, as a Dhikra file, to [uri] (a file the user created). */
     fun exportTo(uri: Uri) {
         val bundle = currentBundle()
         viewModelScope.launch {
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
+                    val bytes = DhikraFile.encode(DhikraFile.program(bundle.program, bundle.library))
                     getApplication<Application>().contentResolver.openOutputStream(uri, "wt")
-                        ?.use { it.write(ProgramJson.encode(bundle).encodeToByteArray()) }
+                        ?.use { it.write(bytes) }
                         ?: error("No output stream")
                 }.isSuccess
             }
@@ -640,51 +873,132 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Writes the program to a cache file and returns a shareable content Uri, or null. */
-    suspend fun prepareShareFile(): Uri? = withContext(Dispatchers.IO) {
+    /** The program followed as a Dhikra file to share: a content Uri, or null. */
+    suspend fun prepareShareFile(): Uri? {
+        val bundle = currentBundle()
+        return shareFile(DhikraFile.program(bundle.program, bundle.library), exportFileName(bundle.program))
+    }
+
+    /** The favourites as a Dhikra file to share, or null (none, or it could not be written). */
+    suspend fun prepareFavouritesFile(name: String): Uri? {
+        val state = _state.value
+        if (state.favourites.isEmpty()) return null
+        return shareFile(DhikraFile.items(DhikraKind.FAVOURITES, state.favourites, state.library), fileName(name))
+    }
+
+    /** The library's reminders as a Dhikra file to share, or null. */
+    suspend fun prepareRemindersFile(name: String): Uri? {
+        val ids = _state.value.library.reminders.map { it.id }
+        if (ids.isEmpty()) return null
+        val refs = ids.map(io.github.arcm111.dhikra.data.Favourites::entry).sorted()
+        return shareFile(DhikraFile.items(DhikraKind.REMINDERS, refs, _state.value.library), fileName(name))
+    }
+
+    /** A library text or group ([ref]) as a Dhikra file to share, or null. */
+    suspend fun prepareItemFile(ref: String): Uri? {
+        val library = _state.value.library
+        val id = ref.substringAfter(':')
+        val title = if (ref.startsWith("group:")) library.group(id)?.title else library.entry(id)?.title
+        return shareFile(DhikraFile.items(DhikraKind.ITEMS, listOf(ref), library), fileName(title.orEmpty()))
+    }
+
+    /** Several library texts or groups ([refs]) as one Dhikra file to share, or null. */
+    suspend fun prepareItemsFile(refs: List<String>): Uri? {
+        if (refs.isEmpty()) return null
+        val library = _state.value.library
+        val first = refs.first().substringAfter(':')
+        val type = (library.entry(first)?.type ?: library.group(first)?.type)
+        val name = type?.let { getApplication<Application>().localized().getString(it.collectionName) }.orEmpty()
+        return shareFile(DhikraFile.items(DhikraKind.ITEMS, refs, library), fileName(name))
+    }
+
+    /** Writes [content] to a cache file named [name] and returns a shareable content Uri, or null. */
+    private suspend fun shareFile(content: DhikraContent, name: String): Uri? = withContext(Dispatchers.IO) {
         val app = getApplication<Application>()
         runCatching {
-            val bundle = currentBundle()
             val dir = File(app.cacheDir, "shared").apply { mkdirs() }
             dir.listFiles()?.forEach { it.delete() }
-            val file = File(dir, exportFileName(bundle.program))
-            file.writeText(ProgramJson.encode(bundle))
+            val file = File(dir, name)
+            file.writeBytes(DhikraFile.encode(content))
             FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", file)
         }.getOrNull()
     }.also { if (it == null) _events.send(UiEvent.Message(R.string.share_failed)) }
 
-    fun exportFileName(program: Program = _state.value.program): String {
-        val base = program.name.ifBlank { "dhikra" }
-            .replace(Regex("""[\\/:*?"<>|\s]+"""), "_").take(40)
-        return base + ProgramJson.FILE_EXTENSION
+    fun exportFileName(program: Program = _state.value.program): String = fileName(program.name)
+
+    private fun fileName(name: String): String {
+        val base = name.ifBlank { "dhikra" }.replace(Regex("""[\\/:*?"<>|\s]+"""), "_").take(40)
+        return base + DhikraFile.EXTENSION
     }
 
-    /** Reads a program file and asks the user to confirm adding it as a new program. */
+    /**
+     * Reads a Dhikra file (or an earlier version's program file) and checks what it brings against
+     * the library; the user then confirms the import ([confirmImport]), conflicts shown.
+     */
     fun loadImport(uri: Uri) {
         viewModelScope.launch {
-            val bundle = withContext(Dispatchers.IO) {
+            val review = withContext(Dispatchers.IO) {
                 runCatching {
-                    getApplication<Application>().contentResolver.openInputStream(uri)?.use { input ->
-                        val bytes = input.readBytes()
-                        require(bytes.size <= MAX_IMPORT_BYTES)
-                        ProgramJson.decode(bytes.decodeToString())
-                    }
+                    val bytes = getApplication<Application>().contentResolver.openInputStream(uri)?.use { input ->
+                        input.readBytes().also { require(it.size <= MAX_IMPORT_BYTES) }
+                    } ?: error("Unreadable")
+                    val content = DhikraFile.decode(bytes)
+                    // The Quran passages are only references: their text is read before comparing.
+                    val withText = content.copy(bundle = repository.withQuranText(content.bundle))
+                    // A program comes with its own library: nothing of the followed program's to compare with.
+                    ImportReview.of(withText, if (content.kind == DhikraKind.PROGRAM) Library() else _state.value.library)
                 }.getOrNull()
             }
-            if (bundle == null || bundle.program.sections.isEmpty()) {
+            val empty = review == null || when (review.kind) {
+                DhikraKind.PROGRAM -> review.content.bundle.program.sections.isEmpty()
+                else -> review.items.isEmpty()
+            }
+            if (empty) {
                 _events.send(UiEvent.Message(R.string.import_failed))
             } else {
-                _state.update { it.copy(pendingImport = bundle) }
+                _state.update { it.copy(pendingImport = review) }
             }
         }
     }
 
-    fun confirmImport() {
-        val bundle = _state.value.pendingImport ?: return
-        // Dismissed right away: the replacement lands once the Quran texts are read.
+    /**
+     * Imports the file waiting for confirmation: its new texts and groups, the conflicting ones
+     * whose reference is in [takeTheirs] (the others stay as they are here), then what it carries —
+     * a new program, favourites, the reminders' texts, or only the texts.
+     */
+    fun confirmImport(takeTheirs: Set<String>) {
+        val review = _state.value.pendingImport ?: return
+        // Dismissed right away: a program lands once its Quran texts are read.
         _state.update { it.copy(pendingImport = null) }
-        importProgram(bundle)
-        viewModelScope.launch { _events.send(UiEvent.Message(R.string.import_done)) }
+        val applied = review.apply(if (review.kind == DhikraKind.PROGRAM) Library() else _state.value.library, takeTheirs)
+        val content = applied.content
+        when (review.kind) {
+            DhikraKind.PROGRAM -> importProgram(content.bundle)
+            DhikraKind.FAVOURITES -> {
+                editStore { it.copy(library = applied.library) }
+                val favourites = _state.value.favourites.let { current -> current + content.refs.filterNot { it in current } }
+                _state.update { it.copy(favourites = favourites) }
+                viewModelScope.launch(Dispatchers.IO) { repository.saveFavourites(favourites) }
+            }
+            DhikraKind.REMINDERS -> {
+                // The file's texts become reminders of the followed program's library (a copy of
+                // one its steps read).
+                val ids = content.refs.filter { it.startsWith("entry:") }.mapTo(mutableSetOf()) { it.substringAfter(':') }
+                editStore { store ->
+                    val withTexts = store.copy(library = applied.library)
+                    withTexts.withSeparateReminders(ids).copy(libraries = withTexts.libraries)
+                }
+                viewModelScope.launch(Dispatchers.IO) { InspirationReminders.schedule(getApplication(), replan = true) }
+            }
+            DhikraKind.ITEMS -> editStore { it.copy(library = applied.library) }
+        }
+        val done = when (review.kind) {
+            DhikraKind.PROGRAM -> R.string.import_done
+            DhikraKind.FAVOURITES -> R.string.import_done_favourites
+            DhikraKind.REMINDERS -> R.string.import_done_reminders
+            DhikraKind.ITEMS -> R.string.import_done_items
+        }
+        viewModelScope.launch { _events.send(UiEvent.Message(done)) }
     }
 
     fun dismissImport() = _state.update { it.copy(pendingImport = null) }
@@ -696,15 +1010,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private companion object {
         const val SAVE_DEBOUNCE_MS = 300L
+        val COUNTER_PREFIX = DailyCounter.key("")
         const val MAX_IMPORT_BYTES = 4 * 1024 * 1024
 
-        /** The section whose reminder time most recently passed, or the first section. */
-        fun currentSectionByTime(program: Program): String? {
-            val now = Calendar.getInstance().let { it.get(Calendar.HOUR_OF_DAY) * 60 + it.get(Calendar.MINUTE) }
+        /**
+         * The section whose reminder time most recently passed in the program's day, or its first
+         * section before any has come. The day runs from [fajr] (see [ProgramDay]): the hours
+         * before it are the end of its night, after midnight; without it, from midnight.
+         */
+        fun currentSectionByTime(program: Program, fajr: Int? = null): String? {
+            fun dayMinutes(minutes: Int) = if (fajr != null && minutes < fajr) minutes + 24 * 60 else minutes
+            val now = dayMinutes(Calendar.getInstance().let { it.get(Calendar.HOUR_OF_DAY) * 60 + it.get(Calendar.MINUTE) })
             val timed = program.sections.filter { it.reminderMinutes != null }
-            return timed.filter { it.reminderMinutes!! <= now }.maxByOrNull { it.reminderMinutes!! }?.id
-                // Before the first section of the day: still the last one of the night.
-                ?: timed.maxByOrNull { it.reminderMinutes!! }?.id
+            return timed.filter { dayMinutes(it.reminderMinutes!!) <= now }.maxByOrNull { dayMinutes(it.reminderMinutes!!) }?.id
+                ?: timed.minByOrNull { dayMinutes(it.reminderMinutes!!) }?.id
                 ?: program.sections.firstOrNull()?.id
         }
     }

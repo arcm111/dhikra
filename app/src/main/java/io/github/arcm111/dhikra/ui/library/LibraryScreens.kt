@@ -1,5 +1,17 @@
 package io.github.arcm111.dhikra.ui.library
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.role
+import io.github.arcm111.dhikra.ui.components.PageHeader
+import io.github.arcm111.dhikra.ui.theme.LocalDhikraPalette
+import io.github.arcm111.dhikra.ui.components.PopupLabel
+import io.github.arcm111.dhikra.data.Quran
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.combinedClickable
 import io.github.arcm111.dhikra.ui.formatClock
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material.icons.filled.Notifications
@@ -12,6 +24,7 @@ import io.github.arcm111.dhikra.ui.components.panelSlice
 import androidx.compose.ui.focus.focusRequester
 import kotlinx.coroutines.launch
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material.icons.filled.ArrowDropDown
 import io.github.arcm111.dhikra.ui.home.label
 import io.github.arcm111.dhikra.ui.components.CompactTextField
 import io.github.arcm111.dhikra.ui.components.EditorPopup
@@ -24,6 +37,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.RadioButton
 import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import io.github.arcm111.dhikra.ui.AppLanguage
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -172,7 +186,6 @@ import io.github.arcm111.dhikra.data.OverlayFade
 val ItemType.collectionName: Int
     get() = when (this) {
         ItemType.QURAN -> R.string.collection_quran
-        ItemType.HADITH -> R.string.collection_hadith
         ItemType.DUA -> R.string.collection_dua
         else -> R.string.collection_dhikr
     }
@@ -187,24 +200,10 @@ class SettingsActions(
     val onRestoreDefault: () -> Unit,
 )
 
-/** Screen top bar inside the branded header, with a back arrow and optional [tabs] below it. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** A screen's top: no bar, its title on the page (see [PageHeader]), with optional [tabs] below it. */
 @Composable
 private fun ScreenHeader(title: String, onBack: () -> Unit, tabs: (@Composable () -> Unit)? = null) {
-    DhikraHeader(bottomPadding = if (tabs == null) 4.dp else 14.dp) {
-        TopAppBar(
-            title = { Text(title, style = MaterialTheme.typography.titleLarge) },
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
-                }
-            },
-            expandedHeight = 56.dp,
-            windowInsets = WindowInsets(0, 0, 0, 0),
-            colors = headerAppBarColors(),
-        )
-        tabs?.invoke()
-    }
+    PageHeader(title = title, onBack = onBack, below = tabs)
 }
 
 /**
@@ -289,6 +288,12 @@ fun SettingsScreen(
     /** How the floating counter fades while left alone. */
     overlayFade: OverlayFade = OverlayFade(),
     onOverlayFade: (OverlayFade) -> Unit = {},
+    /** Shares the texts picked for the random reminders as a Dhikra file. */
+    onShareReminders: () -> Unit = {},
+    /** How many texts the random reminders have (the library's reminders). */
+    reminderCount: Int = 0,
+    /** Opens the prayer times (the city, how they are calculated, their alerts). */
+    onOpenPrayerTimes: () -> Unit = {},
 ) {
     var choosingOverlayFade by rememberSaveable { mutableStateOf(false) }
     if (choosingOverlayFade) {
@@ -333,7 +338,7 @@ fun SettingsScreen(
         )
     }
     Scaffold(
-        topBar = { ScreenHeader(stringResource(R.string.settings), onBack) },
+        topBar = { ScreenHeader(stringResource(R.string.settings), onBack = onBack) },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
         val layoutDirection = LocalLayoutDirection.current
@@ -347,7 +352,12 @@ fun SettingsScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item { GroupTitle(R.string.settings_display) }
+            // Every setting on one page: each category under its heading.
+            SettingsPage.entries.forEach { shown ->
+            item(key = "heading/${shown.name}") { SettingsHeading(shown) }
+            when (shown) {
+                SettingsPage.Display -> {
+                    item { PageHint(R.string.settings_display_hint) }
             item {
                 SettingsGroup {
                     SettingsRow(
@@ -355,13 +365,20 @@ fun SettingsScreen(
                         leading = { RowIcon { Text(stringResource(R.string.text_size_glyph), style = MaterialTheme.typography.titleMedium) } },
                         onClick = actions.onTextSize,
                     )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     SettingsRow(
                         title = stringResource(R.string.language_title),
                         leading = { RowIcon { Text(stringResource(R.string.language_glyph), style = MaterialTheme.typography.titleMedium) } },
                         subtitle = stringResource(AppLanguage.current.label),
                         onClick = { choosingLanguage = true },
                     )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                }
+            }
+                }
+                SettingsPage.Overlay -> {
+                    item { PageHint(R.string.settings_overlay_hint) }
+            item {
+                SettingsGroup {
                     SettingsRow(
                         title = stringResource(R.string.overlay_size),
                         leading = { RowIcon { Icon(painterResource(R.drawable.ic_pop_out), null, Modifier.size(20.dp)) } },
@@ -385,7 +402,9 @@ fun SettingsScreen(
                     )
                 }
             }
-            item { GroupTitle(R.string.settings_reminders) }
+                }
+                SettingsPage.Reminders -> {
+                    item { PageHint(R.string.settings_reminders_hint) }
             item {
                 SettingsGroup {
                     SettingsRow(
@@ -396,14 +415,14 @@ fun SettingsScreen(
                         chevron = true,
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    InspirationSettings()
+                    InspirationSettings(onShare = onShareReminders, picked = reminderCount)
                 }
             }
-            item { GroupTitle(R.string.settings_data) }
+                }
+                SettingsPage.Data -> {
+                    item { PageHint(R.string.settings_data_hint) }
             item {
                 SettingsGroup {
-                    SettingsRow(stringResource(R.string.action_share), leading = { RowIcon(Icons.Outlined.Share) }, onClick = actions.onShare)
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     SettingsRow(
                         stringResource(R.string.action_export),
                         leading = { RowIcon { Icon(painterResource(R.drawable.ic_upload), null) } },
@@ -421,7 +440,114 @@ fun SettingsScreen(
                     SettingsRow(stringResource(R.string.action_restore_default), leading = { RowIcon(StarOrnamentIcon) }, onClick = actions.onRestoreDefault)
                 }
             }
-            item { GroupTitle(R.string.settings_about) }
+                }
+                // The prayer times have their own screen (the city, the alerts, the calculation).
+                SettingsPage.Prayer -> item(key = "prayer") {
+                    CategoryCard(SettingsPage.Prayer, stringResource(R.string.settings_prayer_summary), onClick = onOpenPrayerTimes)
+                }
+            }
+            }
+        }
+    }
+}
+
+/** A category's heading on the settings page: its icon and name in green. */
+@Composable
+private fun SettingsHeading(page: SettingsPage) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 4.dp, top = 14.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.primary) {
+            Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) { page.icon()() }
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(
+            stringResource(page.title),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.semantics { heading() },
+        )
+    }
+}
+
+/** The settings' categories: their icon, name and a line on what they hold. */
+private enum class SettingsPage(val title: Int) {
+    Display(R.string.settings_display),
+    Overlay(R.string.settings_overlay),
+    Reminders(R.string.settings_reminders),
+    Prayer(R.string.prayer_times),
+    Data(R.string.settings_data),
+}
+
+@Composable
+private fun SettingsPage.icon(): @Composable () -> Unit = when (this) {
+    SettingsPage.Display -> { { Text(stringResource(R.string.text_size_glyph), style = MaterialTheme.typography.titleMedium) } }
+    SettingsPage.Overlay -> { { Icon(painterResource(R.drawable.ic_pop_out), null, Modifier.size(20.dp)) } }
+    SettingsPage.Reminders -> { { Icon(Icons.Outlined.Notifications, null) } }
+    SettingsPage.Prayer -> { { Icon(PrayerIcon, null) } }
+    SettingsPage.Data -> { { Icon(painterResource(R.drawable.ic_upload), null) } }
+}
+
+/** A line on top of the categories: everything is changed here, and kept at once. */
+@Composable
+private fun SettingsIntro() {
+    Text(
+        stringResource(R.string.settings_intro),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+    )
+}
+
+/** A category's page: a line saying what it is for. */
+@Composable
+private fun PageHint(text: Int) {
+    Text(
+        stringResource(text),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+    )
+}
+
+/** A category of the settings: its icon, name and what it holds; a tap opens it. */
+@Composable
+private fun CategoryCard(page: SettingsPage, summary: String, onClick: () -> Unit) {
+    SettingsGroup {
+        SettingsRow(
+            title = stringResource(page.title),
+            subtitle = summary,
+            leading = { RowIcon(page.icon()) },
+            onClick = onClick,
+            chevron = true,
+        )
+    }
+}
+
+/**
+ * About the app, a screen of its own (from the main menu): its version, licence and source code,
+ * its privacy policy, and where its texts, cities, prayer-time calculation and azan come from —
+ * each a tap from its page.
+ */
+@Composable
+fun AboutScreen(onBack: () -> Unit) {
+    Scaffold(
+        topBar = { ScreenHeader(stringResource(R.string.settings_about), onBack) },
+        containerColor = MaterialTheme.colorScheme.background,
+    ) { padding ->
+        val layoutDirection = LocalLayoutDirection.current
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().consumeWindowInsets(padding),
+            contentPadding = PaddingValues(
+                start = padding.calculateStartPadding(layoutDirection) + 16.dp,
+                end = padding.calculateEndPadding(layoutDirection) + 16.dp,
+                top = padding.calculateTopPadding() + 16.dp,
+                bottom = padding.calculateBottomPadding() + 24.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             item {
                 // Tanzil's terms: the source of the Quran text is named, with a link to tanzil.net.
                 val uriHandler = LocalUriHandler.current
@@ -678,20 +804,29 @@ private fun LanguageDialog(current: AppLanguage, onSelect: (AppLanguage) -> Unit
 }
 
 /**
- * The random reminders' settings: on or off; how many a day and between which hours; how many
- * texts are picked (with the bell in the library); and a reminder shown at once, to see one.
+ * The random reminders' settings: on or off; how many a day and between which hours; their sound;
+ * how many texts are picked (with the bell in the library); and a reminder shown at once, to see one.
  */
 @Composable
-private fun InspirationSettings() {
+private fun InspirationSettings(onShare: () -> Unit, picked: Int) {
     val context = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var settings by remember { mutableStateOf(InspirationReminders.settings(context)) }
-    val picked = remember { InspirationReminders.ids(context).size }
     val save = { changed: InspirationReminders.Settings ->
         settings = changed
         InspirationReminders.saveSettings(context, changed)
     }
     val scheme = MaterialTheme.colorScheme
+    var choosingSound by rememberSaveable { mutableStateOf(false) }
+    if (choosingSound) {
+        ReminderSoundDialog(
+            current = settings.sound,
+            allowAzan = false,
+            title = stringResource(R.string.inspiration_sound),
+            onSelect = { save(settings.copy(sound = it)); choosingSound = false },
+            onDismiss = { choosingSound = false },
+        )
+    }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RowIcon { Icon(Icons.Outlined.Notifications, null) }
@@ -721,6 +856,18 @@ private fun InspirationSettings() {
                 onMinus = { save(settings.copy(toMinutes = settings.toMinutes - 60)) }.takeIf { settings.toMinutes - 60 > settings.fromMinutes },
                 onPlus = { save(settings.copy(toMinutes = settings.toMinutes + 60)) }.takeIf { settings.toMinutes + 60 <= 24 * 60 },
             )
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.small)
+                    .clickable { choosingSound = true }
+                    .padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.inspiration_sound), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                Text(reminderSoundLabel(settings.sound), style = MaterialTheme.typography.bodyMedium, color = scheme.primary)
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant)
+            }
             Text(
                 stringResource(R.string.inspiration_picked, uiDigits(picked)) + " — " + stringResource(R.string.inspiration_pick_hint),
                 style = MaterialTheme.typography.labelMedium,
@@ -730,13 +877,19 @@ private fun InspirationSettings() {
                 enabled = picked > 0,
                 onClick = {
                     scope.launch {
-                        val entry = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                             InspirationReminders.pick(context, io.github.arcm111.dhikra.data.ProgramRepository(context).load().library.entries)
+                                ?.let { InspirationReminders.show(context, it) }
                         }
-                        entry?.let { InspirationReminders.show(context, it) }
                     }
                 },
             ) { Text(stringResource(R.string.inspiration_preview)) }
+            // The picked texts as a Dhikra file, for another phone to import.
+            TextButton(enabled = picked > 0, onClick = onShare) {
+                Icon(Icons.Outlined.Share, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.share_reminders))
+            }
         }
     }
 }
@@ -757,6 +910,33 @@ private val AppLanguage.label: Int
         AppLanguage.AR -> R.string.language_arabic
         AppLanguage.EN -> R.string.language_english
     }
+
+/** A setting turned on or off: its icon, title and what it does, and the switch. */
+@Composable
+private fun SwitchRow(
+    title: String,
+    subtitle: String,
+    icon: @Composable () -> Unit,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        icon()
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(subtitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(8.dp))
+        Switch(checked = checked, onCheckedChange = null)
+    }
+}
 
 @Composable
 private fun SettingsRow(
@@ -816,8 +996,11 @@ fun CollectionScreen(
     /** The favourites ([Favourites] references), and marking or unmarking one. */
     favourites: List<String> = emptyList(),
     onToggleFavourite: (String) -> Unit = {},
+    /** Opens a text or group ([Favourites] reference) full screen, to read. */
+    onOpenItem: (String) -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
+
     var query by rememberSaveable { mutableStateOf("") }
     val resources = LocalResources.current
     var editing by remember { mutableStateOf<LibraryEntry?>(null) }
@@ -883,7 +1066,7 @@ fun CollectionScreen(
                         group = group,
                         library = library,
                         inProgram = programs.readsGroup(group.id, library),
-                        onClick = { editingGroup = group },
+                        onClick = { onOpenItem(Favourites.group(group.id)) },
                         favourite = Favourites.group(group.id) in favourites,
                         onToggleFavourite = { onToggleFavourite(Favourites.group(group.id)) },
                         onDuplicate = {
@@ -904,7 +1087,7 @@ fun CollectionScreen(
                     EntryCard(
                         entry = entry,
                         inProgram = programs.reads(entry.id, library),
-                        onClick = { editing = entry },
+                        onClick = { onOpenItem(Favourites.entry(entry.id)) },
                         favourite = Favourites.entry(entry.id) in favourites,
                         onToggleFavourite = { onToggleFavourite(Favourites.entry(entry.id)) },
                         modifier = Modifier.animateItem(),
@@ -961,15 +1144,27 @@ fun CollectionScreen(
 /** A tab of a collection: its name and how many items it holds. */
 @Composable
 private fun CollectionTab(label: Int, count: Int, selected: Boolean, onClick: () -> Unit) {
-    HeaderTab(selected = selected, onClick = onClick) {
-        Text(stringResource(label), style = MaterialTheme.typography.labelLarge, maxLines = 1)
-        Spacer(Modifier.width(8.dp))
-        Text(uiDigits(count), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+    // On the page: filled in green when chosen, outlined otherwise.
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        selected = selected,
+        onClick = onClick,
+        shape = CircleShape,
+        color = if (selected) scheme.primary else scheme.surfaceContainerLowest,
+        contentColor = if (selected) scheme.onPrimary else scheme.primary,
+        border = if (selected) null else BorderStroke(1.dp, scheme.primary.copy(alpha = 0.4f)),
+        modifier = Modifier.semantics { role = Role.Tab },
+    ) {
+        Row(Modifier.height(40.dp).padding(start = 14.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(label), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            Spacer(Modifier.width(8.dp))
+            Text(uiDigits(count), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+        }
     }
 }
 
 @Composable
-private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
+internal fun SearchField(query: String, onQueryChange: (String) -> Unit) {
     CompactTextField(
         value = query,
         onValueChange = onQueryChange,
@@ -996,11 +1191,11 @@ private fun EmptyText(text: Int) {
 }
 
 /** The entry's text as previewed in the lists: a Quran text's ayah numbers in Arabic digits. */
-private val LibraryEntry.previewText: String
+internal val LibraryEntry.previewText: String
     get() = if (type == ItemType.QURAN) uiDigits(text) else text
 
 /** Whether the entry's title, description or text contains the search [key] (see [ArabicText.searchKey]). */
-private fun LibraryEntry.matches(key: String): Boolean =
+internal fun LibraryEntry.matches(key: String): Boolean =
     ArabicText.searchKey("$title $description $text").contains(key)
 
 /** A library text, tinted with its collection's colors (the Quran on its dark green). */
@@ -1091,6 +1286,8 @@ fun EntryEditorDialog(
     notice: String? = null,
     /** The save button's label, when not «حفظ» (e.g. «تم» back in the section being edited). */
     saveLabel: String? = null,
+    /** A text of the random reminders: a Quran one may start inside its first ayah. */
+    reminder: Boolean = initial?.reminder == true,
 ) {
     var savingAsNew by remember { mutableStateOf(false) }
     var title by rememberSaveable { mutableStateOf(initial?.title.orEmpty()) }
@@ -1116,7 +1313,18 @@ fun EntryEditorDialog(
     LaunchedEffect(ref, quranLookup) {
         if (ref != null && loaded?.first != ref) loaded = ref to quranLookup?.passage(ref)
     }
-    val passage = loaded?.takeIf { it.first == ref }?.second
+    val wholePassage = loaded?.takeIf { it.first == ref }?.second
+    // A reminder's passage may start at a word of its first ayah (1: all of it); back to all of it
+    // when another passage is picked.
+    var startWord by rememberSaveable { mutableIntStateOf(initial?.quran?.word ?: 1) }
+    LaunchedEffect(sura, fromAya) { if (initial?.quran?.let { it.sura == sura && uiDigits(it.from) == fromAya } != true) startWord = 1 }
+    val passage = wholePassage?.let { whole ->
+        if (!reminder || startWord <= 1) whole
+        else whole.copy(
+            ref = whole.ref.copy(word = startWord),
+            ayat = whole.ayat.mapIndexed { i, ayah -> if (i == 0) ayah.copy(text = Quran.fromWord(ayah.text, startWord)) else ayah },
+        )
+    }
     // A Quran text typed in before the Quran text was bundled, kept until a passage is picked.
     val legacyText = isQuran && initial != null && initial.quran == null && sura == 0 && initial.text.isNotBlank()
 
@@ -1147,15 +1355,20 @@ fun EntryEditorDialog(
         toAya = newTo
     }
 
+    // A Quran reminder is titled by its surah and ayat, not by hand.
+    val refTitle = if (reminder && isQuran) passage?.ref?.let { r -> surahs.firstOrNull { it.number == r.sura }?.let { quranRefTitle(resources, it.name, r) } } else null
+    val titled = reminder && isQuran
+
     /** The text as edited, or null (with the errors shown) while something is missing. */
     fun edited(): LibraryEntry? {
         val hasText = if (isQuran) passage != null || legacyText else text.isNotBlank()
-        if (title.isBlank() || !hasText) {
+        val finalTitle = refTitle ?: title
+        if (finalTitle.isBlank() || !hasText) {
             showErrors = true
             return null
         }
-        return (initial ?: LibraryEntry(type = type, title = "", text = "")).copy(
-            title = title.trim(),
+        return (initial ?: LibraryEntry(type = type, title = "", text = "", reminder = reminder)).copy(
+            title = finalTitle.trim(),
             description = description.trim(),
             opening = if (hasOpening) opening.trim() else "",
             text = passage?.text ?: text.trim(),
@@ -1182,7 +1395,7 @@ fun EntryEditorDialog(
         title.isNotBlank() || description.isNotBlank() || opening.isNotBlank() || text.isNotBlank() || sura != 0
     } else {
         title.trim() != initial.title || description.trim() != initial.description || opening.trim() != initial.opening ||
-            (!isQuran && text.trim() != initial.text) || (isQuran && sura != 0 && ref != initial.quran)
+            (!isQuran && text.trim() != initial.text) || (isQuran && sura != 0 && passage?.ref?.let { it != initial.quran } ?: (ref != initial.quran?.whole))
     }
     EditorPopup(
         title = {
@@ -1221,12 +1434,14 @@ fun EntryEditorDialog(
                             from = fromAya,
                             to = toAya,
                             onPick = ::pick,
-                            passage = passage,
+                            passage = if (reminder) wholePassage else passage,
                             loading = ref != null && loaded?.first != ref,
                             showErrors = showErrors && !legacyText,
+                            // A reminder: its start picked in the text itself.
+                            preview = if (reminder) ({ whole -> StartWordPassage(whole, startWord, onWord = { startWord = it }) }) else null,
                         )
                     }
-                    CompactTextField(
+                    if (!titled) CompactTextField(
                         value = title,
                         onValueChange = { title = it },
                         trailingIcon = clearButton(title) { title = "" },
@@ -1376,7 +1591,7 @@ private fun SaveAsNewDialog(initialName: String, onDismiss: () -> Unit, onSave: 
 
 /** Accent of a collection on a light surface. */
 @Composable
-private fun ItemType.surfaceAccent(): Color = colors().accent
+internal fun ItemType.surfaceAccent(): Color = colors().accent
 
 /** A group of the library: its badge, title, description and the titles of its texts in order. */
 @Composable
@@ -1518,6 +1733,8 @@ fun GroupEditorDialog(
     /** As in [EntryEditorDialog]: something to know at the top, and the save button's label. */
     notice: String? = null,
     saveLabel: String? = null,
+    /** Only the group's own settings (title, description, texts required): its texts are edited elsewhere. */
+    detailsOnly: Boolean = false,
 ) {
     var savingAsNew by remember { mutableStateOf(false) }
     var title by rememberSaveable { mutableStateOf(initial?.title.orEmpty()) }
@@ -1632,7 +1849,7 @@ fun GroupEditorDialog(
                     item(key = "required") {
                         RequiredEditor(required = required, size = items.size, accent = accent, onChange = { required = it })
                     }
-                    item(key = "items") {
+                    if (!detailsOnly) item(key = "items") {
                         val missing = showErrors && items.isEmpty()
                         Column(Modifier.padding(top = 6.dp)) {
                             Text(
@@ -1649,7 +1866,7 @@ fun GroupEditorDialog(
                             }
                         }
                     }
-                    itemsIndexed(items, key = { _, item -> "item:" + item.entryId }) { index, item ->
+                    if (!detailsOnly) itemsIndexed(items, key = { _, item -> "item:" + item.entryId }) { index, item ->
                         GroupItemRow(
                             number = index + 1,
                             entry = library.entry(item.entryId),
@@ -1665,7 +1882,7 @@ fun GroupEditorDialog(
                             modifier = Modifier.animateItem(),
                         )
                     }
-                    item(key = "add") {
+                    if (!detailsOnly) item(key = "add") {
                         Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = stringResource(R.string.group_add_items),
@@ -1679,10 +1896,10 @@ fun GroupEditorDialog(
                             }
                         }
                     }
-                    if (available.size > 4) {
+                    if (available.size > 4 && !detailsOnly) {
                         item(key = "search") { SearchField(query, onQueryChange = { query = it }) }
                     }
-                    if (available.isEmpty()) {
+                    if (available.isEmpty() && !detailsOnly) {
                         item(key = "all_added") {
                             Text(
                                 text = stringResource(R.string.group_all_added),
@@ -1691,7 +1908,7 @@ fun GroupEditorDialog(
                             )
                         }
                     }
-                    items(shown, key = { "available:" + it.id }) { entry ->
+                    if (!detailsOnly) items(shown, key = { "available:" + it.id }) { entry ->
                         AvailableEntryRow(
                             entry = entry,
                             accent = accent,
@@ -1850,15 +2067,21 @@ private fun GroupItemRow(
     }
 }
 
-private val CountPresets = listOf(1, 3, 7, 10, 33, 34, 100)
 
 /** The repeat count of a text of the group; opens a menu to step it or pick a usual count. */
 @Composable
 private fun CountButton(count: Int, accent: Color, onCountChange: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        TextButton(onClick = { open = true }) {
-            Text(stringResource(R.string.times_count, uiDigits(count)), color = accent)
+        // Plainly editable: the count in an outlined pill, with the arrow of a menu.
+        OutlinedButton(
+            onClick = { open = true },
+            border = BorderStroke(1.5.dp, accent.copy(alpha = 0.6f)),
+            contentPadding = PaddingValues(start = 12.dp, end = 6.dp),
+            modifier = Modifier.height(36.dp),
+        ) {
+            Text("×" + uiDigits(count), color = accent, fontWeight = FontWeight.SemiBold)
+            Icon(Icons.Filled.ArrowDropDown, stringResource(R.string.repetitions), tint = accent, modifier = Modifier.size(18.dp))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             val decrease = stringResource(R.string.decrease)
@@ -1923,7 +2146,7 @@ private fun GroupItemMenu(canMoveUp: Boolean, canMoveDown: Boolean, onMove: (Int
 
 /** A text of the collection that is not in the group yet: tapping it adds it at the end. */
 @Composable
-private fun AvailableEntryRow(entry: LibraryEntry, accent: Color, onAdd: () -> Unit, modifier: Modifier = Modifier) {
+internal fun AvailableEntryRow(entry: LibraryEntry, accent: Color, onAdd: () -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         onClick = onAdd,
@@ -1980,9 +2203,23 @@ fun LibraryTab(
     contentPadding: PaddingValues,
     /** The room the system bars take at the bottom (the collections' bar sits above it). */
     bottomInset: androidx.compose.ui.unit.Dp,
+    /** Opens a text or group ([Favourites] reference) full screen, to read. */
+    onOpenItem: (String) -> Unit = {},
+    /** Shares texts or groups ([Favourites] references, of one collection) as one Dhikra file. */
+    onShareItems: (List<String>) -> Unit = {},
 ) {
     var typeKey by rememberSaveable { mutableStateOf(ItemType.QURAN.key) }
-    val type = ItemType.fromKey(typeKey)
+    // The random reminders, a place of their own in the bar (their texts kept apart from the collections).
+    val remindersShown = typeKey == REMINDERS_KEY
+    var addingReminder by rememberSaveable { mutableStateOf(false) }
+    var newReminderType by rememberSaveable { mutableStateOf<String?>(null) }
+    // The texts or groups picked to share ([Favourites] references), in the order picked; empty when not selecting.
+    var picked by rememberSaveable { mutableStateOf(listOf<String>()) }
+    val selecting = picked.isNotEmpty()
+    androidx.activity.compose.BackHandler(enabled = selecting) { picked = emptyList() }
+    fun toggle(ref: String) { picked = if (ref in picked) picked - ref else picked + ref }
+    val type = if (remindersShown) ItemType.DUA else ItemType.fromKey(typeKey)
+    val accent = if (remindersShown) remindersAccent() else type.colors().accent
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var query by rememberSaveable { mutableStateOf("") }
     var searching by rememberSaveable { mutableStateOf(false) }
@@ -1991,13 +2228,12 @@ fun LibraryTab(
     var adding by rememberSaveable { mutableStateOf(false) }
     val resources = LocalResources.current
     val context = LocalContext.current
-    // The texts picked for the random reminders (the bell on each text).
-    var reminderIds by remember { mutableStateOf(InspirationReminders.ids(context)) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val layoutDirection = LocalLayoutDirection.current
-    val groupsTab = tab == GROUPS_TAB
-    val entries = library.ofType(type)
-    val groups = library.groupsOfType(type)
+    val surahNames = rememberSurahNames()
+    val groupsTab = tab == GROUPS_TAB && !remindersShown
+    val entries = if (remindersShown) library.reminders else library.ofType(type)
+    val groups = if (remindersShown) emptyList() else library.groupsOfType(type)
     val key = ArabicText.searchKey(query)
     val shownEntries = remember(entries, key) { if (key.isEmpty()) entries else entries.filter { it.matches(key) } }
     val shownGroups = remember(groups, library, key) {
@@ -2023,18 +2259,28 @@ fun LibraryTab(
                     bottom = bottomInset + 80.dp,
                 )
         ) {
-            LibraryToolbar(
+            if (selecting) SelectionBar(
+                count = picked.size,
+                accent = accent,
+                onClose = { picked = emptyList() },
+                onSelectAll = {
+                    picked = if (groupsTab) shownGroups.map { Favourites.group(it.id) } else shownEntries.map { Favourites.entry(it.id) }
+                },
+                onShare = { onShareItems(picked); picked = emptyList() },
+                modifier = Modifier.padding(bottom = 12.dp),
+            ) else LibraryToolbar(
                 type = type,
+                reminders = remindersShown,
                 texts = entries.size,
                 groups = groups.size,
                 groupsTab = groupsTab,
-                onTab = { tab = it; toTop() },
+                onTab = { tab = it; picked = emptyList(); toTop() },
                 searching = searchOpen,
                 query = query,
                 onQuery = { query = it },
                 onSearch = { searching = true },
                 onCloseSearch = { query = ""; searching = false },
-                onAdd = { adding = true },
+                onAdd = { if (remindersShown) addingReminder = true else adding = true },
                 modifier = Modifier.padding(bottom = 12.dp),
             )
             // The texts (or groups) in their own framed, scrolling container: the toolbar stays.
@@ -2061,7 +2307,9 @@ fun LibraryTab(
                             inProgram = programs.readsGroup(group.id, library),
                             favourite = Favourites.group(group.id) in favourites,
                             onToggleFavourite = { onToggleFavourite(Favourites.group(group.id)) },
-                            onClick = { editingGroup = group },
+                            onClick = { if (selecting) toggle(Favourites.group(group.id)) else onOpenItem(Favourites.group(group.id)) },
+                            selected = if (selecting) Favourites.group(group.id) in picked else null,
+                            onLongClick = { toggle(Favourites.group(group.id)) },
                             onDuplicate = {
                                 library.duplicateGroup(group.id) { resources.getString(R.string.section_copy, it) }?.let { (_, copy) ->
                                     onSaveGroupCopy(copy, group.id)
@@ -2072,7 +2320,15 @@ fun LibraryTab(
                     }
                 } else {
                     if (shownEntries.isEmpty()) {
-                        item(key = "empty") { EmptyText(if (entries.isEmpty()) R.string.collection_empty else R.string.no_results) }
+                        item(key = "empty") {
+                            EmptyText(
+                                when {
+                                    entries.isNotEmpty() -> R.string.no_results
+                                    remindersShown -> R.string.reminders_empty
+                                    else -> R.string.collection_empty
+                                }
+                            )
+                        }
                     }
                     itemsIndexed(shownEntries, key = { _, it -> "entry:" + it.id }) { index, entry ->
                         EntryRow(
@@ -2081,35 +2337,57 @@ fun LibraryTab(
                             inProgram = programs.reads(entry.id, library),
                             favourite = Favourites.entry(entry.id) in favourites,
                             onToggleFavourite = { onToggleFavourite(Favourites.entry(entry.id)) },
-                            reminder = entry.id in reminderIds,
-                            onToggleReminder = { reminderIds = InspirationReminders.toggle(context, entry.id) },
-                            onClick = { editing = entry },
+                            // Among the reminders, what each is (they come from every collection).
+                            showType = remindersShown,
+                            title = shownTitle(entry, surahNames),
+                            onClick = { if (selecting) toggle(Favourites.entry(entry.id)) else onOpenItem(Favourites.entry(entry.id)) },
+                            selected = if (selecting) Favourites.entry(entry.id) in picked else null,
+                            onLongClick = { toggle(Favourites.entry(entry.id)) },
                         )
                     }
                     // Where the Quran's text comes from, after its passages.
-                    if (type == ItemType.QURAN && shownEntries.isNotEmpty()) {
+                    if ((type == ItemType.QURAN || remindersShown) && shownEntries.any { it.quran != null }) {
                         item(key = "source") { QuranSourceNote(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) }
                     }
                 }
             }
         }
         CollectionBar(
-            library = library,
-            selected = type,
-            onSelect = { picked ->
-                if (picked != type) {
-                    typeKey = picked.key
+            selected = if (remindersShown) null else type,
+            onSelect = { chosen ->
+                val key = chosen?.key ?: REMINDERS_KEY
+                if (key != typeKey) {
+                    // A selection stays within one collection.
+                    picked = emptyList()
+                    typeKey = key
                     query = ""
                     searching = false
                     toTop()
                 }
             },
+            reminders = true,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(start = start, end = end, bottom = bottomInset + 12.dp),
         )
     }
 
+    // A new reminder: what kind of text first, then its editor.
+    if (addingReminder) {
+        ReminderTypeDialog(
+            onPick = { chosen -> addingReminder = false; newReminderType = chosen.key },
+            onDismiss = { addingReminder = false },
+        )
+    }
+    newReminderType?.let { key ->
+        EntryEditorDialog(
+            type = ItemType.fromKey(key),
+            initial = null,
+            reminder = true,
+            onDismiss = { newReminderType = null },
+            onSave = { onSave(it); newReminderType = null },
+        )
+    }
     if (adding) {
         if (groupsTab) {
             GroupEditorDialog(
@@ -2155,6 +2433,40 @@ fun LibraryTab(
 }
 
 /**
+ * The library tab's toolbar while texts or groups are picked to share: closing the selection, how
+ * many are picked, picking all those shown, and sharing them as one Dhikra file.
+ */
+@Composable
+private fun SelectionBar(
+    count: Int,
+    accent: Color,
+    onClose: () -> Unit,
+    onSelectAll: () -> Unit,
+    onShare: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = accent.copy(alpha = 0.12f).compositeOver(MaterialTheme.colorScheme.surfaceContainerLowest),
+        border = BorderStroke(1.5.dp, accent.copy(alpha = 0.6f)),
+        modifier = modifier.fillMaxWidth().height(52.dp),
+    ) {
+        Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onClose) { Icon(Icons.Filled.Close, stringResource(R.string.cancel), tint = accent) }
+            Text(
+                stringResource(R.string.library_selected, uiDigits(count)),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = accent,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onSelectAll) { Text(stringResource(R.string.library_select_all), color = accent) }
+            IconButton(onClick = onShare) { Icon(Icons.Outlined.Share, stringResource(R.string.action_share), tint = accent) }
+        }
+    }
+}
+
+/**
  * The library tab's toolbar: its texts or its groups (one choice of the two, with their counts),
  * search and adding. Searching, the field takes the toolbar's width and the other tools go in a
  * menu at its end.
@@ -2163,6 +2475,8 @@ fun LibraryTab(
 @Composable
 private fun LibraryToolbar(
     type: ItemType,
+    /** The reminders shown: no groups among them, only how many there are. */
+    reminders: Boolean,
     texts: Int,
     groups: Int,
     groupsTab: Boolean,
@@ -2176,8 +2490,14 @@ private fun LibraryToolbar(
     modifier: Modifier = Modifier,
 ) {
     val colors = type.colors()
-    val accent = colors.accent
-    val addLabel = stringResource(if (groupsTab) R.string.add_group else R.string.add_entry)
+    val accent = if (reminders) remindersAccent() else colors.accent
+    val addLabel = stringResource(
+        when {
+            reminders -> R.string.reminder_add
+            groupsTab -> R.string.add_group
+            else -> R.string.add_entry
+        }
+    )
     Row(modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
         if (searching) {
             LibrarySearch(query = query, onQuery = onQuery, onClose = onCloseSearch, modifier = Modifier.weight(1f))
@@ -2206,8 +2526,19 @@ private fun LibraryToolbar(
             }
             return@Row
         }
-        // Texts or groups: one choice of two.
-        SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
+        if (reminders) {
+            // The reminders: their name and how many, no groups.
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Notifications, null, tint = accent, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "${stringResource(R.string.reminders_title)} ${uiDigits(texts)}",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = accent,
+                    maxLines = 1,
+                )
+            }
+        } else SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
             listOf(0 to (R.string.library_tab_singles to texts), GROUPS_TAB to (R.string.library_tab_groups to groups))
                 .forEachIndexed { index, (tab, labelAndCount) ->
                     SegmentedButton(
@@ -2299,27 +2630,33 @@ private fun EntryRow(
     inProgram: Boolean,
     favourite: Boolean,
     onToggleFavourite: () -> Unit,
-    /** Picked for the random reminders (the bell). */
-    reminder: Boolean,
-    onToggleReminder: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** While selecting: whether it is picked (null when not selecting). */
+    selected: Boolean? = null,
+    /** A long press: starts selecting with it. */
+    onLongClick: () -> Unit = {},
+    /** Its collection said before its words (among the reminders). */
+    showType: Boolean = false,
+    /** The title shown (a Quran reminder's by its surah and ayat). */
+    title: String = entry.title,
 ) {
     val colors = entry.type.colors()
     val scheme = MaterialTheme.colorScheme
-    Column(modifier.fillMaxWidth()) {
+    Column(modifier.fillMaxWidth().background(if (selected == true) colors.accent.copy(alpha = 0.10f) else Color.Transparent)) {
         RowDivider(slice)
         Row(
             Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(start = 16.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .padding(start = if (selected != null) 4.dp else 16.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (selected != null) Checkbox(checked = selected, onCheckedChange = null, modifier = Modifier.padding(horizontal = 8.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        entry.title,
+                        title,
                         style = MaterialTheme.typography.titleSmall,
                         color = if (entry.type == ItemType.QURAN) colors.accent else scheme.onSurface,
                         maxLines = 1,
@@ -2332,22 +2669,18 @@ private fun EntryRow(
                     }
                 }
                 Text(
-                    listOf(entry.description, entry.previewText).filter { it.isNotBlank() }.joinToString(" · "),
+                    listOfNotNull(if (showType) stringResource(entry.type.label) else null, entry.description, entry.previewText)
+                        .filter { it.isNotBlank() }.joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            IconButton(onClick = onToggleReminder, modifier = Modifier.size(40.dp)) {
-                Icon(
-                    if (reminder) Icons.Filled.Notifications else Icons.Outlined.Notifications,
-                    stringResource(if (reminder) R.string.inspiration_toggle_off else R.string.inspiration_toggle_on),
-                    tint = if (reminder) colors.accent else scheme.onSurfaceVariant.copy(alpha = 0.6f),
-                    modifier = Modifier.size(20.dp),
-                )
+            // While selecting, the row is only picked or not.
+            if (selected == null) {
+                FavouriteButton(favourite, colors.accent, onToggleFavourite)
             }
-            FavouriteButton(favourite, colors.accent, onToggleFavourite)
         }
     }
 }
@@ -2364,19 +2697,24 @@ private fun GroupRow(
     onClick: () -> Unit,
     onDuplicate: () -> Unit,
     modifier: Modifier = Modifier,
+    /** While selecting: whether it is picked (null when not selecting). */
+    selected: Boolean? = null,
+    /** A long press: starts selecting with it. */
+    onLongClick: () -> Unit = {},
 ) {
     val accent = group.type.colors().accent
     val scheme = MaterialTheme.colorScheme
     val titles = group.items.mapNotNull { library.entry(it.entryId)?.title }
-    Column(modifier.fillMaxWidth()) {
+    Column(modifier.fillMaxWidth().background(if (selected == true) accent.copy(alpha = 0.10f) else Color.Transparent)) {
         RowDivider(slice)
         Row(
             Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(start = 16.dp, end = 2.dp, top = 12.dp, bottom = 12.dp),
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .padding(start = if (selected != null) 4.dp else 16.dp, end = 2.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (selected != null) Checkbox(checked = selected, onCheckedChange = null, modifier = Modifier.padding(horizontal = 8.dp))
             GroupBadge(group.type, group.items.size, size = 32.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -2402,18 +2740,60 @@ private fun GroupRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            FavouriteButton(favourite, accent, onToggleFavourite)
-            GroupCardMenu(onEdit = onClick, onDuplicate = onDuplicate)
+            if (selected == null) {
+                FavouriteButton(favourite, accent, onToggleFavourite)
+                GroupCardMenu(onEdit = onClick, onDuplicate = onDuplicate)
+            }
         }
     }
 }
 
+/** The surahs' names by number, from the bundled Quran text (empty until read). */
+@Composable
+internal fun rememberSurahNames(): Map<Int, String> {
+    val lookup = LocalQuranLookup.current
+    val names by produceState(emptyMap<Int, String>(), lookup) {
+        value = lookup?.surahs().orEmpty().associate { it.number to it.name }
+    }
+    return names
+}
+
+/** A Quran passage's title by its surah and ayat: «سورة البقرة (٢٥٧)». */
+internal fun quranRefTitle(resources: android.content.res.Resources, name: String, ref: QuranRef): String {
+    val ayat = if (ref.from == ref.to) uiDigits(ref.from) else uiDigits("${ref.from} - ${ref.to}")
+    return resources.getString(R.string.inspiration_quran_title, name, ayat)
+}
+
 /**
- * The four collections, as a bar at the bottom of the library tab: a button each — its icon and name
- * — the one shown filled in its colour.
+ * The title a text is shown by: a Quran reminder's is its surah and ayat ([quranRefTitle]),
+ * whatever was typed; any other text's own.
  */
 @Composable
-private fun CollectionBar(library: Library, selected: ItemType, onSelect: (ItemType) -> Unit, modifier: Modifier = Modifier) {
+internal fun shownTitle(entry: LibraryEntry, surahNames: Map<Int, String>): String {
+    val ref = entry.quran?.takeIf { entry.reminder && entry.type == ItemType.QURAN } ?: return entry.title
+    val name = surahNames[ref.sura] ?: return entry.title
+    return quranRefTitle(LocalResources.current, name, ref)
+}
+
+/** The reminders' colour: the gold of what is done, as their bell. */
+@Composable
+internal fun remindersAccent(): Color = LocalDhikraPalette.current.done
+
+/** The key of the reminders in the library tab's bar (beside the collections' keys). */
+private const val REMINDERS_KEY = "reminders"
+
+/**
+ * The collections, as a bar at the bottom of the library tab (and of the favourites): a button
+ * each — its icon and name — the one shown ([selected]) filled in its colour; and, with
+ * [reminders], the random reminders last (selected: [selected] null).
+ */
+@Composable
+internal fun CollectionBar(
+    selected: ItemType?,
+    onSelect: (ItemType?) -> Unit,
+    modifier: Modifier = Modifier,
+    reminders: Boolean = false,
+) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         shape = MaterialTheme.shapes.large,
@@ -2423,31 +2803,63 @@ private fun CollectionBar(library: Library, selected: ItemType, onSelect: (ItemT
         modifier = modifier.fillMaxWidth().selectableGroup(),
     ) {
         Row(Modifier.height(56.dp).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            ItemType.CONTENT.forEach { type ->
-                val colors = type.colors()
+            val buttons = ItemType.CONTENT.map { it as ItemType? } + if (reminders) listOf(null) else emptyList()
+            buttons.forEach { type ->
+                val accent = type?.colors()?.accent ?: remindersAccent()
+                val onAccent = type?.colors()?.onAccent ?: io.github.arcm111.dhikra.ui.components.GoldInk
                 val on = type == selected
-                val spoken = stringResource(type.collectionName)
+                val name = stringResource(type?.label ?: R.string.reminders_title)
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxSize()
                         .clip(MaterialTheme.shapes.medium)
-                        .background(if (on) colors.accent else Color.Transparent)
+                        .background(if (on) accent else Color.Transparent)
                         .selectable(selected = on, role = Role.Tab) { onSelect(type) }
-                        .semantics(mergeDescendants = true) { contentDescription = spoken },
+                        .semantics(mergeDescendants = true) { contentDescription = name },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Icon(type.icon, null, tint = if (on) colors.onAccent else colors.accent, modifier = Modifier.size(20.dp))
+                    Icon(type?.icon ?: Icons.Outlined.Notifications, null, tint = if (on) onAccent else accent, modifier = Modifier.size(20.dp))
                     Text(
-                        stringResource(type.label),
+                        name,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (on) FontWeight.SemiBold else null,
-                        color = if (on) colors.onAccent else scheme.onSurfaceVariant,
+                        color = if (on) onAccent else scheme.onSurfaceVariant,
                         maxLines = 1,
                     )
                 }
             }
         }
     }
+}
+
+/** A new reminder's kind of text: a Quran passage, a du'a or a dhikr. */
+@Composable
+private fun ReminderTypeDialog(onPick: (ItemType) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.reminder_add)) },
+        text = {
+            Column {
+                ItemType.CONTENT.forEach { type ->
+                    val colors = type.colors()
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(MaterialTheme.shapes.medium)
+                            .clickable { onPick(type) }
+                            .padding(horizontal = 8.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(type.icon, null, tint = colors.accent, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(14.dp))
+                        Text(stringResource(type.label), style = MaterialTheme.typography.titleSmall)
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }

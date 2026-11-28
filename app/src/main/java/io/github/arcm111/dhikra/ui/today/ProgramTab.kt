@@ -1,5 +1,33 @@
 package io.github.arcm111.dhikra.ui.today
 
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.VerticalPager
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.lazy.LazyListScope
+import io.github.arcm111.dhikra.ui.components.FieldShape
+import io.github.arcm111.dhikra.ui.components.dhikraFieldColors
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -103,12 +131,15 @@ private data class SectionGroup(
     val sections: List<ProgramSection>,
 )
 
-/** The day's prayer times as the program tab's groups, the sections without a time last (when any). */
+/**
+ * The day's prayer times as the program tab's groups (العشاء with the hours after midnight), the
+ * sections without a time last (when any).
+ */
 private fun DayTimeline.sectionGroups(): List<SectionGroup> = buildList {
-    periods.forEach { period ->
+    prayers.ifEmpty { periods }.forEach { period ->
         add(
             SectionGroup(
-                key = period.prayer?.name ?: "day",
+                key = period.key,
                 prayer = period.prayer,
                 start = period.prayer?.let { period.start },
                 current = period.current && period.prayer != null,
@@ -137,6 +168,14 @@ internal fun ProgramTab(
     contentPadding: PaddingValues,
     /** The room the system bars take at the bottom (the bar of prayer times sits above it). */
     bottomInset: Dp,
+    /**
+     * Only to see the program: a section opens ([onOpenSection]) rather than its editor, with no
+     * menus and nothing to add (the program's own card left out too).
+     */
+    readOnly: Boolean = false,
+    onOpenSection: (String) -> Unit = {},
+    /** What comes first in the list (the view's tools). */
+    topItems: LazyListScope.() -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val resources = LocalResources.current
@@ -146,10 +185,18 @@ internal fun ProgramTab(
     // The prayer time whose sections show (picked in the bar at the bottom): the one going on at first.
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     val selected = groups.firstOrNull { it.key == picked } ?: groups.firstOrNull { it.current } ?: groups.firstOrNull()
-    val shown = if (timed) listOfNotNull(selected) else groups
     // The section open in the editor popup: one of the program's, or a new one.
     var editing by remember { mutableStateOf<EditTarget?>(null) }
     var deleting by remember { mutableStateOf<ProgramSection?>(null) }
+    // A section whose progress is to be started over, once confirmed.
+    var resetting by remember { mutableStateOf<ProgramSection?>(null) }
+    resetting?.let { section ->
+        io.github.arcm111.dhikra.ui.home.ResetSectionDialog(
+            section = section,
+            onConfirm = { actions.onResetSection(section.id); resetting = null },
+            onDismiss = { resetting = null },
+        )
+    }
     var renaming by rememberSaveable { mutableStateOf(false) }
     editing?.let { target ->
         val stored = target.sectionId?.let(state.program::section)
@@ -162,7 +209,7 @@ internal fun ProgramTab(
                 initial = initial,
                 isNew = stored == null,
                 library = state.library,
-                programs = state.programs.ifEmpty { listOf(state.program) },
+                programs = state.libraryReaders,
                 timetable = state.prayerTimes,
                 onDismiss = { editing = null },
                 onSave = { edit ->
@@ -204,84 +251,133 @@ internal fun ProgramTab(
     }
     val start = contentPadding.calculateStartPadding(layoutDirection)
     val end = contentPadding.calculateEndPadding(layoutDirection)
-    Box(Modifier.fillMaxSize()) {
-        LazyColumn(
-            state = listState,
-            contentPadding = PaddingValues(
-                start = start,
-                end = end,
-                top = contentPadding.calculateTopPadding(),
-                // Room under the last row for the bar of prayer times.
-                bottom = bottomInset + if (timed) 84.dp else 24.dp,
-            ),
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            item(key = "programHeading") {
-                TabHeading(
-                    title = stringResource(R.string.program_edit_title),
-                    description = stringResource(R.string.program_edit_hint),
-                    modifier = Modifier.padding(start = 8.dp, top = 4.dp),
-                )
+    // A prayer time's tiles, row by row (editing: a last tile to add a section).
+    val groupTiles: androidx.compose.foundation.lazy.LazyListScope.(SectionGroup) -> Unit = { group ->
+                // Editing: a last tile to add a section.
+        val cells: List<ProgramSection?> = group.sections + if (readOnly) emptyList() else listOf(null)
+        cells.chunked(TILES_PER_ROW).forEachIndexed { row, pair ->
+            item(key = "tiles/${group.key}/$row") {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.padding(start = 8.dp, bottom = 10.dp),
+                ) {
+                    pair.forEach { section ->
+                        val cell = Modifier.weight(1f).aspectRatio(TILE_ASPECT)
+                        if (section == null) {
+                            AddSectionTile(onClick = { editing = EditTarget(null, group.prayer) }, modifier = cell)
+                        } else {
+                            // Done (green), to do (grey), or its time come (lit).
+                            val scheduled = state.schedule.section(section.id)
+                            val total = scheduled?.trackableItems?.size ?: 0
+                            val finished = scheduled != null && total > 0 && state.completedIn(scheduled) >= total
+                            SectionTile(
+                                section = section,
+                                finished = finished,
+                                due = !finished && section.id == state.nowSectionId,
+                                onOpen = { if (readOnly) onOpenSection(section.id) else editing = EditTarget(section.id, null) },
+                                withMenu = !readOnly,
+                                onDuplicate = {
+                                    onEditProgram { program ->
+                                        program.duplicateSection(section.id) { title -> resources.getString(R.string.section_copy, title) }
+                                    }
+                                },
+                                onDelete = { deleting = section },
+                                onReset = state.schedule.section(section.id)?.takeIf(state::hasProgress)?.let { shown -> { resetting = shown } },
+                                modifier = cell,
+                            )
+                        }
+                    }
+                    repeat(TILES_PER_ROW - pair.size) { Spacer(Modifier.weight(1f)) }
+                }
             }
+        }
+    }
+    val programCard: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
+        if (!readOnly) {
             item(key = "programCard") {
                 ProgramCard(
                     program = state.program,
                     onRename = { renaming = true },
                     actions = actions,
-                    modifier = Modifier.padding(start = 8.dp, top = 14.dp, bottom = 8.dp),
+                    modifier = Modifier.padding(start = 8.dp, top = 4.dp, bottom = 8.dp),
                 )
             }
-            shown.forEach { group ->
-                stickyHeader(key = "group/${group.key}") {
-                    GroupHeader(group)
-                }
-                val cells: List<ProgramSection?> = group.sections + listOf(null)
-                cells.chunked(TILES_PER_ROW).forEachIndexed { row, pair ->
-                    item(key = "tiles/${group.key}/$row") {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.padding(start = 8.dp, bottom = 10.dp),
-                        ) {
-                            pair.forEach { section ->
-                                val cell = Modifier.weight(1f).aspectRatio(TILE_ASPECT)
-                                if (section == null) {
-                                    AddSectionTile(onClick = { editing = EditTarget(null, group.prayer) }, modifier = cell)
-                                } else {
-                                    SectionTile(
-                                        section = section,
-                                        onOpen = { editing = EditTarget(section.id, null) },
-                                        onDuplicate = {
-                                            onEditProgram { program ->
-                                                program.duplicateSection(section.id) { title -> resources.getString(R.string.section_copy, title) }
-                                            }
-                                        },
-                                        onDelete = { deleting = section },
-                                        modifier = cell,
-                                    )
-                                }
-                            }
-                            repeat(TILES_PER_ROW - pair.size) { Spacer(Modifier.weight(1f)) }
-                        }
-                    }
-                }
+        }
+    }
+    val listPadding = PaddingValues(
+        start = start,
+        end = end,
+        top = if (timed) 4.dp else contentPadding.calculateTopPadding(),
+        // Room under the last row for the edit button.
+        bottom = bottomInset + 96.dp,
+    )
+    if (!timed) {
+        // No prayer times: every group in one list, each under its heading.
+        LazyColumn(state = listState, contentPadding = listPadding, modifier = Modifier.fillMaxSize()) {
+            topItems()
+            programCard()
+            groups.forEach { group ->
+                stickyHeader(key = "group/${group.key}") { GroupHeader(group) }
+                groupTiles(group)
             }
         }
-        if (timed) {
-            GroupBar(
-                groups = groups,
-                selected = selected?.key,
-                onSelect = { group ->
-                    picked = group.key
-                    // Back to the new time's header when the list was scrolled past it.
-                    if (listState.firstVisibleItemIndex > 2) scope.launch { listState.scrollToItem(2) }
-                },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(start = start + 8.dp, end = end, bottom = bottomInset + 12.dp),
-            )
+        return
+    }
+    // The prayer times one after the other, a page each: dragged up for the next, down for the one
+    // before (the page follows the finger; past ~30% of its height, or with a flick, it moves on),
+    // or picked in the bar on top, which marks the one being moved to.
+    val pager = rememberPagerState(initialPage = groups.indexOf(selected).coerceAtLeast(0)) { groups.size }
+    LaunchedEffect(pager, groups) {
+        snapshotFlow { pager.settledPage }.collect { page -> groups.getOrNull(page)?.let { picked = it.key } }
+    }
+    Column(Modifier.fillMaxSize()) {
+        GroupBar(
+            groups = groups,
+            // The one being moved to, the highlight gliding over to it.
+            position = androidx.compose.animation.core.animateFloatAsState(
+                pager.targetPage.toFloat().coerceIn(0f, groups.lastIndex.coerceAtLeast(0).toFloat()),
+                androidx.compose.animation.core.tween(220),
+                label = "barHighlight",
+            ).value,
+            onSelect = { group ->
+                val index = groups.indexOf(group)
+                if (index >= 0) scope.launch { pager.animateScrollToPage(index) }
+            },
+            modifier = Modifier.padding(start = start + 8.dp, end = end, top = contentPadding.calculateTopPadding() + 6.dp, bottom = 22.dp),
+        )
+        VerticalPager(
+            state = pager,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            key = { groups.getOrNull(it)?.key ?: it },
+            pageSpacing = 16.dp,
+            beyondViewportPageCount = 1,
+            flingBehavior = androidx.compose.foundation.pager.PagerDefaults.flingBehavior(
+                state = pager,
+                snapPositionalThreshold = PAGE_THRESHOLD,
+            ),
+        ) { page ->
+            val group = groups.getOrNull(page) ?: return@VerticalPager
+            // Each prayer time's own scroll, only when its tiles are more than the page holds (at its
+            // ends the drag moves the pages); otherwise every drag and flick is the pages' own.
+            val list = rememberLazyListState()
+            val overflows by remember(list) { derivedStateOf { list.canScrollForward || list.canScrollBackward } }
+            LazyColumn(
+                state = list,
+                contentPadding = listPadding,
+                userScrollEnabled = overflows,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                topItems()
+                programCard()
+                groupTiles(group)
+            }
         }
     }
 }
+
+/** The due tile's light greens: a hint of the app's green (its hue, softly), from palest to fullest. */
+private val DueMintPale = Color(0xFFF0F7F4)
+private val DueMintFull = Color(0xFFE2F0E9)
 
 /** Sections side by side in a prayer time's grid. */
 private const val TILES_PER_ROW = 3
@@ -374,7 +470,14 @@ private fun RenameProgramDialog(name: String, onDismiss: () -> Unit, onSave: (St
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.program_name)) },
-        text = { OutlinedTextField(value = text, onValueChange = { text = it }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
+        text = { OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                singleLine = true,
+                colors = dhikraFieldColors(),
+                shape = FieldShape,
+                modifier = Modifier.fillMaxWidth(),
+            ) },
         confirmButton = {
             TextButton(onClick = { onSave(text.trim()) }, enabled = text.isNotBlank()) { Text(stringResource(R.string.save)) }
         },
@@ -386,55 +489,98 @@ private fun RenameProgramDialog(name: String, onDismiss: () -> Unit, onSave: (St
  * The prayer times, as a bar at the bottom of the tab: a button each — its initial and how many
  * sections it has — showing that time's sections; the one showing is filled.
  */
+/**
+ * The prayer times as one bar over the program's grid: a part for each, by its full name (the
+ * sections without a time last, with how many), parted by faint lines. A green highlight sits on
+ * the one shown ([position], a fraction while dragged between two: it slides with the drag); the
+ * one going on in gold — a gold glow and name, and a gold line under it once highlighted.
+ */
 @Composable
-private fun GroupBar(groups: List<SectionGroup>, selected: String?, onSelect: (SectionGroup) -> Unit, modifier: Modifier = Modifier) {
+private fun GroupBar(groups: List<SectionGroup>, position: Float, onSelect: (SectionGroup) -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
+    val gold = LocalDhikraPalette.current.done
+    val goldInk = LocalDhikraPalette.current.doneText
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     Surface(
         shape = MaterialTheme.shapes.large,
         color = scheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.7f)),
-        shadowElevation = 6.dp,
+        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.8f)),
+        shadowElevation = 2.dp,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Row(Modifier.height(52.dp).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            groups.forEachIndexed { index, group ->
-                val on = group.key == selected
-                val nextOn = groups.getOrNull(index + 1)?.key == selected
-                val label = group.prayer?.let { prayerInitial(it) } ?: stringResource(R.string.untimed_group)
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxSize()
-                        .clip(MaterialTheme.shapes.medium)
-                        .background(if (on) scheme.primary else Color.Transparent)
-                        .selectable(selected = on, role = Role.Tab) { onSelect(group) },
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        label,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (on) scheme.onPrimary else scheme.primary,
-                        maxLines = 1,
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        uiDigits(group.sections.size),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (on) scheme.onPrimary.copy(alpha = 0.8f) else scheme.onSurfaceVariant,
-                    )
-                }
-                // Dividers between the buttons, none beside the filled one.
-                if (index < groups.lastIndex && !on && !nextOn) {
-                    Box(Modifier.width(1.dp).height(24.dp).background(scheme.outlineVariant.copy(alpha = 0.6f)))
-                } else if (index < groups.lastIndex) {
-                    Spacer(Modifier.width(1.dp))
+        BoxWithConstraints(Modifier.padding(4.dp)) {
+            val count = groups.size.coerceAtLeast(1)
+            val part = maxWidth / count
+            // The sliding highlight, under the names (start and offset follow the layout's direction).
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .wrapContentWidth(Alignment.Start)
+                    .offset(x = part * position)
+                    .width(part)
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(scheme.primary)
+            )
+            Row(Modifier.height(IntrinsicSize.Min).selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
+                groups.forEachIndexed { index, group ->
+                    // How much of the highlight is on it (1 under it, 0 a part away or more).
+                    val cover = (1f - kotlin.math.abs(index - position)).coerceIn(0f, 1f)
+                    val on = cover > 0.5f
+                    val due = group.current
+                    val name = group.prayer?.let { stringResource(it.label) } ?: stringResource(R.string.untimed_group)
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(MaterialTheme.shapes.medium)
+                            .background(if (due) gold.copy(alpha = 0.2f * (1f - cover)) else Color.Transparent)
+                            .selectable(selected = on, role = Role.Tab) { onSelect(group) }
+                            .drawBehind {
+                                // A faint line after it, none beside the highlight.
+                                if (index < groups.lastIndex && cover == 0f && kotlin.math.abs(index + 1 - position) >= 1f) {
+                                    val lineX = if (rtl) 0f else size.width
+                                    drawLine(
+                                        scheme.outlineVariant.copy(alpha = 0.6f),
+                                        androidx.compose.ui.geometry.Offset(lineX, size.height * 0.28f),
+                                        androidx.compose.ui.geometry.Offset(lineX, size.height * 0.72f),
+                                        strokeWidth = 1.dp.toPx(),
+                                    )
+                                }
+                            }
+                            .padding(horizontal = 2.dp, vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        val idle = if (due) goldInk else scheme.primary
+                        Text(
+                            name,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = androidx.compose.ui.graphics.lerp(idle, scheme.onPrimary, cover),
+                            maxLines = 1,
+                            overflow = TextOverflow.Clip,
+                        )
+                        // No times here (the header's line shows them); the sections without a time say how many.
+                        if (group.start == null) {
+                            Text(
+                                uiDigits(group.sections.size),
+                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                color = androidx.compose.ui.graphics.lerp(scheme.onSurfaceVariant, scheme.onPrimary.copy(alpha = 0.85f), cover),
+                                maxLines = 1,
+                            )
+                        }
+                        // The gold line's room kept under every part, so the bar keeps its height.
+                        Spacer(Modifier.height(3.dp))
+                        Box(Modifier.width(18.dp).height(3.dp).clip(CircleShape).background(if (due && on) gold else Color.Transparent))
+                    }
                 }
             }
         }
     }
 }
+
+/** How much of a page's height a drag needs to move on to the next prayer time (else a flick). */
+private const val PAGE_THRESHOLD = 0.3f
 
 /** A prayer time's header over its tiles (it stays while its tiles scroll): its name and time. */
 @Composable
@@ -473,22 +619,58 @@ private fun GroupHeader(group: SectionGroup) {
 @Composable
 private fun SectionTile(
     section: ProgramSection,
+    /** All its steps done: a green outline (else grey). */
+    finished: Boolean = false,
+    /** Its time has come and it is not done: lit up. */
+    due: Boolean = false,
     onOpen: () -> Unit,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
+    /** Starts its progress over; null while nothing of it is done. */
+    onReset: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    /** Its ⋮ menu (editing only). */
+    withMenu: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val tone = sectionTone(section)
+    val palette = io.github.arcm111.dhikra.ui.theme.LocalDhikraPalette.current
+    // Done: the gold of a done step's icon box, its icon and time in that gold's ink.
+    val tone = if (finished) palette.doneText else sectionTone(section)
     // The header: the colour a little muted and a shade deeper than the steps' light tiles, to tell them apart.
-    val header = sectionHeaderColor(section)
+    val header = if (finished) palette.done.copy(alpha = 0.22f).compositeOver(palette.task.container) else sectionHeaderColor(section)
     var menu by remember { mutableStateOf(false) }
+    val gold = io.github.arcm111.dhikra.ui.theme.LocalDhikraPalette.current.done
+    // Its time come: a hint of light green breathing behind it, between a paler and a fuller tint
+    // (its edge as the others'). On the dark theme, a deep green does it.
+    val glow = if (due) {
+        val pulse = rememberInfiniteTransition(label = "dueTile")
+        pulse.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(1400), RepeatMode.Reverse),
+            label = "dueGlow",
+        ).value
+    } else 0f
+    val dark = scheme.surface.luminance() < 0.5f
+    val dueFill = if (dark) lerp(Color(0xFF173A28), Color(0xFF225A3C), glow) else lerp(DueMintPale, DueMintFull, glow)
     Surface(
         onClick = onOpen,
         shape = MaterialTheme.shapes.medium,
-        color = scheme.surfaceContainerLowest,
-        border = BorderStroke(1.5.dp, scheme.primary.copy(alpha = 0.55f)),
-        shadowElevation = 3.dp,
+        color = when {
+            due -> dueFill
+            // Done: as a done step's card, a very light gold, flat (its outline green).
+            finished -> gold.copy(alpha = 0.06f).compositeOver(scheme.surfaceContainerLowest)
+            else -> scheme.surfaceContainerLowest
+        },
+        border = BorderStroke(
+            1.5.dp,
+            when {
+                finished -> io.github.arcm111.dhikra.ui.home.doneBorder()
+                else -> io.github.arcm111.dhikra.ui.home.todoBorder()
+            },
+        ),
+        // Done lies flat; what is still to do stands out a little.
+        shadowElevation = if (finished) 0.dp else 3.dp,
         modifier = modifier,
     ) {
         Column {
@@ -520,7 +702,7 @@ private fun SectionTile(
                             .padding(horizontal = 8.dp, vertical = 6.dp),
                     )
                 }
-                Box(Modifier.align(Alignment.TopStart)) {
+                if (withMenu) Box(Modifier.align(Alignment.TopStart)) {
                     IconButton(onClick = { menu = true }, modifier = Modifier.size(32.dp)) {
                         Icon(Icons.Filled.MoreVert, stringResource(R.string.action_more), tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                     }
@@ -535,6 +717,13 @@ private fun SectionTile(
                             leadingIcon = { Icon(Icons.Filled.Add, null) },
                             onClick = { menu = false; onDuplicate() },
                         )
+                        onReset?.let { reset ->
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.reset_section)) },
+                                leadingIcon = { Icon(Icons.Outlined.Refresh, null) },
+                                onClick = { menu = false; reset() },
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.delete), color = scheme.error) },
                             leadingIcon = { Icon(Icons.Filled.Delete, null, tint = scheme.error) },

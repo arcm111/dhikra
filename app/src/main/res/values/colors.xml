@@ -3,4 +3,8 @@
     <color name="brand_primary">#FF174B35</color>
     <!-- Matches the Compose theme background so launch has no color jump. -->
     <color name="window_background">#FFF9F7F2</color>
+    <!-- The prayer alerts' accent, apart from the sections' green reminders. -->
+    <color name="prayer_gold">#FFB8892B</color>
+    <!-- The reminder before a prayer's time ends: urgent. -->
+    <color name="prayer_end_red">#FFD0402B</color>
 </resources>

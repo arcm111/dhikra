@@ -119,6 +119,8 @@ class HomeActions(
     /** Opens one of the library's collections (the library is a tab of the day view). */
     val onOpenCollection: (ItemType) -> Unit,
     val onOpenSettings: () -> Unit,
+    /** Opens «عن التطبيق»: its version, licence, privacy policy and sources. */
+    val onOpenAbout: () -> Unit = {},
     val onTextSize: () -> Unit,
     val onResetToday: () -> Unit,
     val onIncrement: (ProgramItem) -> Unit,
@@ -126,6 +128,8 @@ class HomeActions(
     val onRepetitionRead: (ProgramItem, Long) -> Unit,
     val onSetComplete: (ProgramItem, Boolean) -> Unit,
     val onResetItem: (ProgramItem) -> Unit,
+    /** Starts one section's progress over (after confirmation). */
+    val onResetSection: (String) -> Unit = {},
     val onOpenPrayerTimes: () -> Unit = {},
     /** Opens the editor on one section only. */
     val onEditSection: (String) -> Unit = {},
@@ -151,6 +155,20 @@ class HomeActions(
     val onSaveGroupCopy: (io.github.arcm111.dhikra.data.LibraryGroup, String) -> Unit = { copy, _ -> onSaveGroup(copy) },
     /** Saves a section edited in the program tab: the section and the library texts and groups it changed, at once. */
     val onSaveSectionEdit: (io.github.arcm111.dhikra.data.SectionEdit) -> Unit = {},
+    /** Shares the favourites, or a library text or group ([io.github.arcm111.dhikra.data.Favourites] reference), as a Dhikra file. */
+    val onShareFavourites: () -> Unit = {},
+    /** Opens a library text or group ([io.github.arcm111.dhikra.data.Favourites] reference) full screen, to read. */
+    val onOpenItem: (String) -> Unit = {},
+    /** Shares several library texts or groups of one collection as one Dhikra file. */
+    val onShareItems: (List<String>) -> Unit = {},
+    /** Yesterday's program: take it up again, go back to today's, or put the offer aside. */
+    val onContinueYesterday: () -> Unit = {},
+    val onBackToToday: () -> Unit = {},
+    val onDismissYesterday: () -> Unit = {},
+    /** Opens the calendar (Hijri months, with the Gregorian dates). */
+    val onOpenCalendar: () -> Unit = {},
+    /** The progress over a week, month or year (from the days' records), for the progress card. */
+    val onLoadPeriodProgress: suspend (io.github.arcm111.dhikra.data.ProgressPeriod) -> io.github.arcm111.dhikra.data.PeriodProgress? = { null },
 )
 
 private const val KEY_NOTE = "note"
@@ -275,6 +293,8 @@ private fun ProgramHome(
         HomeHeader(
             state = state,
             sections = sections,
+            onResetSection = actions.onResetSection,
+            onEditSection = actions.onEditSection,
             // The section the pager is on, or heading to: the header follows a swipe at once.
             shownIndex = if (sections.isEmpty()) 0 else pagerState.targetPage,
             onBack = onBack,

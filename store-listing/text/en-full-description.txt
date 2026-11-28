@@ -1,0 +1,45 @@
+Dhikra turns your daily remembrance into a simple program, organised around the prayer times. Morning and evening adhkar, the awrad after each prayer, your Quran portion and night prayer each have their own time, and Dhikra shows you what comes next and how far you've got today.
+
+YOUR DAILY PROGRAM
+• Sections tied to a prayer or a fixed time: morning adhkar, after-prayer awrad, before sleep, night prayer and more
+• See today's progress and a timeline of every section
+• Start a section and go through its steps one by one
+
+READ AND COUNT
+• Read each step full screen: the Quran in page layout, du'a and dhikr with their notes
+• Tap anywhere on the screen to count, with undo and reset
+• A daily counter for any dhikr you like
+
+FLOATING COUNTER
+• Keep a small counter on top of any app and tap it to count
+• Drag it anywhere, resize it, and let it fade when you're not using it
+
+LIBRARY
+• Quran, hadith, du'a and dhikr, as single texts or groups
+• Search, and keep your favourites in one place
+• Includes the morning and evening adhkar
+
+MAKE IT YOURS
+• Edit any section: add, reorder, group and repeat steps
+• Keep several programs and switch between them
+• Share your program with family and friends, or export and import it as a file
+
+PRAYER TIMES
+• Calculated on your device for the city you choose, from a built-in list of cities worldwide
+• Each country's usual calculation method and Asr school, with adjustments for each prayer
+• Prayer alerts with the azan or a sound of your choice
+• Home-screen widgets for the next prayer and the Hijri month
+
+REMINDERS
+• A reminder for each section, at its prayer or time
+• Optional gentle reminders through the day, with texts you pick
+
+PRIVATE BY DESIGN
+• Works fully offline, with no internet permission
+• No location access: you pick your city
+• No ads, no analytics, no account
+• Everything you create stays on your phone
+
+Available in Arabic and English, with a full right-to-left interface.
+
+Dhikra is free and open source (GPL-3.0).

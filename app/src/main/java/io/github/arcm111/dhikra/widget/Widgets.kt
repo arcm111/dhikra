@@ -1,5 +1,8 @@
 package io.github.arcm111.dhikra.widget
 
+import io.github.arcm111.dhikra.ui.today.prayerLineShare
+import io.github.arcm111.dhikra.ui.today.NightPhase
+import android.os.SystemClock
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -90,9 +93,11 @@ object Widgets {
         val zone = city?.let { source.city(it)?.timeZone }?.let(TimeZone::getTimeZone) ?: TimeZone.getDefault()
         val now = System.currentTimeMillis()
         val timetable = city?.let { source.timetable(it, ProgramRepository.today()) }
+        // The next day's, for the line once العشاء has come (as on the app's header).
+        val tomorrow = city?.let { source.timetable(it, nextDay(now, zone)) }
         var nextUpdate = nextMidnight(now, zone)
         prayer.forEach { id ->
-            val (views, until) = prayerViews(context, timetable, zone, now, manager.getAppWidgetOptions(id))
+            val (views, until) = prayerViews(context, timetable, tomorrow, zone, now, manager.getAppWidgetOptions(id))
             manager.updateAppWidget(id, views)
             if (until != null) nextUpdate = minOf(nextUpdate, until)
         }
@@ -106,6 +111,7 @@ object Widgets {
     private fun prayerViews(
         context: Context,
         timetable: io.github.arcm111.dhikra.data.PrayerTimetable?,
+        tomorrow: io.github.arcm111.dhikra.data.PrayerTimetable?,
         zone: TimeZone,
         now: Long,
         options: Bundle,
@@ -114,6 +120,7 @@ object Widgets {
         val rtl = AppLanguage.current.isRtl
         val views = RemoteViews(context.packageName, if (rtl) R.layout.widget_prayer else R.layout.widget_prayer_ltr)
         views.setOnClickPendingIntent(R.id.prayer_root, openApp(context, 0))
+        views.setImageViewBitmap(R.id.prayer_bg, ground(context, options, DEFAULT_PRAYER_HEIGHT_DP))
         if (timetable == null) {
             views.setViewVisibility(R.id.prayer_content, View.GONE)
             views.setViewVisibility(R.id.prayer_empty, View.VISIBLE)
@@ -126,7 +133,8 @@ object Widgets {
         val clock = Calendar.getInstance(zone).apply { timeInMillis = now }
         val second = clock.get(Calendar.HOUR_OF_DAY) * 3600 + clock.get(Calendar.MINUTE) * 60 + clock.get(Calendar.SECOND)
         val nowMinutes = second / 60
-        val periods = buildDayTimeline(emptyList(), timetable, nowMinutes).periods
+        // The prayer times as such: العشاء runs until the next الفجر.
+        val periods = buildDayTimeline(emptyList(), timetable, nowMinutes).prayers
         val index = periods.indexOfFirst { it.current }.coerceAtLeast(0)
         val period = periods[index]
         val next = periods[(index + 1) % periods.size]
@@ -141,21 +149,53 @@ object Widgets {
         val accent = if (lastHour) ORANGE else MUSTARD
         val density = context.resources.displayMetrics.density
 
-        views.setTextViewText(R.id.prayer_next_name, res.getString(nextPrayer.label))
+        // «الظهر بعد»: the prayer counted down to.
+        views.setTextViewText(R.id.prayer_next_name, res.getString(R.string.prayer_next_after, res.getString(nextPrayer.label)))
         views.setTextColor(R.id.prayer_next_name, accent)
-        views.setTextViewText(R.id.prayer_next_time, formatClock(next.start))
         views.setImageViewBitmap(R.id.prayer_ring, timerRing((RING_DP * density).toInt(), elapsed, accent, rtl))
-        // The time left, as on the header's dial: «٧:٣٤» (h:mm), redrawn every minute.
-        views.setTextViewText(R.id.prayer_countdown, uiDigits("%d:%02d".format(secondsLeft / 3600, secondsLeft % 3600 / 60)))
-        views.setContentDescription(R.id.prayer_countdown, res.getString(R.string.widget_prayer_left, res.getString(nextPrayer.label)))
+        if (lastHour) {
+            // The last hour, as on the header's dial: counting down live in minutes and seconds (m:ss).
+            val millisOfDay = Math.floorMod(now - Calendar.getInstance(zone).apply {
+                timeInMillis = now
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }.timeInMillis, SECONDS_PER_DAY * 1000L)
+            val millisLeft = Math.floorMod(period.end * 60_000L - millisOfDay, SECONDS_PER_DAY * 1000L)
+            views.setChronometer(R.id.prayer_chrono, SystemClock.elapsedRealtime() + millisLeft, null, true)
+            views.setChronometerCountDown(R.id.prayer_chrono, true)
+            views.setViewVisibility(R.id.prayer_chrono, View.VISIBLE)
+            views.setViewVisibility(R.id.prayer_countdown, View.GONE)
+            views.setContentDescription(R.id.prayer_chrono, res.getString(R.string.widget_prayer_left, res.getString(nextPrayer.label)))
+        } else {
+            // The time left, as on the header's dial: «٧:٣٤» (h:mm), redrawn every minute.
+            views.setChronometer(R.id.prayer_chrono, SystemClock.elapsedRealtime(), null, false)
+            views.setViewVisibility(R.id.prayer_chrono, View.GONE)
+            views.setViewVisibility(R.id.prayer_countdown, View.VISIBLE)
+            views.setTextViewText(R.id.prayer_countdown, uiDigits("%d:%02d".format(secondsLeft / 3600, secondsLeft % 3600 / 60)))
+            views.setContentDescription(R.id.prayer_countdown, res.getString(R.string.widget_prayer_left, res.getString(nextPrayer.label)))
+        }
 
-        views.setTextViewText(R.id.prayer_title, res.getString(R.string.prayer_time_title, res.getString(prayer.label)))
+        // The prayer going on, by its name alone.
+        views.setTextViewText(R.id.prayer_title, res.getString(prayer.label))
         views.setTextViewText(R.id.prayer_city, timetable.city.shownName)
         val widthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 } ?: DEFAULT_WIDTH_DP
         val stripWidth = ((widthDp - GLASS_DP - STRIP_INSET_DP) * density).toInt().coerceAtLeast((80 * density).toInt())
+        // The line as on the header: الفجر to العشاء across most of it, the night squeezed in, the
+        // next day's times once العشاء has come.
+        val fajr = timetable.at(io.github.arcm111.dhikra.data.Prayer.FAJR)
+        val isha = timetable.at(io.github.arcm111.dhikra.data.Prayer.ISHA)
+        val night = when {
+            isha <= fajr -> NightPhase.None
+            nowMinutes >= isha -> NightPhase.Evening
+            nowMinutes < fajr -> NightPhase.Dawn
+            else -> NightPhase.Day
+        }
+        val shown = if (night == NightPhase.Evening) tomorrow ?: timetable else timetable
         views.setImageViewBitmap(
             R.id.prayer_strip,
-            dayStrip(context, stripWidth, density, periods, index, nowMinutes, accent, rtl),
+            dayStrip(context, stripWidth, density, shown, prayer, nextPrayer, nowMinutes, night, accent, rtl),
         )
 
         // Redrawn on the next minute: the countdown, the ring and the line move on (and the prayer
@@ -193,88 +233,118 @@ object Widgets {
     }
 
     /**
-     * The day's prayers on a 24-hour line, as on the header: a mark at each prayer, its letter above
-     * and its time below — the one going on in gold — the time going on filled up to now, and a
-     * gold tick at now. Labels too close to fit side by side take a second row.
+     * The day's prayers on a line, as on the app's header ([prayerLineShare]): الفجر to العشاء
+     * across most of it, the night squeezed in and fainter; a mark at each prayer, its letter above
+     * and its time below — the one going on ([current]) in gold — the time left until [next] lit in
+     * [accent] (what the dial counts down), and a gold tick at now. Labels too close to fit side by
+     * side take a second row.
      */
     private fun dayStrip(
         context: Context,
         width: Int,
         density: Float,
-        periods: List<DayPeriod>,
-        current: Int,
+        timetable: io.github.arcm111.dhikra.data.PrayerTimetable,
+        current: io.github.arcm111.dhikra.data.Prayer,
+        next: io.github.arcm111.dhikra.data.Prayer,
         nowMinutes: Int,
+        night: NightPhase,
         accent: Int,
         rtl: Boolean,
     ): Bitmap {
         val res = context.localized()
         val font = font(context, R.font.ibm_plex_sans_arabic_medium)
         val bold = font(context, R.font.ibm_plex_sans_arabic_bold)
-        fun x(minutes: Int): Float {
-            val f = Math.floorMod(minutes, 24 * 60) / (24f * 60f)
-            val inner = width - 2 * EDGE * density
-            return EDGE * density + if (rtl) inner * (1 - f) else inner * f
-        }
-        val positions = periods.map { x(it.start) }
-        val letters = periods.map { period ->
-            period.prayer?.let { res.getString(it.label) }.orEmpty().let { name -> name.removePrefix("ال").ifEmpty { name }.take(1) }
-        }
-        val times = periods.map { formatClock(it.start) }
-        val letterRows = labelRows(positions, 12 * density)
-        val timeRows = labelRows(positions, 30 * density)
-        val letterRowHeight = 16 * density
-        val lineHeight = 12 * density
-        val timeRowHeight = 15 * density
+        val prayers = io.github.arcm111.dhikra.data.Prayer.entries
+        val inner = width - 2 * EDGE * density
+        fun x(share: Float): Float = EDGE * density + if (rtl) inner * (1 - share) else inner * share
+        val positions = prayers.map { x(prayerLineShare(timetable, timetable.at(it), nowMinutes, night)) }
+        val nowX = x(prayerLineShare(timetable, nowMinutes, nowMinutes, night, isNow = true))
+        val letters = prayers.map { prayer -> res.getString(prayer.label).let { name -> name.removePrefix("ال").ifEmpty { name }.take(1) } }
+        val times = prayers.map { formatClock(timetable.at(it)) }
+        val currentIndex = prayers.indexOf(current)
+        val letterRows = labelRows(positions, 15 * density)
+        val timeRows = labelRows(positions, 40 * density)
+        val letterRowHeight = 18 * density
+        val lineHeight = 11 * density
+        val timeRowHeight = 17 * density
         val height = ((letterRows.maxOrNull() ?: 0) + 1) * letterRowHeight + lineHeight + ((timeRows.maxOrNull() ?: 0) + 1) * timeRowHeight
         val bitmap = Bitmap.createBitmap(width, height.toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val text = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = 11 * density
+            textSize = 13.5f * density
             textAlign = Paint.Align.CENTER
         }
         fun label(value: String, centre: Float, baseline: Float) {
             val half = text.measureText(value) / 2
             canvas.drawText(value, centre.coerceIn(half, width - half), baseline, text)
         }
-        periods.indices.forEach { i ->
-            text.typeface = if (i == current) bold else font
-            text.color = if (i == current) MUSTARD else 0x99FFFFFF.toInt()
-            label(letters[i], positions[i], letterRows[i] * letterRowHeight + 12 * density)
+        prayers.indices.forEach { i ->
+            text.typeface = if (i == currentIndex) bold else font
+            text.color = if (i == currentIndex) MUSTARD else SOFT
+            label(letters[i], positions[i], letterRows[i] * letterRowHeight + 14f * density)
         }
         val lineTop = ((letterRows.maxOrNull() ?: 0) + 1) * letterRowHeight
         val y = lineTop + lineHeight / 2
         val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             strokeWidth = 3 * density
             strokeCap = Paint.Cap.ROUND
-            color = 0x29FFFFFF
         }
-        canvas.drawLine(x(0), y, x(24 * 60 - 1), y, line)
-        // The time going on, up to now (two pieces when it runs past midnight).
+        val fajrX = positions[prayers.indexOf(io.github.arcm111.dhikra.data.Prayer.FAJR)]
+        val ishaX = positions[prayers.indexOf(io.github.arcm111.dhikra.data.Prayer.ISHA)]
+        val startX = x(0f)
+        val endX = x(1f)
+        // The day brighter, the squeezed night fainter.
+        line.color = 0x38FFFFFF
+        canvas.drawLine(fajrX, y, ishaX, y, line)
+        if (night != NightPhase.None) {
+            line.color = 0x1AFFFFFF
+            canvas.drawLine(ishaX, y, endX, y, line)
+            canvas.drawLine(startX, y, fajrX, y, line)
+        } else {
+            line.color = 0x38FFFFFF
+            canvas.drawLine(startX, y, endX, y, line)
+        }
+        // The prayer time going on, from its start to now, in a shade of white.
+        line.color = 0x99FFFFFF.toInt()
+        when (night) {
+            NightPhase.Day, NightPhase.None -> canvas.drawLine(positions[currentIndex], y, nowX, y, line)
+            NightPhase.Evening -> canvas.drawLine(ishaX, y, nowX, y, line)
+            NightPhase.Dawn -> Unit
+        }
+        // The time left until the next prayer, from now.
+        val nextX = positions[prayers.indexOf(next)]
+        val toX = when (night) {
+            NightPhase.Evening -> endX
+            NightPhase.None -> if (timetable.at(next) <= nowMinutes) endX else nextX
+            else -> nextX
+        }
         line.color = accent
-        val start = periods[current].start
-        fun fill(from: Int, to: Int) = canvas.drawLine(x(from), y, if (to >= 24 * 60) x(24 * 60 - 1) else x(to), y, line)
-        if (nowMinutes >= start) fill(start, nowMinutes) else {
-            fill(start, 24 * 60)
-            fill(0, nowMinutes)
-        }
+        canvas.drawLine(nowX, y, toX, y, line)
         val mark = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             strokeWidth = 1.5f * density
             strokeCap = Paint.Cap.ROUND
         }
         positions.forEachIndexed { i, px ->
-            mark.color = if (i == current) MUSTARD else 0x8CFFFFFF.toInt()
+            mark.color = if (i == currentIndex) MUSTARD else SOFT
             canvas.drawLine(px, y - 4 * density, px, y + 4 * density, mark)
         }
         mark.color = MUSTARD
-        mark.strokeWidth = 2 * density
-        canvas.drawLine(x(nowMinutes), lineTop, x(nowMinutes), lineTop + lineHeight, mark)
+        mark.strokeWidth = 2.5f * density
+        canvas.drawLine(nowX, lineTop, nowX, lineTop + lineHeight, mark)
         val timesTop = lineTop + lineHeight
-        text.typeface = font
-        periods.indices.forEach { i ->
-            text.color = if (i == current) 0xFFFFFFFF.toInt() else 0x8CFFFFFF.toInt()
-            label(times[i], positions[i], timesTop + timeRows[i] * timeRowHeight + 11 * density)
+        text.textSize = 12.5f * density
+        prayers.indices.forEach { i ->
+            text.typeface = if (i == currentIndex) bold else font
+            text.color = if (i == currentIndex) 0xFFFFFFFF.toInt() else SOFT
+            label(times[i], positions[i], timesTop + timeRows[i] * timeRowHeight + 13.5f * density)
         }
         return bitmap
+    }
+
+    /** The date after [now]'s (`yyyy-MM-dd`) in [zone]. */
+    private fun nextDay(now: Long, zone: TimeZone): String {
+        val calendar = Calendar.getInstance(zone).apply { timeInMillis = now; add(Calendar.DAY_OF_YEAR, 1) }
+        return java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).apply { timeZone = zone }.format(calendar.time)
     }
 
     /** The row of each label at [positions], a later one on the next row when it is closer than [gap]. */
@@ -304,7 +374,10 @@ object Widgets {
             R.id.hijri_image,
             hijriMonth(context, (widthDp * scale).toInt().coerceAtLeast(100), (heightDp * scale).toInt().coerceAtLeast(100), scale, zone, now),
         )
+        views.setImageViewBitmap(R.id.hijri_bg, ground(context, options, DEFAULT_HIJRI_HEIGHT_DP))
         views.setOnClickPendingIntent(R.id.hijri_root, openApp(context, 1))
+        // The month's title: its months to pick from.
+        views.setOnClickPendingIntent(R.id.hijri_month, MonthPickerActivity.intent(context, now, zone))
         return views
     }
 
@@ -347,10 +420,10 @@ object Widgets {
 
         // The week: from Saturday in Arabic, as the phone has it otherwise.
         val weekStart = if (arabic) Calendar.SATURDAY else Calendar.getInstance().firstDayOfWeek
-        // Arabic by the usual letters (السبت س، الأحد ح، الاثنين ن …): the narrow forms repeat «أ».
-        val weekdayNames = if (arabic) arrayOf("", "ح", "ن", "ث", "ر", "خ", "ج", "س")
+        // The weekdays by their names (in English the short ones: the long don't fit a column).
+        val weekdayNames = if (arabic) arrayOf("", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت")
         else android.icu.text.DateFormatSymbols(android.icu.util.ULocale("en"))
-            .getWeekdays(android.icu.text.DateFormatSymbols.STANDALONE, android.icu.text.DateFormatSymbols.SHORT)
+            .getWeekdays(android.icu.text.DateFormatSymbols.STANDALONE, android.icu.text.DateFormatSymbols.ABBREVIATED)
         val offset = Math.floorMod(firstWeekday - weekStart, 7)
         val rows = (offset + days + 6) / 7
 
@@ -364,29 +437,46 @@ object Widgets {
 
         // The month: its name and year, the Gregorian months under it.
         text.typeface = semibold
-        text.textSize = 17 * unit
+        text.textSize = 18 * unit
         text.color = MUSTARD
         text.textAlign = if (rtl) Paint.Align.RIGHT else Paint.Align.LEFT
         val startX = if (rtl) width - pad else pad
-        var y = pad + 17 * unit
-        canvas.drawText(fit(monthTitle, text, width - 2 * pad), startX, y, text)
+        var y = pad + 18 * unit
+        // The month, with a chevron: tapped, it offers the other months (see MonthPickerActivity).
+        val chevronSpace = 22 * unit
+        val title = fit(monthTitle, text, width - 2 * pad - chevronSpace)
+        canvas.drawText(title, startX, y, text)
+        val titleWidth = text.measureText(title)
+        val chevronX = if (rtl) startX - titleWidth - 12 * unit else startX + titleWidth + 12 * unit
+        val chevron = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = MUSTARD
+            strokeWidth = 2.2f * unit
+            strokeCap = Paint.Cap.ROUND
+            style = Paint.Style.STROKE
+        }
+        val chevronY = y - 6 * unit
+        canvas.drawLine(chevronX - 5 * unit, chevronY - 2.5f * unit, chevronX, chevronY + 2.5f * unit, chevron)
+        canvas.drawLine(chevronX, chevronY + 2.5f * unit, chevronX + 5 * unit, chevronY - 2.5f * unit, chevron)
         text.typeface = regular
-        text.textSize = 12 * unit
-        text.color = 0x99FFFFFF.toInt()
-        y += 18 * unit
+        text.textSize = 14 * unit
+        text.color = SOFT
+        y += 20 * unit
         canvas.drawText(fit(span, text, width - 2 * pad), startX, y, text)
 
         // The weekdays.
         val gridLeft = pad * 0.6f
         val cellWidth = (width - 2 * gridLeft) / 7
         fun columnX(column: Int) = if (rtl) width - gridLeft - (column + 0.5f) * cellWidth else gridLeft + (column + 0.5f) * cellWidth
-        y += 22 * unit
+        y += 24 * unit
         text.textAlign = Paint.Align.CENTER
         text.typeface = medium
-        text.textSize = 11 * unit
+        // One size for every name, the longest fitting its column.
+        text.textSize = 13f * unit
+        val widest = (1..7).maxOf { text.measureText(weekdayNames[it]) }
+        if (widest > cellWidth * 0.94f) text.textSize *= cellWidth * 0.94f / widest
         for (column in 0 until 7) {
             val weekday = (weekStart - 1 + column) % 7 + 1
-            text.color = if (weekday == Calendar.FRIDAY) MUSTARD else 0x8CFFFFFF.toInt()
+            text.color = if (weekday == Calendar.FRIDAY) MUSTARD else SOFT
             canvas.drawText(weekdayNames[weekday], columnX(column), y, text)
         }
         y += 8 * unit
@@ -396,8 +486,8 @@ object Widgets {
 
         // The days.
         val cellHeight = (height - y - pad * 0.6f) / rows
-        val hijriSize = min(cellHeight * 0.42f, cellWidth * 0.42f).coerceAtMost(20 * unit)
-        val gregorianSize = hijriSize * 0.6f
+        val hijriSize = min(cellHeight * 0.47f, cellWidth * 0.47f).coerceAtMost(23 * unit)
+        val gregorianSize = hijriSize * 0.68f
         val tile = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = MUSTARD }
         for (day in 1..days) {
             val cell = offset + day - 1
@@ -414,17 +504,17 @@ object Widgets {
             text.textSize = hijriSize
             text.color = when {
                 isToday -> DEEP_GREEN
-                day < today -> 0x99FFFFFF.toInt()
-                else -> 0xEBFFFFFF.toInt()
+                day < today -> 0xCCFFFFFF.toInt()
+                else -> 0xFFFFFFFF.toInt()
             }
             canvas.drawText(uiDigits(day), cx, base, text)
             val gDay = gregorianDay(dates[day - 1])
             text.typeface = regular
             text.textSize = gregorianSize
             text.color = when {
-                isToday -> 0xCC0E3122.toInt()
+                isToday -> 0xE60E3122.toInt()
                 gDay == 1 -> MUSTARD
-                else -> 0x80FFFFFF.toInt()
+                else -> 0xD9FFFFFF.toInt()
             }
             canvas.drawText(uiDigits(gDay), cx, base + gregorianSize * 1.2f, text)
         }
@@ -436,6 +526,35 @@ object Widgets {
         android.text.TextUtils.ellipsize(value, paint, width, android.text.TextUtils.TruncateAt.END).toString()
 
     // ---------------------------------------------------------------- Shared
+
+    /**
+     * The widgets' ground, as the app's header: its dark green running from the lighter top to the
+     * deeper bottom, under the faint lattice of eight-pointed stars, in rounded corners — drawn at
+     * the widget's size.
+     */
+    private fun ground(context: Context, options: Bundle, defaultHeightDp: Int): Bitmap {
+        val density = context.resources.displayMetrics.density
+        val widthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH).takeIf { it > 0 } ?: DEFAULT_WIDTH_DP
+        val heightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: defaultHeightDp
+        val scale = min(density, MAX_BITMAP_PX / maxOf(widthDp, heightDp).toFloat())
+        val width = (widthDp * scale).toInt().coerceAtLeast(1)
+        val height = (heightDp * scale).toInt().coerceAtLeast(1)
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val corner = 22 * scale
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = android.graphics.LinearGradient(0f, 0f, 0f, height.toFloat(), HEADER_TOP, HEADER_BOTTOM, android.graphics.Shader.TileMode.CLAMP)
+        }
+        canvas.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), corner, corner, paint)
+        io.github.arcm111.dhikra.overlay.StarLatticeDrawable(
+            density = scale,
+            color = 0x0DFFFFFF,
+            spacing = 46 * scale,
+            starRadius = 12 * scale,
+            cornerRadius = corner,
+        ).apply { setBounds(0, 0, width, height) }.draw(canvas)
+        return bitmap
+    }
 
     private fun font(context: Context, id: Int): Typeface =
         runCatching { ResourcesCompat.getFont(context, id) }.getOrNull() ?: Typeface.DEFAULT
@@ -480,19 +599,25 @@ object Widgets {
 
     private const val SECONDS_PER_DAY = 24 * 3600
     private const val TIMER_TICKS = 48
-    private const val RING_DP = 60
+    private const val RING_DP = 50
     /** The glass pane's width and its margins, and the text column's padding (dp). */
-    private const val GLASS_DP = 96
-    private const val STRIP_INSET_DP = 34
+    private const val GLASS_DP = 88
+    private const val STRIP_INSET_DP = 26
     /** The day line's ends kept in from the edges, so labels at 00:00 and 24:00 are not cut (dp). */
     private const val EDGE = 6
     private const val DEFAULT_WIDTH_DP = 320
     private const val DEFAULT_HIJRI_HEIGHT_DP = 300
+    private const val DEFAULT_PRAYER_HEIGHT_DP = 90
     private const val MAX_BITMAP_PX = 1400f
 
     private const val MUSTARD = 0xFFE6CF86.toInt()
     private const val ORANGE = 0xFFE9A46A.toInt()
     private const val DEEP_GREEN = 0xFF0E3122.toInt()
+    /** The secondary labels: a little softer than white, still easy to read on the green. */
+    private const val SOFT = 0xE6FFFFFF.toInt()
+    /** The app header's green, from its top to its bottom. */
+    private const val HEADER_TOP = 0xFF215C43.toInt()
+    private const val HEADER_BOTTOM = 0xFF133A28.toInt()
 }
 
 /** «وقت الصلاة»: the time left to the next prayer and the day's prayers, as on the header. */

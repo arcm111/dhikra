@@ -21,9 +21,9 @@ sealed interface PeriodEntry {
 }
 
 /**
- * A stretch of the day from one prayer time ([start]) to the next ([end]; the night period of
- * العشاء runs past midnight to the next الفجر), holding the sections whose time falls inside it
- * and, when it is the [current] one, the current time.
+ * A stretch of the day from one prayer time ([start]) to the next ([end]), holding the sections
+ * whose time falls inside it and, when it is the [current] one, the current time. The schedule runs
+ * from الفجر: العشاء lasts until the next الفجر, the night's sections (قيام الليل...) at its end.
  *
  * Without a city there are no prayer times: one period with no [prayer] holds the whole day.
  */
@@ -37,13 +37,27 @@ data class DayPeriod(
     val entries: List<PeriodEntry>,
     /** The period ended earlier today. */
     val passed: Boolean = false,
-)
+) {
+    /** Tells the periods apart. */
+    val key: String get() = prayer?.name ?: "day"
+}
 
 /** The sections of a period, in their order. */
 val DayPeriod.sections: List<ProgramSection> get() = entries.filterIsInstance<PeriodEntry.Section>().map { it.section }
 
-/** The day at a glance: its prayer [periods] in order, and the sections with no time ([untimed]). */
-data class DayTimeline(val periods: List<DayPeriod>, val untimed: List<ProgramSection>) {
+/**
+ * The day at a glance: its [periods] from الفجر to the next, in order, and the sections with no
+ * time ([untimed]). [prayers] are the prayer times themselves, each running until the next prayer
+ * (العشاء until the next الفجر): what the prayer-time card counts down; empty without a city.
+ */
+data class DayTimeline(
+    val periods: List<DayPeriod>,
+    val untimed: List<ProgramSection>,
+    val prayers: List<DayPeriod> = emptyList(),
+) {
+    /** Position of the prayer time going on in [prayers]. */
+    val prayerIndex: Int get() = prayers.indexOfFirst { it.current }
+
     /** Position of the period the current time falls in. */
     val currentIndex: Int get() = periods.indexOfFirst { it.current }
 
@@ -86,11 +100,15 @@ private fun markPassed(period: DayPeriod): DayPeriod {
 }
 
 /**
- * Splits the day into the periods of [timetable]'s prayers (الفجر → الشروق → الظهر → العصر →
- * المغرب → العشاء → next الفجر) and places each timed section of [sections] in the period its
- * reminder time falls in, in time order from the period's start; sections of the same minute keep
- * the program's order, and the current time [nowMinutes] comes after what starts that minute.
- * Without a [timetable], one period holds every timed section.
+ * Splits the day into the periods of [timetable]'s prayers, from الفجر (الفجر → الشروق → الظهر →
+ * العصر → المغرب → العشاء → the next الفجر), and places each timed section of [sections] in the
+ * period its reminder time falls in, in time order; sections of the same minute keep the program's
+ * order, and the current time [nowMinutes] comes after what starts that minute. العشاء's period
+ * holds the evening's sections then the night's (after midnight). The day is the program's (see
+ * [io.github.arcm111.dhikra.data.ProgramDay]): before الفجر it is still the night of the day that
+ * began at the last الفجر, everything before العشاء over.
+ * Without a [timetable], one period holds every timed section. The timeline's
+ * [DayTimeline.prayers] are the same periods.
  */
 fun buildDayTimeline(
     sections: List<ProgramSection>,
@@ -116,6 +134,11 @@ fun buildDayTimeline(
     }
     val next = timetable.next(nowMinutes)
     val prayers = Prayer.entries
+    val fajr = timetable.at(Prayer.FAJR)
+    val isha = timetable.at(Prayer.ISHA)
+    // Before الفجر (when العشاء starts before midnight): the night of the day begun at the last
+    // الفجر, after its midnight.
+    val dayMinutes = if (isha > fajr && nowMinutes < fajr) nowMinutes + MINUTES_PER_DAY else nowMinutes
     val periods = prayers.mapIndexed { index, prayer ->
         val start = timetable.at(prayer)
         val end = timetable.at(prayers[(index + 1) % prayers.size])
@@ -129,13 +152,12 @@ fun buildDayTimeline(
                 current = current,
                 untilPrayer = next.inMinutes.takeIf { prayer == next.prayer },
                 entries = ordered(timed.filter { within(it.minutes) } + listOfNotNull(now.takeIf { current }), start),
-                // Over earlier today: it ended before now (the night period, which runs past
-                // midnight, is never "earlier today" unless it is the one going on).
-                passed = !current && start < end && end <= nowMinutes,
+                // Over earlier in the day: it ended before now (العشاء's, which runs past midnight, never is).
+                passed = !current && start < end && end <= dayMinutes,
             )
         )
     }
-    return DayTimeline(periods, untimed)
+    return DayTimeline(periods, untimed, periods)
 }
 
 // ---------------------------------------------------------------- The prayer-time card

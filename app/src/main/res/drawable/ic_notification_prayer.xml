@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The prayer alerts' notification icon: a crescent and a small star, set apart from the
+     sections' reminders (the app's eight-pointed star). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M11.5,2.5 A9.5,9.5 0 1,0 21.2,14.2 A7.4,7.4 0 1,1 11.5,2.5 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M17.5,4 L18.2,6.1 L20.4,6.1 L18.6,7.4 L19.3,9.5 L17.5,8.2 L15.7,9.5 L16.4,7.4 L14.6,6.1 L16.8,6.1 Z" />
+</vector>

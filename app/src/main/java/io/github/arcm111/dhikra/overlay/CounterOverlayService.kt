@@ -77,6 +77,14 @@ class CounterOverlayService : Service() {
     /** Whether the box was moved since it opened (else the bubble comes back where it was). */
     private var boxMoved = false
     private var entryId: String? = null
+    /**
+     * A program step counted (rather than a daily counter): its progress key, its repetitions to
+     * read, the day it is counted on and its section (to open it in the app). Null for a daily counter.
+     */
+    private var stepId: String? = null
+    private var stepTarget: Int = 0
+    private var stepDay: String = ""
+    private var sectionId: String? = null
     private var title: String = ""
     private var text: String = ""
     private var count = 0
@@ -134,7 +142,12 @@ class CounterOverlayService : Service() {
             return START_NOT_STICKY
         }
         entryId = id
-        shownEntryId = id
+        stepId = intent.getStringExtra(EXTRA_STEP_ID)
+        stepTarget = intent.getIntExtra(EXTRA_STEP_TARGET, 0).coerceAtLeast(1)
+        stepDay = intent.getStringExtra(EXTRA_STEP_DAY) ?: io.github.arcm111.dhikra.data.ProgramDay.today(this)
+        sectionId = intent.getStringExtra(EXTRA_SECTION_ID)
+        shownEntryId = if (stepId == null) id else null
+        bubble?.target = if (stepId != null) stepTarget else null
         scope.launch {
             val entry = withContext(Dispatchers.IO) {
                 ProgramRepository(applicationContext).loadWithoutQuranText().library.entry(id)
@@ -146,12 +159,13 @@ class CounterOverlayService : Service() {
             title = entry.title.ifBlank { entry.text }
             text = entry.text.ifBlank { entry.title }
             words = Word.split(text)
-            count = withContext(Dispatchers.IO) { CounterStore.count(applicationContext, id) }
-            speed = withContext(Dispatchers.IO) { ReadingSpeeds.load(applicationContext, ReadingSpeeds.counterKey(id)) }
+            count = withContext(Dispatchers.IO) { currentCount() }
+            speed = withContext(Dispatchers.IO) { ReadingSpeeds.load(applicationContext, speedKey()) }
             if (bubble == null && !showBubble()) {
                 stopSelf()
                 return@launch
             }
+            dials().forEach { it.target = if (stepId != null) stepTarget else null }
             setPlaying(false)
             collapse()
             render()
@@ -184,6 +198,7 @@ class CounterOverlayService : Service() {
         )
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         val metrics = resources.displayMetrics
+        view.target = if (stepId != null) stepTarget else null
         view.scale = prefs.getFloat(KEY_SCALE, 1f)
         val size = OverlayCounterView.sizePx(metrics.density, view.scale)
         val params = WindowManager.LayoutParams(
@@ -207,27 +222,51 @@ class CounterOverlayService : Service() {
             .isSuccess
     }
 
+    /** The count shown: the step's on its day, or the daily counter's today (reads storage). */
+    private fun currentCount(): Int {
+        val id = entryId ?: return 0
+        val step = stepId
+        return if (step != null) CounterStore.stepCount(applicationContext, stepDay, step) else CounterStore.count(applicationContext, id)
+    }
+
+    /** Where the reading speed is learned: the step's, as in the reader, or the daily counter's. */
+    private fun speedKey(): String = stepId ?: ReadingSpeeds.counterKey(entryId.orEmpty())
+
+    /** Saves [delta] to what is counted, then shows the stored count. */
+    private fun store(delta: Int) {
+        val id = entryId ?: return
+        val step = stepId
+        val sync = { stored: Int -> if (stored != count) { count = stored; render() } }
+        if (step != null) CounterStore.addStep(this, stepDay, step, delta, stepTarget, sync)
+        else CounterStore.add(this, id, delta, sync)
+    }
+
     /** A tap on the bubble or the box's text: +1; reading along, the repetition read, and the next. */
     private fun countOne() {
-        val id = entryId ?: return
+        entryId ?: return
         wake()
+        // A step stops at its target: the step is done.
+        if (stepId != null && count >= stepTarget) {
+            bubble?.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            return
+        }
         if (playing) {
             val elapsed = SystemClock.uptimeMillis() - cycleStart
-            ReadingSpeeds.record(this, ReadingSpeeds.counterKey(id), text, elapsed)
+            ReadingSpeeds.record(this, speedKey(), text, elapsed)
             ReadingSpeeds.learn(speed, speed, ArabicText.totalLetters(text), elapsed)?.let { speed = it.item }
-            startCycle()
+            if (stepId == null || count + 1 < stepTarget) startCycle() else setPlaying(false)
         }
         count += 1
         render()
-        CounterStore.add(this, id, 1) { stored -> if (stored != count) { count = stored; render() } }
+        store(1)
     }
 
     private fun undoOne() {
-        val id = entryId ?: return
+        entryId ?: return
         if (count == 0) return
         count -= 1
         render()
-        CounterStore.add(this, id, -1) { stored -> if (stored != count) { count = stored; render() } }
+        store(-1)
     }
 
     /** Reset asks once more: the first tap arms it (the icon turns gold) for a few seconds. */
@@ -242,7 +281,8 @@ class CounterOverlayService : Service() {
         box?.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         count = 0
         render()
-        CounterStore.reset(this, id)
+        val step = stepId
+        if (step != null) CounterStore.resetStep(this, stepDay, step) else CounterStore.reset(this, id)
     }
 
     private fun setConfirmReset(armed: Boolean) {
@@ -258,10 +298,10 @@ class CounterOverlayService : Service() {
     }
 
     private fun reload() {
-        val id = entryId ?: return
+        entryId ?: return
         scope.launch {
-            count = withContext(Dispatchers.IO) { CounterStore.count(applicationContext, id) }
-            speed = withContext(Dispatchers.IO) { ReadingSpeeds.load(applicationContext, ReadingSpeeds.counterKey(id)) }
+            count = withContext(Dispatchers.IO) { currentCount() }
+            speed = withContext(Dispatchers.IO) { ReadingSpeeds.load(applicationContext, speedKey()) }
             render()
         }
     }
@@ -280,7 +320,7 @@ class CounterOverlayService : Service() {
         }
     }
 
-    private fun countLine() = uiDigits("$count/${DailyCounter.target(count)}")
+    private fun countLine() = uiDigits("$count/${if (stepId != null) stepTarget else DailyCounter.target(count)}")
 
     /** Solid while touched or in use; left alone, it fades after the set time (if fading is on). */
     private fun wake() {
@@ -442,6 +482,7 @@ class CounterOverlayService : Service() {
         ).apply {
             scale = BOX_DIAL_SCALE
             disc = false
+            target = if (stepId != null) stepTarget else null
             count = this@CounterOverlayService.count
         }
         content.findViewById<android.widget.FrameLayout>(R.id.overlay_dial).addView(
@@ -598,9 +639,15 @@ class CounterOverlayService : Service() {
         startActivity(openIntent(id))
     }
 
+    /** The app on what is counted: the step's section, or the daily counter. */
     private fun openIntent(id: String?) = Intent(this, MainActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        .apply { if (id != null) putExtra(Widgets.EXTRA_COUNTER_ID, id) }
+        .apply {
+            when {
+                stepId != null -> sectionId?.let { putExtra(io.github.arcm111.dhikra.reminder.ReminderScheduler.EXTRA_SECTION_ID, it) }
+                id != null -> putExtra(Widgets.EXTRA_COUNTER_ID, id)
+            }
+        }
 
     // ---------------------------------------------------------------- The notification
 
@@ -656,6 +703,10 @@ class CounterOverlayService : Service() {
 
     companion object {
         private const val EXTRA_ENTRY_ID = "entry_id"
+        private const val EXTRA_STEP_ID = "step_id"
+        private const val EXTRA_STEP_TARGET = "step_target"
+        private const val EXTRA_STEP_DAY = "step_day"
+        private const val EXTRA_SECTION_ID = "section_id"
         private const val ACTION_CLOSE = "io.github.arcm111.dhikra.overlay.CLOSE"
         private const val CHANNEL_ID = "counter_overlay"
         private const val NOTIFICATION_ID = 7_001
@@ -688,6 +739,22 @@ class CounterOverlayService : Service() {
             ContextCompat.startForegroundService(
                 context,
                 Intent(context, CounterOverlayService::class.java).putExtra(EXTRA_ENTRY_ID, entryId),
+            )
+        }
+
+        /**
+         * Floats a program step over other apps: its text [entryId], counted up to [target] as the
+         * step [stepId]'s progress on [day]; tapping through opens its section [sectionId].
+         */
+        fun startStep(context: Context, entryId: String, stepId: String, target: Int, day: String, sectionId: String?) {
+            ContextCompat.startForegroundService(
+                context,
+                Intent(context, CounterOverlayService::class.java)
+                    .putExtra(EXTRA_ENTRY_ID, entryId)
+                    .putExtra(EXTRA_STEP_ID, stepId)
+                    .putExtra(EXTRA_STEP_TARGET, target)
+                    .putExtra(EXTRA_STEP_DAY, day)
+                    .putExtra(EXTRA_SECTION_ID, sectionId),
             )
         }
 

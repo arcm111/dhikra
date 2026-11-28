@@ -2,13 +2,14 @@ package io.github.arcm111.dhikra.data
 
 /**
  * A passage of the Quran: ayat [from] to [to] of surah [sura], numbered like the Madinah mushaf
- * (Hafs, Kufan count) of the bundled Tanzil text. A passage stays within one surah: texts spanning
- * several surahs are a [LibraryGroup] of passages.
+ * (Hafs, Kufan count) of the bundled Tanzil text, from the [word]th word of ayah [from] (1: the
+ * whole ayah). A passage stays within one surah: texts spanning several surahs are a
+ * [LibraryGroup] of passages.
  */
-data class QuranRef(val sura: Int, val from: Int, val to: Int = from) {
+data class QuranRef(val sura: Int, val from: Int, val to: Int = from, val word: Int = 1) {
 
     val isValid: Boolean
-        get() = sura in 1..Quran.SURAH_COUNT && from >= 1 && to >= from && to <= Quran.ayahCount(sura)
+        get() = sura in 1..Quran.SURAH_COUNT && from >= 1 && to >= from && to <= Quran.ayahCount(sura) && word >= 1
 
     val ayahCount: Int get() = to - from + 1
 
@@ -16,19 +17,28 @@ data class QuranRef(val sura: Int, val from: Int, val to: Int = from) {
      * Whether the passage starts its surah with the basmala: every surah but Al-Fatiha (where it is
      * the first ayah) and At-Tawbah (which has none).
      */
-    val opensWithBasmala: Boolean get() = from == 1 && sura != 1 && sura != 9
+    val opensWithBasmala: Boolean get() = from == 1 && word == 1 && sura != 1 && sura != 9
 
-    /** "2:255" or "3:190-200": the form stored in program files. */
-    override fun toString(): String = if (from == to) "$sura:$from" else "$sura:$from-$to"
+    /** The passage from the start of its first ayah. */
+    val whole: QuranRef get() = copy(word = 1)
+
+    /**
+     * "2:255" or "3:190-200", and "2:255@5" or "2:255@5-257" from a word inside the first ayah:
+     * the form stored in program files.
+     */
+    override fun toString(): String {
+        val start = if (word > 1) "$from@$word" else "$from"
+        return if (from == to) "$sura:$start" else "$sura:$start-$to"
+    }
 
     companion object {
-        private val pattern = Regex("""^\s*(\d{1,3})\s*:\s*(\d{1,3})\s*(?:-\s*(\d{1,3})\s*)?$""")
+        private val pattern = Regex("""^\s*(\d{1,3})\s*:\s*(\d{1,3})\s*(?:@\s*(\d{1,3})\s*)?(?:-\s*(\d{1,3})\s*)?$""")
 
-        /** Parses "2:255" or "3:190-200" (Latin or Arabic digits); null when malformed or out of range. */
+        /** Parses "2:255", "3:190-200" or "2:255@5-257" (Latin or Arabic digits); null when malformed or out of range. */
         fun parse(value: String): QuranRef? {
             val match = pattern.find(ArabicText.toLatinDigits(value)) ?: return null
-            val (sura, from, to) = match.destructured
-            return QuranRef(sura.toInt(), from.toInt(), to.ifEmpty { from }.toInt()).takeIf { it.isValid }
+            val (sura, from, word, to) = match.destructured
+            return QuranRef(sura.toInt(), from.toInt(), to.ifEmpty { from }.toInt(), word.ifEmpty { "1" }.toInt()).takeIf { it.isValid }
         }
     }
 }
@@ -96,9 +106,31 @@ object Quran {
         if (!ref.isValid || texts.size != ref.ayahCount) return null
         val ayat = texts.mapIndexed { index, text ->
             val number = ref.from + index
-            Ayah(number, if (number == 1 && ref.opensWithBasmala) withoutBasmala(text) else text)
+            // The basmala of a surah's first ayah is not part of it (left out whether or not the passage starts there).
+            val own = if (number == 1 && ref.sura != 1 && ref.sura != 9) withoutBasmala(text) else text
+            Ayah(number, if (index == 0 && ref.word > 1) fromWord(own, ref.word) else own)
         }
         return QuranPassage(ref, ayat)
+    }
+
+    /**
+     * The words of an ayah's [text], each with the Quranic signs that follow it (a pause mark
+     * written as a word of its own stays with the word before it).
+     */
+    fun words(text: String): List<String> {
+        val words = mutableListOf<String>()
+        text.split(' ').filter { it.isNotEmpty() }.forEach { token ->
+            if (ArabicText.isQuranicSign(token) && words.isNotEmpty()) words[words.lastIndex] = words.last() + " " + token
+            else words += token
+        }
+        return words
+    }
+
+    /** [text] from its [word]th word (1: all of it); all of it when it has fewer words. */
+    fun fromWord(text: String, word: Int): String {
+        val words = words(text)
+        if (word <= 1 || word > words.size) return text
+        return words.drop(word - 1).joinToString(" ")
     }
 
     /**

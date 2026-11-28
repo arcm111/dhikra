@@ -3,6 +3,11 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/hijri_root" android:layout_width="match_parent" android:layout_height="match_parent"
     android:background="@drawable/widget_night">
+    <ImageView android:id="@+id/hijri_bg" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:scaleType="fitXY" android:importantForAccessibility="no" />
     <ImageView android:id="@+id/hijri_image" android:layout_width="match_parent" android:layout_height="match_parent"
         android:scaleType="fitCenter" android:contentDescription="@string/widget_hijri_name" />
+    <!-- Over the month's title: tapped, it offers the other months to pick. -->
+    <FrameLayout android:id="@+id/hijri_month" android:layout_width="match_parent" android:layout_height="58dp"
+        android:layout_gravity="top" android:contentDescription="@string/widget_pick_month" />
 </FrameLayout>

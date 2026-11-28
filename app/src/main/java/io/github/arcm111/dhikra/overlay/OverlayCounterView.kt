@@ -47,12 +47,18 @@ class OverlayCounterView(
     private val onTouched: () -> Unit = {},
 ) : View(context) {
 
+    /** A program step's fixed number of repetitions; null for the daily counter's rising targets. */
+    var target: Int? = null
+
+    /** The target [count] is heading for. */
+    private fun targetOf(count: Int): Int = target ?: DailyCounter.target(count)
+
     var count: Int = 0
         set(value) {
             // One more: a wave leaves the pearl, as on the app's dial.
             if (value == field + 1) wave.start()
             field = value
-            contentDescription = uiDigits("$value/${DailyCounter.target(value)}")
+            contentDescription = uiDigits("$value/${targetOf(value)}")
             invalidate()
         }
 
@@ -314,7 +320,7 @@ class OverlayCounterView(
                     dragging -> onDragEnd()
                     !longPressed && abs(event.rawX - downX) <= slop && abs(event.rawY - downY) <= slop -> {
                         // Reaching a target is felt more strongly than the other taps.
-                        val reaches = count + 1 == DailyCounter.target(count)
+                        val reaches = count + 1 == targetOf(count)
                         performHapticFeedback(
                             if (reaches) HapticFeedbackConstants.LONG_PRESS else HapticFeedbackConstants.CLOCK_TICK
                         )

@@ -1,5 +1,6 @@
 package io.github.arcm111.dhikra.ui.components
 
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -53,6 +54,8 @@ fun DhikraHeader(
     bottomPadding: Dp = 12.dp,
     /** The gradient's top and bottom colours; the theme's header greens by default. */
     colors: Pair<Color, Color>? = null,
+    /** A rim along the header's rounded lower edge (a finished section's gold); none when null. */
+    rim: Color? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val palette = LocalDhikraPalette.current
@@ -63,6 +66,8 @@ fun DhikraHeader(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            // Outside the header's edge, drawn before (under) it: the rim runs round its lower edge.
+            .then(if (rim != null) Modifier.bottomRim(rim) else Modifier)
             .shadow(elevation = 8.dp, shape = HeaderShape)
             .background(Brush.verticalGradient(listOf(top, bottom), startY = 0f, endY = gradientEnd))
             .starLattice(Color.White.copy(alpha = 0.05f))
@@ -121,3 +126,24 @@ fun headerAppBarColors(): TopAppBarColors = TopAppBarDefaults.topAppBarColors(
     titleContentColor = Color.White,
     actionIconContentColor = Color.White,
 )
+
+/**
+ * A line just outside a [HeaderShape]'s lower edge — round its rounded corners and along its
+ * bottom — drawn behind the header, so it frames it from outside.
+ */
+private fun Modifier.bottomRim(color: Color): Modifier = drawBehind {
+    val stroke = 3.dp.toPx()
+    val r = 18.dp.toPx()
+    val half = stroke / 2
+    val h = size.height
+    val w = size.width
+    val path = androidx.compose.ui.graphics.Path().apply {
+        moveTo(-half, h - r - 6.dp.toPx())
+        lineTo(-half, h - r)
+        arcTo(androidx.compose.ui.geometry.Rect(-half, h - 2 * r - half, 2 * r + half, h + half), 180f, -90f, false)
+        lineTo(w - r, h + half)
+        arcTo(androidx.compose.ui.geometry.Rect(w - 2 * r - half, h - 2 * r - half, w + half, h + half), 90f, -90f, false)
+        lineTo(w + half, h - r - 6.dp.toPx())
+    }
+    drawPath(path, color, style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke))
+}

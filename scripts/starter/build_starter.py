@@ -7,12 +7,17 @@ Reads app/src/main/resources/default_program.json and writes it back with:
   where the library already has the same text (then that entry is used) or the text is Quran
   (then the bundled Quran reference entries are used: Quran text is never copied);
 - the subsection «أذكار بعد الصلاة» (BLOCK_ID), read after each of the five prayers;
-- the program `"starter"`: the only built-in program, the one a first launch follows.
-Every other program, and every library text, group or subsection the starter doesn't read, is
-dropped (the detailed program «برنامج المرحلة الثانية» is kept in backup/second-stage-program/).
+- the program `"starter"`: the only built-in program, the one a first launch follows;
+- the Quran passages of quran-reminders.json (QURAN_REMINDERS) as library entries `q_<sura>_<ayah>`
+  (or the library's own entry for the same ayat), listed under `"reminders"`: the texts the random
+  reminders pick from until the user picks their own.
+Every other program, and every library text, group or subsection neither the starter nor the
+reminders read, is dropped (the detailed program «برنامج المرحلة الثانية» is kept in
+backup/second-stage-program/).
 
 Re-runnable: what an earlier run added is dropped first, so it can run again on its own output, on
-a store copied from the phone, or after the dataset is updated.
+a store copied from the phone (whose programs each have their own library: the starter's is used),
+or after the dataset is updated.
 
 Usage: python3 -I scripts/starter/build_starter.py
 """
@@ -25,6 +30,9 @@ DATASET_COMMIT = "29d7623fede52eca835a789025dfda866e8cfe44"
 ROOT = Path(__file__).resolve().parents[2]
 STORE = ROOT / "app/src/main/resources/default_program.json"
 DATASET = Path(__file__).resolve().parent / "adhkar-db/ar.json"
+QURAN_REMINDERS = Path(__file__).resolve().parent / "quran-reminders.json"
+QURAN_DB = ROOT / "app/src/main/assets/quran.db"
+QURAN_PREFIX = "q_"
 
 STARTER_ID = "starter"
 STARTER_NAME = "الأذكار اليومية"
@@ -63,8 +71,38 @@ def fadl(item: dict) -> str:
     return re.sub(r"^\[[^\]]*\]\s*", "", (item.get("fadl") or "").strip())
 
 
+def with_starter_library(store: dict) -> dict:
+    """A store whose programs each have their own library (the app's, since version 2) as one of
+    the shared library at the top (version 1): the starter's own, the only one kept."""
+    programs = store.get("programs", [])
+    if not any("library" in p for p in programs):
+        return store
+    own = next((p for p in programs if p["id"] == STARTER_ID), None)
+    if own is None:
+        sys.exit(f"no program {STARTER_ID} to take the library from")
+    shared = {key: own.get(key, []) for key in ("library", "groups", "blocks")}
+    for program in programs:
+        for key in ("library", "groups", "blocks"):
+            program.pop(key, None)
+    # In the version 1 order, so a store copied back from the phone writes the same file.
+    head = {"format": store.get("format"), "version": 1, "active": store.get("active")}
+    rest = {k: v for k, v in store.items() if k not in head}
+    return {**head, **shared, **rest}
+
+
+def without_reminder_marks(store: dict) -> dict:
+    """The app marks its reminders' texts in the library ("reminder": true, and a copy «…_reminder»
+    of a text the program reads); the default lists them under "reminders" instead (rebuilt below)."""
+    store["library"] = [e for e in store.get("library", []) if not e["id"].endswith("_reminder")]
+    for entry in store["library"]:
+        entry.pop("reminder", None)
+    return store
+
+
 def main() -> None:
     store = json.loads(STORE.read_text(encoding="utf-8"))
+    store = with_starter_library(store)
+    store = without_reminder_marks(store)
     dataset = sorted(json.loads(DATASET.read_text(encoding="utf-8")), key=lambda x: x["order"])
 
     # What an earlier run added.
@@ -207,6 +245,7 @@ def main() -> None:
     store["active"] = STARTER_ID
     before = {k: len(store.get(k, [])) for k in ("library", "groups", "blocks")}
     prune(store)
+    reminders = add_quran_reminders(store)
 
     STORE.write_text(json.dumps(store, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"Dataset {DATASET_COMMIT[:10]}: {len(dataset)} texts")
@@ -217,6 +256,7 @@ def main() -> None:
         print(f"  dropped programs: {dropped}")
     for k, n in before.items():
         print(f"  {k}: {n} -> {len(store[k])}")
+    print(f"  reminders: {len(reminders)} Quran passages")
     print(f"Wrote {STORE.relative_to(ROOT)}: programs {[p['id'] for p in store['programs']]}, active {store['active']}")
 
 
@@ -246,6 +286,47 @@ def prune(store: dict) -> None:
     missing = entry_ids - {e["id"] for e in store["library"]}
     if missing:
         sys.exit(f"steps read missing texts: {sorted(missing)}")
+
+
+def arabic_digits(value) -> str:
+    return str(value).translate(str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩"))
+
+
+def add_quran_reminders(store: dict) -> list:
+    """
+    Adds the passages of QURAN_REMINDERS to the library — a reference to their ayat, titled by their
+    opening words, described by their surah and ayat («سورة البقرة (٢٥٧)») — reusing the library's own
+    entry for the same ayat, and lists them as the store's "reminders". Returns their ids.
+    """
+    import sqlite3
+    db = sqlite3.connect(QURAN_DB)
+    names = dict(db.execute("SELECT sura, name FROM surah"))
+    counts = dict(db.execute("SELECT sura, ayat FROM surah"))
+    by_ref = {e["quran"]: e["id"] for e in store["library"] if e.get("type") == "quran" and e.get("quran")}
+    ids = []
+    for item in json.loads(QURAN_REMINDERS.read_text(encoding="utf-8")):
+        ref = item["quran"]
+        sura, ayat = ref.split(":")
+        first, _, last = ayat.partition("-")
+        sura, first, last = int(sura), int(first), int(last or first)
+        if not (sura in counts and 1 <= first <= last <= counts[sura]):
+            sys.exit(f"bad Quran reference: {ref}")
+        entry_id = by_ref.get(ref)
+        if entry_id is None:
+            entry_id = QURAN_PREFIX + "_".join(str(n) for n in ([sura, first] if first == last else [sura, first, last]))
+            span = arabic_digits(first) if first == last else f"{arabic_digits(first)} - {arabic_digits(last)}"
+            store["library"].append({
+                "id": entry_id,
+                "type": "quran",
+                "title": item["title"],
+                "description": f"سورة {names[sura]} ({span})",
+                "quran": ref,
+            })
+            by_ref[ref] = entry_id
+        if entry_id not in ids:
+            ids.append(entry_id)
+    store["reminders"] = ids
+    return ids
 
 
 def clean(step: dict) -> dict:

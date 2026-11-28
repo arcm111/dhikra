@@ -1,5 +1,9 @@
 package io.github.arcm111.dhikra.ui.editor
 
+import androidx.compose.ui.text.font.FontWeight
+import io.github.arcm111.dhikra.ui.components.PageHeader
+import io.github.arcm111.dhikra.ui.components.FieldShape
+import io.github.arcm111.dhikra.ui.components.dhikraFieldColors
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VisibilityThreshold
@@ -104,7 +108,10 @@ import io.github.arcm111.dhikra.ui.prayer.anchorShortLabel
 
 private sealed interface EditorDialog {
     data class Section(val section: ProgramSection?) : EditorDialog
-    data class Item(val sectionId: String, val item: ProgramItem?) : EditorDialog
+    /** A step to edit, or a new one ([item] null) of the kind [type]. */
+    data class Item(val sectionId: String, val item: ProgramItem?, val type: io.github.arcm111.dhikra.data.ItemType = io.github.arcm111.dhikra.data.ItemType.QURAN) : EditorDialog
+    /** Choosing the kind of a new step of the section [sectionId]. */
+    data class PickType(val sectionId: String) : EditorDialog
     data class DeleteSection(val section: ProgramSection) : EditorDialog
     data class DeleteItem(val sectionId: String, val item: ProgramItem) : EditorDialog
     data class MoveItem(val sectionId: String, val item: ProgramItem) : EditorDialog
@@ -231,43 +238,39 @@ fun EditorScreen(
 
     Scaffold(
         topBar = {
-            DhikraHeader(bottomPadding = 4.dp) {
-                TopAppBar(
-                    title = {
-                        if (focused != null) {
-                            SectionTitle(focused)
-                        } else {
-                            Text(stringResource(R.string.editor_title), style = MaterialTheme.typography.titleLarge)
+            PageHeader(
+                title = {
+                    if (focused != null) {
+                        SectionTitle(focused)
+                    } else {
+                        Text(
+                            stringResource(R.string.editor_title),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                },
+                onBack = onBack,
+                actions = {
+                    if (focused != null) {
+                        // The section's own menu: its details, or deleting it.
+                        RowMenu(
+                            editLabel = R.string.edit_details,
+                            canMoveUp = false,
+                            canMoveDown = false,
+                            onEdit = { dialog = EditorDialog.Section(focused) },
+                            onMove = {},
+                            onDelete = { dialog = EditorDialog.DeleteSection(focused) },
+                        )
+                    }
+                    if (onDelete != null && !single) {
+                        IconButton(onClick = onDelete) {
+                            Icon(Icons.Outlined.Delete, stringResource(R.string.delete_program))
                         }
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
-                        }
-                    },
-                    actions = {
-                        if (focused != null) {
-                            // The section's own menu: its details, or deleting it.
-                            RowMenu(
-                                editLabel = R.string.edit_details,
-                                canMoveUp = false,
-                                canMoveDown = false,
-                                onEdit = { dialog = EditorDialog.Section(focused) },
-                                onMove = {},
-                                onDelete = { dialog = EditorDialog.DeleteSection(focused) },
-                            )
-                        }
-                        if (onDelete != null && !single) {
-                            IconButton(onClick = onDelete) {
-                                Icon(Icons.Outlined.Delete, stringResource(R.string.delete_program))
-                            }
-                        }
-                    },
-                    expandedHeight = if (single) 64.dp else 56.dp,
-                    windowInsets = WindowInsets(0, 0, 0, 0),
-                    colors = headerAppBarColors(),
-                )
-            }
+                    }
+                },
+            )
         },
         floatingActionButton = {
             if (!single) {
@@ -299,6 +302,8 @@ fun EditorScreen(
                 )
                 when (row) {
                     EditorRow.Name -> OutlinedTextField(
+                        colors = dhikraFieldColors(),
+                        shape = FieldShape,
                         value = program.name,
                         onValueChange = { name -> onEdit { it.copy(name = name) } },
                         trailingIcon = clearButton(program.name) { onEdit { it.copy(name = "") } },
@@ -372,7 +377,7 @@ fun EditorScreen(
                     ) {
                         // Adding a step: a clear button under the steps.
                         OutlinedButton(
-                            onClick = { dialog = EditorDialog.Item(row.section.id, null) },
+                            onClick = { dialog = EditorDialog.PickType(row.section.id) },
                             shape = CircleShape,
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
                         ) {
@@ -409,6 +414,12 @@ fun EditorScreen(
                 onEdit { it.upsertItem(d.sectionId, item) }
                 dialog = null
             },
+            newType = d.type,
+        )
+        // Subsections are added from the program tab's section editor.
+        is EditorDialog.PickType -> StepTypePickerDialog(
+            onPick = { picked -> dialog = (picked as? NewStep.Of)?.let { EditorDialog.Item(d.sectionId, null, it.type) } },
+            onDismiss = { dialog = null },
         )
         is EditorDialog.DeleteSection -> ConfirmDeleteDialog(
             message = stringResource(R.string.delete_section_message, d.section.title),
@@ -476,9 +487,9 @@ fun EditorScreen(
 private fun SectionTitle(section: ProgramSection) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
-            modifier = Modifier.size(36.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.14f)),
+            modifier = Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center,
-        ) { Icon(sectionIcon(section.icon), null, tint = Color.White, modifier = Modifier.size(20.dp)) }
+        ) { Icon(sectionIcon(section.icon), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp)) }
         Spacer(Modifier.width(12.dp))
         Column {
             Text(
@@ -495,7 +506,7 @@ private fun SectionTitle(section: ProgramSection) {
                     stringResource(R.string.section_steps_count, uiDigits(section.trackableItems.size)),
                 ).joinToString("  ·  "),
                 style = MaterialTheme.typography.labelMedium,
-                color = Color.White.copy(alpha = 0.75f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

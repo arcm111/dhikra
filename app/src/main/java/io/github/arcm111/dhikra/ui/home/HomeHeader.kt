@@ -1,5 +1,14 @@
 package io.github.arcm111.dhikra.ui.home
 
+import io.github.arcm111.dhikra.ui.components.PageHeader
+import io.github.arcm111.dhikra.ui.components.GoldInk
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
@@ -90,8 +99,8 @@ import io.github.arcm111.dhikra.data.ArabicText
 import io.github.arcm111.dhikra.data.Program
 import io.github.arcm111.dhikra.data.ProgramSection
 import io.github.arcm111.dhikra.ui.UiState
+import io.github.arcm111.dhikra.ui.components.TodayIcon
 import io.github.arcm111.dhikra.ui.components.DhikraHeader
-import io.github.arcm111.dhikra.ui.components.GoldInk
 import io.github.arcm111.dhikra.ui.components.PrayerIcon
 import io.github.arcm111.dhikra.ui.components.headerAppBarColors
 import io.github.arcm111.dhikra.ui.components.sectionIcon
@@ -109,9 +118,10 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExtendedFloatingActionButton
 
 /**
- * The section view's header: back to the day, the section shown (its icon, title, time and steps
- * done) following the pager as it turns, and a check once the section is finished. Its main
- * action, reading it, floats at the bottom of the screen ([SectionPlayButton]).
+ * The section view's header: back to the day; the section shown, following the pager as it turns —
+ * its icon and title, and under them its time and steps done; its menu (editing it, starting its
+ * progress over). Once the section is all done its disc turns into a green check. Its main action, reading it,
+ * floats at the bottom of the screen ([SectionPlayButton]).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -122,53 +132,112 @@ internal fun HomeHeader(
     onBack: () -> Unit,
     onHeight: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    /** Starts the section shown over, once confirmed; offered while something of it is done. */
+    onResetSection: (String) -> Unit = {},
+    /** Opens the section shown in the editor. */
+    onEditSection: (String) -> Unit = {},
 ) {
-    DhikraHeader(modifier = modifier.onSizeChanged { onHeight(it.height) }, bottomPadding = 8.dp) {
-        TopAppBar(
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
-                }
-            },
-            title = {
-                val section = sections.getOrNull(shownIndex)
-                if (section != null) {
-                    AnimatedContent(targetState = section, contentKey = { it.id }, label = "headerSection") { shown ->
-                        val total = shown.trackableItems.size
-                        val done = state.completedIn(shown)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            SectionDisc(shown, size = 36.dp)
-                            Spacer(Modifier.width(12.dp))
-                            // One line, centred with the back arrow and the disc: the title, then its time.
+    var resetting by remember { mutableStateOf<ProgramSection?>(null) }
+    resetting?.let { section ->
+        ResetSectionDialog(section, onConfirm = { onResetSection(section.id); resetting = null }, onDismiss = { resetting = null })
+    }
+    val shown = sections.getOrNull(shownIndex)
+    val total = shown?.trackableItems?.size ?: 0
+    val done = shown?.let(state::completedIn) ?: 0
+    val finished = total > 0 && done >= total
+    // On the page, no bar: the way back, the section (its disc, title, time and progress) and its menu.
+    val ink = MaterialTheme.colorScheme.primary
+    PageHeader(
+        modifier = modifier.onSizeChanged { onHeight(it.height) },
+        onBack = onBack,
+        title = {
+            if (shown != null) {
+                AnimatedContent(targetState = shown, contentKey = { it.id }, label = "headerSection") { section ->
+                    val sectionTotal = section.trackableItems.size
+                    val sectionDone = state.completedIn(section)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SectionDisc(section, size = 40.dp, ink = ink, done = sectionTotal > 0 && sectionDone >= sectionTotal)
+                        Spacer(Modifier.width(12.dp))
+                        Column {
                             Text(
-                                text = shown.title,
+                                text = section.title,
                                 style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
                             )
-                            if (shown.reminderMinutes != null) {
-                                Spacer(Modifier.width(10.dp))
-                                SectionMeta(shown)
-                            }
-                            if (total > 0 && done >= total) {
-                                Spacer(Modifier.width(8.dp))
-                                Icon(
-                                    Icons.Filled.Check,
-                                    contentDescription = stringResource(R.string.section_finished),
-                                    tint = MustardLight,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                            }
+                            // Under the title: its time, and how far it is (or that it is done).
+                            SectionSubtitle(section, sectionDone, sectionTotal, MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
-            },
-            expandedHeight = 72.dp,
-            windowInsets = WindowInsets(0, 0, 0, 0),
-            colors = headerAppBarColors(),
-        )
+            }
+        },
+        actions = {
+            if (shown != null) {
+                var open by remember { mutableStateOf(false) }
+                Box {
+                    IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.action_more)) }
+                    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.edit_this_section)) },
+                            leadingIcon = { Icon(Icons.Outlined.Edit, null) },
+                            onClick = { open = false; onEditSection(shown.id) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.reset_section)) },
+                            leadingIcon = { Icon(Icons.Outlined.Refresh, null) },
+                            enabled = state.hasProgress(shown),
+                            onClick = { open = false; resetting = shown },
+                        )
+                    }
+                }
+            }
+        },
+    )
+}
+
+
+/** The line under a section's title in the header: its reminder time, then «٥/٩» done, or «✓ مكتمل». */
+@Composable
+private fun SectionSubtitle(section: ProgramSection, done: Int, total: Int, ink: Color) {
+    val soft = ink.copy(alpha = 0.78f)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        section.reminderMinutes?.let { minutes ->
+            Icon(Icons.Outlined.Notifications, contentDescription = null, tint = soft, modifier = Modifier.size(13.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(formatClock(minutes), style = MaterialTheme.typography.labelMedium, color = soft)
+            if (total > 0) Text("  ·  ", style = MaterialTheme.typography.labelMedium, color = soft)
+        }
+        when {
+            total == 0 -> Unit
+            done >= total -> {
+                val green = MaterialTheme.colorScheme.primary
+                Icon(Icons.Filled.Check, contentDescription = null, tint = green, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(3.dp))
+                Text(stringResource(R.string.section_finished), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = green)
+            }
+            else -> Text(
+                stringResource(R.string.section_steps_done, uiDigits(done), uiDigits(total)),
+                style = MaterialTheme.typography.labelMedium,
+                color = soft,
+            )
+        }
     }
+}
+
+/** Asks before a section's progress is started over: what is cleared, and that it cannot be undone. */
+@Composable
+internal fun ResetSectionDialog(section: ProgramSection, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Outlined.Refresh, null) },
+        title = { Text(stringResource(R.string.reset_section)) },
+        text = { Text(stringResource(R.string.reset_section_message, section.title)) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.reset_section_confirm)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 /**
@@ -190,26 +259,18 @@ internal fun SectionPlayButton(section: ProgramSection, state: UiState, onPlay: 
 
 /** The section's icon on a soft light disc, for the dark header. */
 @Composable
-private fun SectionDisc(section: ProgramSection, size: Dp) {
+private fun SectionDisc(section: ProgramSection, size: Dp, ink: Color = Color.White, done: Boolean = false) {
+    val green = MaterialTheme.colorScheme.primary
     Box(
-        modifier = Modifier.size(size).clip(CircleShape).background(Color.White.copy(alpha = 0.13f)),
+        modifier = Modifier.size(size).clip(CircleShape).background(if (done) green else ink.copy(alpha = 0.13f)),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(sectionIcon(section.icon), contentDescription = null, tint = Color.White, modifier = Modifier.size(size * 0.54f))
+        // Finished: a check on green, as a done step's outline, in place of the section's icon.
+        if (done) Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(size * 0.56f))
+        else Icon(sectionIcon(section.icon), contentDescription = null, tint = ink, modifier = Modifier.size(size * 0.54f))
     }
 }
 
-/** The section's reminder time, e.g. "🔔 ٥:١٥", after its title. */
-@Composable
-private fun SectionMeta(section: ProgramSection) {
-    val minutes = section.reminderMinutes ?: return
-    val color = Color.White.copy(alpha = 0.72f)
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Outlined.Notifications, contentDescription = null, tint = color, modifier = Modifier.size(13.dp))
-        Spacer(Modifier.width(4.dp))
-        Text(formatClock(minutes), style = MaterialTheme.typography.labelMedium, color = color)
-    }
-}
 
 
 /**
@@ -272,7 +333,13 @@ internal fun ProgramSwitcher(
 }
 
 @Composable
-internal fun OverflowMenu(actions: HomeActions, editSection: (() -> Unit)? = null, editProgram: (() -> Unit)? = null) {
+internal fun OverflowMenu(
+    actions: HomeActions,
+    editSection: (() -> Unit)? = null,
+    editProgram: (() -> Unit)? = null,
+    /** Taking up yesterday's program, or going back to today's: its label and action. */
+    dayToggle: Pair<Int, () -> Unit>? = null,
+) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) {
@@ -291,11 +358,14 @@ internal fun OverflowMenu(actions: HomeActions, editSection: (() -> Unit)? = nul
             } else {
                 entry(R.string.action_edit, { Icon(Icons.Outlined.Edit, null) }, editProgram ?: actions.onEdit)
             }
+            dayToggle?.let { (label, onClick) -> entry(label, { Icon(TodayIcon, null) }, onClick) }
             entry(R.string.prayer_times, { Icon(PrayerIcon, null) }, actions.onOpenPrayerTimes)
-            entry(R.string.settings, { Icon(Icons.Outlined.Settings, null) }, actions.onOpenSettings)
+            entry(R.string.calendar_title, { Icon(TodayIcon, null) }, actions.onOpenCalendar)
+            // The program followed, as a Dhikra file for another phone.
+            entry(R.string.share_program, { Icon(Icons.Outlined.Share, null) }, actions.onShareProgram)
             HorizontalDivider()
-            entry(R.string.action_text_size, { Text(stringResource(R.string.text_size_glyph), style = MaterialTheme.typography.titleMedium) }, actions.onTextSize)
-            entry(R.string.action_reset_today, { Icon(Icons.Outlined.Refresh, null) }, actions.onResetToday)
+            entry(R.string.settings, { Icon(Icons.Outlined.Settings, null) }, actions.onOpenSettings)
+            entry(R.string.settings_about, { Icon(Icons.Outlined.Info, null) }, actions.onOpenAbout)
         }
     }
 }

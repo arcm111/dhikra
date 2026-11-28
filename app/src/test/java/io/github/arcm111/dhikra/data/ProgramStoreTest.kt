@@ -8,7 +8,7 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The user's several programs, sharing one library. */
+/** The user's several programs, each with its own library. */
 class ProgramStoreTest {
 
     private val library = Library(
@@ -51,7 +51,7 @@ class ProgramStoreTest {
         ),
     )
 
-    private val store = ProgramStore(listOf(morning, evening), activeId = "evening", library = library)
+    private val store = ProgramStore(listOf(morning, evening), activeId = "evening", library = library, libraries = mapOf("morning" to library))
 
     @Test
     fun store_roundTripsThroughJson() {
@@ -61,7 +61,7 @@ class ProgramStoreTest {
     @Test
     fun defaultStore_roundTripsThroughJson() {
         val defaults = DefaultProgram.store()
-        val stored = defaults.copy(programs = defaults.programs + Program(name = "فارغ"))
+        val stored = defaults.add(Program(name = "فارغ"), defaults.library).select(defaults.active.id)
         assertEquals(stored, ProgramJson.decodeStore(ProgramJson.encodeStore(stored)))
     }
 
@@ -110,10 +110,16 @@ class ProgramStoreTest {
 
     @Test
     fun add_appendsAndSwitches_select_switches() {
-        val added = store.add(Program(id = "new", name = "جديد"))
+        val own = Library(entries = listOf(LibraryEntry(id = "new_dua", type = ItemType.DUA, title = "جديد", text = "نص")))
+        val added = store.add(Program(id = "new", name = "جديد"), own)
         assertEquals(listOf("morning", "evening", "new"), added.programs.map { it.id })
         assertEquals("new", added.active.id)
-        assertEquals("morning", added.select("morning").active.id)
+        assertEquals(own, added.library)
+        // Switching brings the program's own library along; the others' are kept.
+        val morningFollowed = added.select("morning")
+        assertEquals("morning", morningFollowed.active.id)
+        assertEquals(library, morningFollowed.library)
+        assertEquals(own, morningFollowed.libraryOf("new"))
         assertEquals(added, added.select("gone"))
     }
 
@@ -127,18 +133,50 @@ class ProgramStoreTest {
     }
 
     @Test
-    fun withoutEntry_removesItsStepsFromEveryProgram() {
+    fun withoutEntry_removesItFromTheFollowedProgramOnly() {
         val edited = store.withoutEntry("dua")
-        assertEquals(listOf("b"), edited.programs[0].sections[0].items.map { it.id })
+        assertEquals(morning, edited.programs[0])
         assertEquals(listOf("c"), edited.programs[1].sections[0].items.map { it.id })
         assertTrue(edited.library.group("g")!!.items.isEmpty())
+        // The other program's own copy is untouched.
+        assertEquals(library, edited.libraryOf("morning"))
     }
 
     @Test
-    fun withoutGroup_removesItsStepsFromEveryProgram() {
-        val edited = store.withoutGroup("g")
+    fun withoutGroup_removesItFromTheFollowedProgramOnly() {
+        val edited = store.select("morning").withoutGroup("g")
         assertEquals(listOf("a"), edited.programs[0].sections[0].items.map { it.id })
         assertEquals(evening, edited.programs[1])
+        assertEquals(library, edited.libraryOf("evening"))
+    }
+
+    @Test
+    fun editingOneProgramsText_leavesTheOthersCopy() {
+        val changed = LibraryEntry(id = "dua", type = ItemType.DUA, title = "دعاء", text = "اللهم اغفر لي")
+        val edited = store.withBundle(ProgramBundle(store.active, store.library.upsert(changed)))
+        assertEquals("اللهم اغفر لي", edited.library.entry("dua")?.text)
+        assertEquals("اللهم", edited.libraryOf("morning").entry("dua")?.text)
+        val decoded = ProgramJson.decodeStore(ProgramJson.encodeStore(edited))
+        assertEquals("اللهم", decoded.libraryOf("morning").entry("dua")?.text)
+        assertEquals("اللهم اغفر لي", decoded.libraryOf("evening").entry("dua")?.text)
+    }
+
+    @Test
+    fun aStoreOfOneSharedLibrary_givesEachProgramACopy() {
+        val shared = JSONObject(ProgramJson.encodeStore(store)).apply {
+            val programs = getJSONArray("programs")
+            for (key in listOf("library", "groups", "blocks")) {
+                programs.getJSONObject(0).opt(key)?.let { put(key, it) }
+            }
+            for (i in 0 until programs.length()) {
+                for (key in listOf("library", "groups", "blocks")) programs.getJSONObject(i).remove(key)
+            }
+            put("version", 1)
+        }.toString()
+        assertTrue(ProgramJson.hasSharedLibrary(shared))
+        assertFalse(ProgramJson.hasSharedLibrary(ProgramJson.encodeStore(store)))
+        val decoded = ProgramJson.decodeStore(shared)
+        assertEquals(store, decoded)
     }
 
     @Test
@@ -168,5 +206,21 @@ class ProgramStoreTest {
         val fresh = twice.withIdsOutside(emptySet())
         assertEquals(6, fresh.ids.size)
         assertEquals(morning.sections[0], fresh.sections[0])
+    }
+
+    @Test
+    fun theRemindersPickedBefore_becomeReminders_aCopyForATextTheProgramReads() {
+        // «morning» reads «dua» (and the group «g» holds it); «dhikr» is read by «evening» only.
+        val moved = store.select("morning").withSeparateReminders(setOf("dua", "dhikr", "gone"))
+        val morning = moved.library
+        assertEquals(false, morning.entry("dua")!!.reminder)
+        assertEquals(true, morning.entry("dua" + REMINDER_COPY_SUFFIX)!!.reminder)
+        assertEquals(morning.entry("dua")!!.text, morning.entry("dua" + REMINDER_COPY_SUFFIX)!!.text)
+        assertEquals(listOf("dua" + REMINDER_COPY_SUFFIX, "dhikr").toSet(), morning.reminders.map { it.id }.toSet())
+        assertTrue(morning.ofType(ItemType.DUA).none { it.reminder })
+        // Once is enough: nothing more the second time.
+        assertEquals(moved, moved.withSeparateReminders(setOf("dua", "dhikr")))
+        // Kept through the store's file.
+        assertEquals(moved, ProgramJson.decodeStore(ProgramJson.encodeStore(moved)))
     }
 }

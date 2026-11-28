@@ -47,7 +47,6 @@ data class ElementColors(
 data class DhikraPalette(
     val quran: ElementColors,
     val dua: ElementColors,
-    val hadith: ElementColors,
     val dhikr: ElementColors,
     val task: ElementColors,
     /** The neutral slate blue of the step cards' labels and counts, the tasks and the prayer rail. */
@@ -102,14 +101,6 @@ val LightPalette = DhikraPalette(
         onAccent = Color.White,
         ink = Color(0xFF14222E),
         highlight = Color(0x332F6A9F),
-    ),
-    hadith = ElementColors(
-        container = Color(0xFFEFF4F2),
-        border = Color(0xFFD3E0DB),
-        accent = Color(0xFF536F65),
-        onAccent = Color.White,
-        ink = Color(0xFF1A2420),
-        highlight = Color(0x408FA9A0),
     ),
     // The adhkar: the purple accent.
     dhikr = ElementColors(
@@ -168,14 +159,6 @@ val DarkPalette = DhikraPalette(
         onAccent = Color(0xFF0E2538),
         ink = Color(0xFFE2EAF2),
         highlight = Color(0x407BA7D0),
-    ),
-    hadith = ElementColors(
-        container = Color(0xFF1A201E),
-        border = Color(0xFF33403B),
-        accent = Color(0xFFAFC6BE),
-        onAccent = Color(0xFF1A2B25),
-        ink = Color(0xFFE3ECE8),
-        highlight = Color(0x408FA9A0),
     ),
     dhikr = ElementColors(
         container = Color(0xFF1F1A27),

@@ -1,5 +1,6 @@
 package io.github.arcm111.dhikra.reminder
 
+import io.github.arcm111.dhikra.data.PrayerTask
 import kotlin.math.sin
 import android.graphics.Paint
 import android.Manifest
@@ -49,6 +50,7 @@ object ReminderScheduler {
     const val ACTION_REMIND = "io.github.arcm111.dhikra.action.REMIND"
     const val ACTION_PRAYER = "io.github.arcm111.dhikra.action.PRAYER"
     const val ACTION_STOP_SOUND = "io.github.arcm111.dhikra.action.STOP_SOUND"
+    const val ACTION_PRAYER_END = "io.github.arcm111.dhikra.action.PRAYER_END"
     const val EXTRA_SECTION_ID = "section_id"
     const val EXTRA_PRAYER = "prayer"
     const val EXTRA_NOTIFICATION_ID = "notification_id"
@@ -56,6 +58,11 @@ object ReminderScheduler {
     /** The sections' channel with the default sound: the one every reminder used before. */
     private const val CHANNEL_ID = "section_reminders"
     private const val PRAYER_CHANNEL_ID = "prayer_alerts"
+    private const val PRAYER_END_CHANNEL_ID = "prayer_end"
+    private const val PRAYER_END_NOTIFICATION_BASE = 0x5A1E0
+
+    /** How long before a prayer's time ends its unfinished sections are reminded of. */
+    const val PRAYER_END_LEAD_MINUTES = 30
     private const val PREFS = "dhikra_reminders"
     private const val KEY_SCHEDULED = "scheduled_sections"
     private const val PRAYER_NOTIFICATION_BASE = 0x5A1A0
@@ -89,6 +96,37 @@ object ReminderScheduler {
             alarmManager.cancel(alarmIntent(context, id))
         }
         prefs.edit { putStringSet(KEY_SCHEDULED, scheduled) }
+        schedulePrayerEnds(context, program)
+    }
+
+    /**
+     * Schedules, for each prayer that has a section of [program] tied to it, the check
+     * [PRAYER_END_LEAD_MINUTES] before that prayer's time ends (see [PrayerTimetable.endOf]); at that
+     * moment the unfinished ones are reminded of. Cancelled when turned off or without a city.
+     */
+    fun schedulePrayerEnds(context: Context, program: Program) {
+        val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
+        val repository = ProgramRepository(context)
+        val city = repository.loadPrayerCity()
+        val enabled = repository.loadPrayerEndReminder()
+        val source = appPrayerTimes(context)
+        val zone = city?.let { source.city(it)?.timeZone }?.let(TimeZone::getTimeZone) ?: TimeZone.getDefault()
+        val anchored = program.sections.filter { it.items.any { item -> item.type.isTrackable } }.mapNotNull { it.anchor?.prayer }.toSet()
+        Prayer.entries.filter { it.isPrayer }.forEach { prayer ->
+            val intent = prayerEndIntent(context, prayer)
+            val trigger = if (enabled && city != null && prayer in anchored) {
+                nextPrayerTrigger(Calendar.getInstance(zone)) { day ->
+                    source.timetable(city, day)?.let { timetable ->
+                        val end = timetable.endOf(prayer) ?: return@let null
+                        // Not before the prayer itself has come.
+                        (end - PRAYER_END_LEAD_MINUTES).takeIf { it > timetable.at(prayer) }
+                    }
+                }
+            } else {
+                null
+            }
+            if (trigger != null) schedule(context, alarmManager, intent, trigger) else alarmManager.cancel(intent)
+        }
     }
 
     /**
@@ -183,6 +221,17 @@ object ReminderScheduler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
+    private fun prayerEndIntent(context: Context, prayer: Prayer): PendingIntent =
+        PendingIntent.getBroadcast(
+            context,
+            0,
+            Intent(context, ReminderReceiver::class.java)
+                .setAction(ACTION_PRAYER_END)
+                .setData("dhikra://prayer-end/${prayer.name}".toUri())
+                .putExtra(EXTRA_PRAYER, prayer.name),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
     fun hasNotificationPermission(context: Context): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
@@ -210,11 +259,18 @@ object ReminderScheduler {
     }
 
     /** Creates (if needed) the channel of [sound] for [base] and returns its id. */
-    private fun ensureChannel(context: Context, base: String, sound: ReminderSound): String {
+    fun ensureChannel(
+        context: Context,
+        base: String,
+        sound: ReminderSound,
+        importance: Int = NotificationManagerCompat.IMPORTANCE_HIGH,
+    ): String {
         @Suppress("NAME_SHADOWING") val context = context.localized() // in the app's language
         val id = channelId(base, sound)
         val (name, description) = when (base) {
             PRAYER_CHANNEL_ID -> R.string.prayer_channel to R.string.prayer_channel_desc
+            PRAYER_END_CHANNEL_ID -> R.string.prayer_end_channel to R.string.prayer_end_channel_desc
+            InspirationReminders.CHANNEL_ID -> R.string.inspiration_channel to R.string.inspiration_channel_desc
             else -> R.string.reminder_channel to R.string.reminder_channel_desc
         }
         val soundName = when (sound) {
@@ -223,7 +279,7 @@ object ReminderScheduler {
             ReminderSound.Azan -> context.getString(R.string.sound_azan)
             is ReminderSound.Device -> deviceSoundTitle(context, sound.uri) ?: context.getString(R.string.sound_device_fallback)
         }
-        val builder = NotificationChannelCompat.Builder(id, NotificationManagerCompat.IMPORTANCE_HIGH)
+        val builder = NotificationChannelCompat.Builder(id, importance)
             .setName(soundName?.let { context.getString(R.string.channel_with_sound, context.getString(name), it) } ?: context.getString(name))
             .setDescription(context.getString(description))
         val attributes = AudioAttributes.Builder()
@@ -250,12 +306,16 @@ object ReminderScheduler {
             add(CHANNEL_ID)
             add(PRAYER_CHANNEL_ID)
             add(channelId(CHANNEL_ID, repository.loadSectionSound()))
+            add(PRAYER_END_CHANNEL_ID)
+            add(channelId(PRAYER_END_CHANNEL_ID, repository.loadPrayerEndSound()))
+            add(InspirationReminders.CHANNEL_ID)
+            add(channelId(InspirationReminders.CHANNEL_ID, InspirationReminders.settings(context).sound))
             repository.loadPrayerAlerts().values.filter { it.enabled }.forEach { add(channelId(PRAYER_CHANNEL_ID, it.sound)) }
         }
         val manager = NotificationManagerCompat.from(context)
         manager.notificationChannelsCompat
             .map { it.id }
-            .filter { (it.startsWith(CHANNEL_ID) || it.startsWith(PRAYER_CHANNEL_ID)) && it !in inUse }
+            .filter { id -> listOf(CHANNEL_ID, PRAYER_CHANNEL_ID, PRAYER_END_CHANNEL_ID, InspirationReminders.CHANNEL_ID).any(id::startsWith) && id !in inUse }
             .forEach(manager::deleteNotificationChannel)
     }
 
@@ -295,6 +355,17 @@ object ReminderScheduler {
             .setContentIntent(open)
             .addAction(0, context.getString(R.string.reminder_start), open)
             .setAutoCancel(true)
+        // In Arabic: right to left and aligned right, whatever the phone's own language (the
+        // system's layout follows the phone's), as the random reminders.
+        if (io.github.arcm111.dhikra.ui.AppLanguage.current.isRtl) {
+            val views = android.widget.RemoteViews(context.packageName, R.layout.notification_inspiration).apply {
+                setTextViewText(R.id.inspiration_title, section.title)
+                setTextViewText(R.id.inspiration_text, context.getString(R.string.reminder_due))
+            }
+            builder.setStyle(NotificationCompat.DecoratedCustomViewStyle())
+                .setCustomContentView(views)
+                .setCustomHeadsUpContentView(views)
+        }
         val notification = builder.build()
         NotificationManagerCompat.from(context).notify(section.id.hashCode(), notification)
     }
@@ -311,14 +382,18 @@ object ReminderScheduler {
         val channel = ensureChannel(context, PRAYER_CHANNEL_ID, sound)
         val id = PRAYER_NOTIFICATION_BASE + prayer.ordinal
         val name = context.getString(prayer.label)
+        // Told apart from the sections' reminders at a glance: the crescent in gold, a large badge,
+        // the prayer's name as the header's sub-text.
         val builder = NotificationCompat.Builder(context, channel)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setColor(ContextCompat.getColor(context, R.color.brand_primary))
+            .setSmallIcon(R.drawable.ic_notification_prayer)
+            .setColor(ContextCompat.getColor(context, R.color.prayer_gold))
+            .setLargeIcon(prayerBadge(context))
+            .setSubText(context.getString(R.string.prayer_channel))
             .setContentTitle(context.getString(R.string.prayer_alert_title, name))
             .setContentText(
                 context.getString(R.string.prayer_alert_text, formatClock(timetable.at(prayer)), timetable.city.shownName)
             )
-            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(openAppIntent(context, null, id))
             .setAutoCancel(true)
@@ -335,4 +410,67 @@ object ReminderScheduler {
         }
         NotificationManagerCompat.from(context).notify(id, builder.build())
     }
+
+    /**
+     * «بقي ٣٠ دقيقة على خروج وقت الظهر»: the sections tied to [prayer] still unfinished, in orange,
+     * opening the first of them.
+     */
+    @SuppressLint("MissingPermission")
+    fun showPrayerEndNotification(
+        context: Context,
+        prayer: Prayer,
+        /** The prayer's task steps not yet checked off: nothing shows without one. */
+        unprayed: List<PrayerTask>,
+        sound: ReminderSound,
+        /** When the prayer's time ends (a moment), for the live countdown; null without it. */
+        endsAt: Long? = null,
+    ) {
+        @Suppress("NAME_SHADOWING") val context = context.localized() // in the app's language
+        if (!hasNotificationPermission(context) || unprayed.isEmpty()) return
+        val channel = ensureChannel(context, PRAYER_END_CHANNEL_ID, sound)
+        // About the prayer itself. It takes the place of the prayer's own alert (the same
+        // notification) and of the reminder of the section holding the prayer.
+        val id = PRAYER_NOTIFICATION_BASE + prayer.ordinal
+        val manager = NotificationManagerCompat.from(context)
+        unprayed.forEach { manager.cancel(it.section.id.hashCode()) }
+        val name = context.getString(prayer.label)
+        val text = context.getString(R.string.prayer_end_text, name)
+        // Opens the section holding the prayer, to check it off.
+        val open = openAppIntent(context, unprayed.first().section.id, id)
+        val builder = NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_notification_urgent)
+            .setColor(ContextCompat.getColor(context, R.color.prayer_end_red))
+            .setContentTitle(context.getString(R.string.prayer_end_title, uiDigits(PRAYER_END_LEAD_MINUTES), name))
+            .setContentText(text)
+            .setSubText(context.getString(R.string.prayer_end_subtext))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setContentIntent(open)
+            .setAutoCancel(true)
+        if (endsAt != null && endsAt > System.currentTimeMillis()) {
+            // A live countdown to the end of the prayer's time, gone once it has ended.
+            builder.setWhen(endsAt)
+                .setShowWhen(true)
+                .setUsesChronometer(true)
+                .setChronometerCountDown(true)
+                .setTimeoutAfter(endsAt - System.currentTimeMillis())
+        }
+        manager.notify(id, builder.build())
+    }
+
+    /** The prayer alerts' large icon: the crescent in white on a gold disc. */
+    private fun prayerBadge(context: Context): android.graphics.Bitmap? = runCatching {
+        val size = (64 * context.resources.displayMetrics.density).toInt()
+        val bitmap = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ContextCompat.getColor(context, R.color.prayer_gold) }
+        canvas.drawCircle(size / 2f, size / 2f, size / 2f, paint)
+        val icon = ContextCompat.getDrawable(context, R.drawable.ic_notification_prayer)!!.mutate()
+        icon.setTint(android.graphics.Color.WHITE)
+        val inset = size / 5
+        icon.setBounds(inset, inset, size - inset, size - inset)
+        icon.draw(canvas)
+        bitmap
+    }.getOrNull()
 }

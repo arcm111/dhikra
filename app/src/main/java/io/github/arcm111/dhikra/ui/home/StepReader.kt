@@ -1,5 +1,11 @@
 package io.github.arcm111.dhikra.ui.home
 
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import io.github.arcm111.dhikra.ui.theme.EmphasizedDecelerate
+import androidx.compose.animation.scaleIn
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -113,6 +119,7 @@ import io.github.arcm111.dhikra.ui.components.GoldInk
 import io.github.arcm111.dhikra.ui.components.LightNavigationBarIcons
 import io.github.arcm111.dhikra.ui.components.NightButton
 import io.github.arcm111.dhikra.ui.components.NightInk
+import io.github.arcm111.dhikra.ui.editor.GroupIcon
 import io.github.arcm111.dhikra.ui.components.NightTextColors
 import io.github.arcm111.dhikra.ui.components.NoteIcon
 import io.github.arcm111.dhikra.ui.components.ReaderText
@@ -181,7 +188,6 @@ import kotlin.math.ceil
 const val StepReaderTag = "reader"
 
 /** Texts up to this long are centred, longer ones are justified like a book. */
-private const val CENTERED_TEXT_LENGTH = 90
 private const val RESET_CONFIRM_MILLIS = 3_000L
 /** How far (of a page) a swipe over the counter must go to turn to the next text. */
 private const val SWIPE_TURN = 0.15f
@@ -199,7 +205,7 @@ private val WideDialMax = 340.dp
 /** What the buttons under the counter need of a side pane's height; the dial no smaller than this. */
 private val SidePaneFooterRoom = 140.dp
 private val MinSideDial = 180.dp
-private val TopBarHeight = 52.dp
+private val TopBarHeight = 48.dp
 private val ActionSize = 48.dp
 private val FooterButtonHeight = 52.dp
 /** The bead dial gives up room, down to this, for a counted text to fit on one page. */
@@ -227,6 +233,11 @@ fun StepReader(
     actions: HomeActions,
     onClose: (lastStepId: String) -> Unit,
     modifier: Modifier = Modifier,
+    /**
+     * Only to read (a favourite): no check boxes, no counter, nothing to mark done, and nothing
+     * held back until done.
+     */
+    readOnly: Boolean = false,
 ) {
     val pages = remember(section) { readerPages(section) }
     if (pages.isEmpty()) {
@@ -240,7 +251,7 @@ fun StepReader(
     var settled by remember { mutableIntStateOf(initialPage) }
     val pagerState = rememberPagerState(
         initialPage = initialPage,
-        pageCount = { pages.reachableCount(settled, latestState::isComplete) },
+        pageCount = { if (readOnly) pages.size else pages.reachableCount(settled, latestState::isComplete) },
     )
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }.collect { settled = it }
@@ -257,8 +268,11 @@ fun StepReader(
 
     val shown = pagerState.currentPage.coerceIn(pages.indices)
     val close = { onClose(pages[shown].step.id) }
-    BackHandler(onBack = close)
+    // The step being edited in place (its page id): swiping between steps waits until it is saved or cancelled.
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    BackHandler(onBack = { if (editingId != null) editingId = null else close() })
     LightNavigationBarIcons()
+    io.github.arcm111.dhikra.ui.components.LightStatusBarIcons()
 
     // Moving on before the step is done: what completes it (the Done button, or the dial) shakes
     // "no" and the phone buzzes.
@@ -300,9 +314,29 @@ fun StepReader(
             key = { pages[it].id },
             // A page turns once dragged a little way, whether the finger flicks or lets go slowly.
             flingBehavior = deliberateFling(pagerState),
+            userScrollEnabled = editingId == null,
         ) { index ->
             val page = pages[index]
-            key(page.texts.size) {
+            // Into edit mode and back: the screen gives way to its editor with a fade and a slight zoom.
+            AnimatedContent(
+                targetState = editingId == page.id,
+                transitionSpec = {
+                    (fadeIn(tween(240)) + scaleIn(tween(280, easing = EmphasizedDecelerate), initialScale = 0.96f)) togetherWith
+                        fadeOut(tween(140))
+                },
+                label = "readerEdit",
+            ) { editing ->
+            if (editing) {
+                ReaderEditScreen(
+                    section = section,
+                    step = page.step,
+                    text = page.texts.getOrNull(shownText[page.id] ?: 0) ?: page.step,
+                    state = state,
+                    actions = actions,
+                    topInset = with(density) { headerHeight.toDp() },
+                    onClose = { editingId = null },
+                )
+            } else key(page.texts.size) {
                 ReaderStepScreen(
                     page = page,
                     startText = remember { page.textToOpen(if (index == initialPage) startId else "", latestState::isComplete) },
@@ -323,6 +357,7 @@ fun StepReader(
                         else close()
                     },
                     nudge = { if (index == pagerState.currentPage) shake.value else 0f },
+                    readOnly = readOnly,
                     modifier = Modifier.graphicsLayer {
                         // The screens leaving or entering dim and shrink a little, like cards of a stack.
                         // A page past the pager's end — kept composed a moment after the step shown is
@@ -336,6 +371,7 @@ fun StepReader(
                         scaleY = scaleX
                     },
                 )
+            }
             }
         }
 
@@ -370,9 +406,25 @@ fun StepReader(
                     },
                     groupComplete = page.step.isGroup && state.isComplete(page.step),
                     onSetGroupComplete = { actions.onSetComplete(page.step, it) },
-                    onClose = close,
+                    onClose = { if (editingId != null) editingId = null else close() },
+                    editing = editingId == page.id,
+                    readOnly = readOnly,
+                    menu = {
+                        val text = page.texts.getOrNull(shownText[page.id] ?: 0) ?: page.step
+                        // Something of its own to edit: a library text, or a task's words.
+                        val editable = state.library.entry(text.entryId) != null || page.step.type == ItemType.TASK
+                        ReaderStepActions(
+                            section, page.step, text, state, actions,
+                            onEditInPlace = if (editable) ({ editingId = page.id }) else null,
+                        )
+                    },
                 )
-                StepTitle(page.step)
+                // The step's title; a group's with its mark and the text shown among its texts («٣/٥»).
+                StepTitle(
+                    step = page.step,
+                    textPosition = page.step.takeIf { it.isGroup && page.texts.size > 1 }
+                        ?.let { groupPosition((shownText[page.id] ?: 0) + 1, page.texts.size) },
+                )
             }
         }
     }
@@ -384,24 +436,6 @@ private fun pagePosition(section: ProgramSection, page: ReaderPage): String {
     return uiDigits("${steps.indexOfFirst { it.id == page.step.id } + 1}/${steps.size}")
 }
 
-/** The step's title under the check boxes, on a darker, translucent pill. */
-@Composable
-private fun StepTitle(step: ProgramItem, modifier: Modifier = Modifier) {
-    if (step.title.isBlank()) return
-    Text(
-        text = step.title,
-        style = MaterialTheme.typography.labelMedium,
-        fontWeight = FontWeight.Medium,
-        color = Color.White.copy(alpha = 0.88f),
-        textAlign = TextAlign.Center,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color.Black.copy(alpha = 0.22f))
-            .padding(horizontal = 12.dp, vertical = 3.dp),
-    )
-}
 
 /**
  * What the footer offers for the text shown: counting it; turning to its next page (every page is
@@ -438,6 +472,8 @@ private fun ReaderStepScreen(
     /** The sideways shake of what completes the step, when moving on is tried too early (px). */
     nudge: () -> Float,
     modifier: Modifier = Modifier,
+    /** Only to read: no counter and no buttons to mark it done (see [StepReader]). */
+    readOnly: Boolean = false,
 ) {
     val step = page.step
     val texts = page.texts
@@ -465,7 +501,7 @@ private fun ReaderStepScreen(
     val text = texts[current]
     val pages = pageStates[current]
     val pageCount = pageCounts[current]
-    val counted = text.isRepeatable
+    val counted = !readOnly && text.isRepeatable
     val target = text.target
     val done = state.doneCount(text)
     val textDone = state.isComplete(text)
@@ -671,15 +707,9 @@ private fun ReaderStepScreen(
                         onReachedEnd = { awaitingTap = it },
                     )
                 }
+                // A group's place among its texts is in the title on top (no dots here, saving room).
                 if (choice) {
                     BackToOptions(onClick = { choosing = true })
-                } else if (texts.size > 1) {
-                    TextDots(
-                        count = texts.size,
-                        current = current,
-                        isDone = { state.isComplete(texts[it]) },
-                        onSelect = goToText,
-                    )
                 }
             }
         }
@@ -695,7 +725,7 @@ private fun ReaderStepScreen(
             )
         }
         val footer: @Composable (Modifier, Boolean) -> Unit = { footerModifier, swipeHint ->
-            ReaderFooter(
+            if (!readOnly) ReaderFooter(
                 mode = mode,
                 counted = counted,
                 done = done,
@@ -823,11 +853,16 @@ private fun TextSheet(
     val latestFit by rememberUpdatedState(onFit)
     val density = LocalDensity.current
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        // The opening (أعوذ بالله…, بسم الله…) stays put above the text: only the text has pages.
-        PageOpening(text, textScale, Modifier.padding(top = 8.dp))
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp)) {
+        // The opening (أعوذ بالله…, بسم الله…) heads the text, so it shows on its first page only.
+        BoxWithConstraints(
+            Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp, bottom = 8.dp)
+        ) {
             val height = constraints.maxHeight
             val cuts = remember(spans, height) { spans?.let { cutIntoPages(it, height) } }
+            // The long sources and notes under the text: folded, opened by a tap where they show.
+            var notesOpen by remember(text.id) { mutableStateOf(false) }
+            var notesFold by remember(text.id) { mutableStateOf(false) }
+            var notesSpan by remember(text.id) { mutableStateOf<Span?>(null) }
             LaunchedEffect(cuts?.size) { cuts?.let { latestPageCount(it.size) } }
             LaunchedEffect(spans, height, current) {
                 val needed = spans?.maxOfOrNull { it.bottom } ?: return@LaunchedEffect
@@ -852,6 +887,9 @@ private fun TextSheet(
                     onCycleStart = onCycleStart,
                     onReachedEnd = onReachedEnd,
                     onSpans = { spans = it },
+                    notesOpen = notesOpen,
+                    onNotesFold = { notesFold = true },
+                    onNotesSpan = { notesSpan = it },
                     modifier = Modifier
                         .width(this@BoxWithConstraints.maxWidth)
                         .drawWithContent { drawing.record { this@drawWithContent.drawContent() } },
@@ -877,6 +915,22 @@ private fun TextSheet(
                             .fillMaxWidth()
                             .height(with(density) { window.toDp() })
                             .clipToBounds()
+                            // A tap on the folded sources and notes opens them (or folds them again);
+                            // anywhere else it goes on to the screen (counting).
+                            .then(
+                                if (notesFold) Modifier.pointerInput(top) {
+                                    awaitEachGesture {
+                                        val down = awaitFirstDown(requireUnconsumed = false)
+                                        val y = top + down.position.y.toInt()
+                                        val span = notesSpan
+                                        if (span != null && y in span.top..span.bottom) {
+                                            down.consume()
+                                            val up = waitForUpOrCancellation()
+                                            if (up != null) { up.consume(); notesOpen = !notesOpen }
+                                        }
+                                    }
+                                } else Modifier
+                            )
                             // Nothing until laid out, so it does not flash unpaged.
                             .drawBehind { if (cuts != null) translate(top = -top.toFloat()) { drawLayer(drawing) } },
                     )
@@ -1017,44 +1071,6 @@ private fun PageNumber(page: Int, count: Int) {
     )
 }
 
-/**
- * The dots of a group's texts, in order: the one shown wider, the done ones gold. A tap on one
- * goes to its text.
- */
-@Composable
-private fun TextDots(count: Int, current: Int, isDone: (Int) -> Boolean, onSelect: (Int) -> Unit) {
-    val spoken = stringResource(R.string.reader_text_position, uiDigits(current + 1), uiDigits(count))
-    Row(
-        modifier = Modifier
-            .padding(top = 6.dp)
-            .clearAndSetSemantics { contentDescription = spoken },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        repeat(count) { i ->
-            val selected = i == current
-            val width by animateDpAsState(if (selected) 22.dp else 8.dp, label = "textDot")
-            Box(
-                modifier = Modifier
-                    .size(width = width + 8.dp, height = 24.dp)
-                    .clickable(interactionSource = null, indication = null) { onSelect(i) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    Modifier
-                        .size(width = width, height = 8.dp)
-                        .background(
-                            when {
-                                isDone(i) -> MustardLight
-                                selected -> Color.White
-                                else -> Color.White.copy(alpha = 0.28f)
-                            },
-                            CircleShape,
-                        )
-                )
-            }
-        }
-    }
-}
 
 /** How far a page must be dragged (a share of the screen) to turn when let go. */
 private const val MinDragToTurn = 0.12f
@@ -1136,6 +1152,58 @@ internal fun followHighlight(scroll: ScrollState, fraction: Float) {
 }
 
 /**
+ * «٣/٥»: the text shown among a group's texts, read right to left in Arabic (the shown one on the
+ * right) — digits around a slash would otherwise run left to right.
+ */
+@Composable
+private fun groupPosition(shown: Int, total: Int): String {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    // Right-to-left marks round the slash split the run, so it follows the paragraph's direction.
+    val slash = if (rtl) "\u200F/\u200F" else "/"
+    return uiDigits(shown) + slash + uiDigits(total)
+}
+
+/**
+ * The step's title under the check boxes, on a darker, translucent pill; a group's with the app's
+ * stacked-texts mark and the text shown among its texts ([textPosition], «٣/٥») on the same line.
+ */
+@Composable
+private fun StepTitle(step: ProgramItem, textPosition: String? = null, modifier: Modifier = Modifier) {
+    if (step.title.isBlank() && textPosition == null) return
+    Row(
+        modifier
+            .clip(RoundedCornerShape(5.dp))
+            .background(Color.Black.copy(alpha = 0.22f))
+            .padding(horizontal = 13.2.dp, vertical = 3.3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (step.isGroup) {
+            Icon(GroupIcon, stringResource(R.string.step_group), tint = MustardLight, modifier = Modifier.size(14.dp))
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(
+            text = step.title,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Medium,
+            color = Color.White.copy(alpha = 0.88f),
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (textPosition != null) {
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = textPosition,
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                color = MustardLight,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/**
  * One step of the section on the reader's top bar: [done] or not, the [current] one, and for a
  * current group the share of its texts done ([groupShare]).
  */
@@ -1154,6 +1222,12 @@ private fun ReaderTopBar(
     groupComplete: Boolean,
     onSetGroupComplete: (Boolean) -> Unit,
     onClose: () -> Unit,
+    /** Edit mode: the gold «تعديل» mark in place of the check boxes, and no menu. */
+    editing: Boolean = false,
+    /** Only to read: no check boxes and no menu, only the way out. */
+    readOnly: Boolean = false,
+    /** The step's menu, at the far end (top left in Arabic). */
+    menu: @Composable () -> Unit = {},
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().height(TopBarHeight),
@@ -1164,14 +1238,20 @@ private fun ReaderTopBar(
                 Icon(Icons.Filled.Close, stringResource(R.string.close), tint = NightInk)
             }
         }
-        StepMarks(
-            marks = marks,
-            position = position,
-            groupComplete = groupComplete,
-            onSetGroupComplete = onSetGroupComplete,
-            modifier = Modifier.weight(1f),
-        )
-        Spacer(Modifier.width(ActionSize))
+        if (editing) {
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { EditingBadge() }
+        } else if (readOnly) {
+            Spacer(Modifier.weight(1f))
+        } else {
+            StepMarks(
+                marks = marks,
+                position = position,
+                groupComplete = groupComplete,
+                onSetGroupComplete = onSetGroupComplete,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Box(Modifier.width(ActionSize), contentAlignment = Alignment.CenterEnd) { if (!editing && !readOnly) menu() }
     }
 }
 
@@ -1294,23 +1374,72 @@ private fun StepCheck(mark: StepMark, size: Dp, modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * A source or a note under the text: whole while short; past [FOLDED_LINES] lines, folded to them
+ * with a chevron, opened (or folded again) by a tap on them — the page handles it, as what a page
+ * shows is a drawing of the text laid out out of sight.
+ */
+@Composable
+private fun FoldingText(
+    text: String,
+    style: TextStyle,
+    color: Color,
+    /** Opened (by a tap on the page, see [PageTexts]). */
+    open: Boolean,
+    /** Says it is long enough to fold. */
+    onFolds: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var folds by remember(text) { mutableStateOf(false) }
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = text,
+            style = style,
+            color = color,
+            maxLines = if (open) Int.MAX_VALUE else FOLDED_LINES,
+            overflow = TextOverflow.Ellipsis,
+            onTextLayout = { if (!open && it.hasVisualOverflow && !folds) { folds = true; onFolds() } },
+        )
+        if (folds) {
+            Icon(
+                Icons.Filled.KeyboardArrowDown,
+                contentDescription = null,
+                tint = MustardLight.copy(alpha = 0.8f),
+                modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = if (open) 180f else 0f },
+            )
+        }
+    }
+}
+
+/** Lines a long source or note shows folded. */
+private const val FOLDED_LINES = 2
+
 /** The step's opening line (أعوذ بالله…, بسم الله…), in gold over its text; nothing when it has none. */
 @Composable
 private fun PageOpening(item: ProgramItem, textScale: Float, modifier: Modifier = Modifier) {
     if (item.opening.isBlank()) return
     val quran = item.type == ItemType.QURAN
+    val style = if (quran) ReadingStyles.quranOpening(textScale)
+    else ReadingStyles.dua(textScale).copy(textAlign = TextAlign.Center, fontWeight = FontWeight.Medium)
+    // A line of its own, without the reading line height's room above and below it.
     Text(
         text = item.opening,
-        style = if (quran) ReadingStyles.quranOpening(textScale)
-        else ReadingStyles.dua(textScale).copy(textAlign = TextAlign.Center, fontWeight = FontWeight.Medium),
+        style = style.copy(
+            lineHeight = style.fontSize * 1.4f,
+            lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+                alignment = androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
+                trim = androidx.compose.ui.text.style.LineHeightStyle.Trim.Both,
+            ),
+        ),
         color = MustardLight,
-        modifier = modifier.fillMaxWidth().padding(bottom = 4.dp),
+        modifier = modifier.fillMaxWidth(),
     )
 }
 
 /**
- * The text's words, then its source and notes. Reports where its lines and the block under them
- * lie ([onSpans]), so it can be cut into pages.
+ * The text's opening line, its words, then its source and notes. Reports where the opening, the
+ * lines and the block under them lie ([onSpans]), so it can be cut into pages (the opening on the
+ * first one only).
  */
 @Composable
 private fun PageTexts(
@@ -1324,6 +1453,10 @@ private fun PageTexts(
     onReachedEnd: (Boolean) -> Unit,
     onSpans: (List<Span>) -> Unit,
     modifier: Modifier = Modifier,
+    /** The long sources and notes opened, and saying some fold (with where they lie, [onNotesSpan]). */
+    notesOpen: Boolean = false,
+    onNotesFold: () -> Unit = {},
+    onNotesSpan: (Span?) -> Unit = {},
 ) {
     val inGroup = step.isGroup
     val quran = item.type == ItemType.QURAN
@@ -1335,25 +1468,41 @@ private fun PageTexts(
     // The block under the text (source, notes) starts where the text ends: sizes only, no
     // coordinates, which a page the pager has just recycled no longer has.
     var lines by remember { mutableStateOf<List<Span>>(emptyList()) }
+    var openingHeight by remember { mutableIntStateOf(0) }
     var textHeight by remember { mutableIntStateOf(0) }
     var afterHeight by remember { mutableIntStateOf(0) }
     val latestSpans by rememberUpdatedState(onSpans)
-    LaunchedEffect(lines, textHeight, afterHeight) {
-        val after = if (afterHeight > 0) Span(textHeight, textHeight + afterHeight) else null
-        if (lines.isNotEmpty() || after != null) latestSpans(lines + listOfNotNull(after))
+    val latestNotesSpan by rememberUpdatedState(onNotesSpan)
+    LaunchedEffect(lines, openingHeight, textHeight, afterHeight) {
+        // The opening first (a block of its own), then the lines and what is under them, below it.
+        val opening = if (openingHeight > 0) Span(0, openingHeight) else null
+        val shifted = lines.map { Span(it.top + openingHeight, it.bottom + openingHeight) }
+        val after = if (afterHeight > 0) Span(openingHeight + textHeight, openingHeight + textHeight + afterHeight) else null
+        if (shifted.isNotEmpty() || after != null) latestSpans(listOfNotNull(opening) + shifted + listOfNotNull(after))
+        latestNotesSpan(after)
     }
 
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (item.opening.isNotBlank()) {
+            PageOpening(item, textScale, Modifier.onSizeChanged { openingHeight = it.height })
+        }
         if (text.isNotBlank()) {
+            // Centred; a du'a and a dhikr in bold.
             val style = when (item.type) {
-                ItemType.QURAN -> ReadingStyles.quran(textScale)
-                ItemType.HADITH -> ReadingStyles.hadith(textScale)
-                ItemType.DUA -> ReadingStyles.dua(textScale)
-                ItemType.DHIKR, ItemType.TASK, ItemType.HEADING, ItemType.NOTICE -> ReadingStyles.dhikr(textScale)
+                ItemType.QURAN -> ReadingStyles.quran(textScale).copy(textAlign = TextAlign.Center)
+                ItemType.DUA -> ReadingStyles.dua(textScale).copy(textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
+                ItemType.DHIKR -> ReadingStyles.dhikr(textScale).copy(textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
+                ItemType.TASK, ItemType.HEADING, ItemType.NOTICE -> ReadingStyles.dhikr(textScale).copy(textAlign = TextAlign.Center)
             }
             ReaderText(
                 text = text,
-                style = if (item.text.length <= CENTERED_TEXT_LENGTH) style.copy(textAlign = TextAlign.Center) else style,
+                // Under an opening line, no room above the first line: the two read together.
+                style = if (item.opening.isNotBlank()) style.copy(
+                    lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+                        alignment = androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
+                        trim = androidx.compose.ui.text.style.LineHeightStyle.Trim.FirstLineTop,
+                    ),
+                ) else style,
                 colors = NightTextColors,
                 playing = playing,
                 cycle = cycle,
@@ -1404,11 +1553,14 @@ private fun PageTexts(
                         }
                     }
                 }
+                // Long ones fold to two lines, a tap opening them: the text keeps the room.
                 sources.forEach { source ->
-                    Text(
+                    FoldingText(
                         text = source,
                         style = ReadingStyles.hadithMeta(textScale).copy(textAlign = TextAlign.Center),
                         color = Color.White.copy(alpha = 0.75f),
+                        open = notesOpen,
+                        onFolds = onNotesFold,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 14.dp)
@@ -1418,18 +1570,20 @@ private fun PageTexts(
                     )
                 }
                 notes.forEach { note ->
-                    Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.Top) {
                         Icon(
                             imageVector = NoteIcon,
                             contentDescription = stringResource(R.string.note_label),
                             tint = MustardLight.copy(alpha = 0.8f),
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.padding(top = 2.dp).size(16.dp),
                         )
                         Spacer(Modifier.width(6.dp))
-                        Text(
+                        FoldingText(
                             text = note,
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.75f),
+                            open = notesOpen,
+                            onFolds = onNotesFold,
                             modifier = Modifier.weight(1f, fill = false),
                         )
                     }

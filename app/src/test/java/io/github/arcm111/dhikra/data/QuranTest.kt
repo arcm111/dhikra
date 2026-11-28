@@ -116,4 +116,29 @@ class QuranTest {
         listOf("ۚ", "ۖ", "ۗ", "ۛ", "ۜ", "۩", "۞").forEach { assertTrue(it, ArabicText.isQuranicSign(it)) }
         listOf("", "قُلْ", "${ArabicText.END_OF_AYAH}٣", "،", "(1)").forEach { assertFalse(it, ArabicText.isQuranicSign(it)) }
     }
+
+    @Test
+    fun aPassageMayStartAtAWordOfItsFirstAyah() {
+        val ref = QuranRef.parse("2:255@5-256")!!
+        assertEquals(QuranRef(2, 255, 256, word = 5), ref)
+        assertEquals("2:255@5-256", ref.toString())
+        assertEquals(QuranRef(2, 255, word = 3), QuranRef.parse("٢:٢٥٥@٣"))
+        assertEquals("2:255", QuranRef(2, 255).toString())
+        assertEquals(null, QuranRef.parse("2:255@0"))
+        // No basmala before a passage that starts inside its ayah.
+        assertEquals(false, QuranRef(2, 1, word = 2).opensWithBasmala)
+    }
+
+    @Test
+    fun words_keepAPauseMarkWithTheWordBeforeIt_andFromWordDropsTheFirstOnes() {
+        val text = "ٱللَّهُ لَآ إِلَـٰهَ إِلَّا هُوَ ۚ ٱلْحَىُّ ٱلْقَيُّومُ"
+        val words = Quran.words(text)
+        assertEquals(7, words.size)
+        assertEquals("هُوَ ۚ", words[4])
+        assertEquals("ٱلْحَىُّ ٱلْقَيُّومُ", Quran.fromWord(text, 6))
+        assertEquals(text, Quran.fromWord(text, 1))
+        assertEquals(text, Quran.fromWord(text, 40))
+        val passage = Quran.passage(QuranRef(2, 255, word = 6), listOf(text))!!
+        assertEquals("ٱلْحَىُّ ٱلْقَيُّومُ (255)", passage.text)
+    }
 }

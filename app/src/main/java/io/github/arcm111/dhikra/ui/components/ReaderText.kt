@@ -1,5 +1,6 @@
 package io.github.arcm111.dhikra.ui.components
 
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.text.style.BaselineShift
 import android.icu.text.MessageFormat
 import android.icu.util.ULocale
@@ -143,9 +144,10 @@ fun ReaderText(
             val long = number.length > 2
             AYAH_ID_PREFIX + number to ayahMarker(
                 number = number,
-                widthEm = if (long) 1.8f else 1.4f,
+                widthEm = if (long) 1.62f else 1.26f,
                 colors = colors,
-                numberSize = style.fontSize * (if (long) 0.44f else 0.5f),
+                numberSize = style.fontSize * (if (long) 0.40f else 0.45f),
+                fontSize = style.fontSize,
             )
         }
     }
@@ -170,15 +172,15 @@ fun ReaderText(
             if (width == Constraints.Infinity) {
                 null
             } else {
-                val natural = buildReaderText(tokens, -1, colors, markers, inlineContent, justification = null)
-                val layout = measurer.measure(
-                    text = natural.text,
+                fun measure(text: ReaderString) = measurer.measure(
+                    text = text.text,
                     style = startAligned,
-                    placeholders = natural.placeholders,
+                    placeholders = text.placeholders,
                     constraints = Constraints(maxWidth = width),
                     density = density,
                 )
-                justify(tokens, natural, layout, width, density)
+                val natural = buildReaderText(tokens, -1, colors, markers, inlineContent, justification = null)
+                justify(tokens, natural, measure(natural), width, density)
             }
         }
         val annotated = remember(tokens, current, colors, markers, justification) {
@@ -312,11 +314,19 @@ private fun spokenAyahNumber(number: String): String = runCatching {
         .format(arrayOf<Any>(ArabicText.toLatinDigits(number).toLong()))
 }.getOrNull()?.takeIf { text -> text.isNotBlank() && text.none { it.isDigit() } } ?: "آية"
 
-private fun ayahMarker(number: String, widthEm: Float, colors: ElementColors, numberSize: TextUnit) =
+private fun ayahMarker(number: String, widthEm: Float, colors: ElementColors, numberSize: TextUnit, fontSize: TextUnit) =
     InlineTextContent(
         placeholder = Placeholder(
             width = widthEm.em,
-            height = 1.4.em,
+            height = 1.26.em,
             placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter,
         ),
-    ) { AyahMarker(number, colors, numberSize) }
+    ) {
+        // The font's metrics reach far above its letters (for the marks over them): centred on
+        // them, the rosette sat high. Lowered onto the middle of the letters.
+        val drop = with(androidx.compose.ui.platform.LocalDensity.current) { (fontSize * MARKER_DROP).toDp() }
+        AyahMarker(number, colors, numberSize, Modifier.offset(y = drop))
+    }
+
+/** How far the ayah rosettes are lowered from the text's centre, a share of the font size. */
+private const val MARKER_DROP = 0.14f

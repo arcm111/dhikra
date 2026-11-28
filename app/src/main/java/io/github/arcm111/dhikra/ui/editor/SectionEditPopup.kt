@@ -1,5 +1,9 @@
 package io.github.arcm111.dhikra.ui.editor
 
+import io.github.arcm111.dhikra.ui.components.EditorPopupTitle
+import io.github.arcm111.dhikra.ui.components.PopupAction
+import io.github.arcm111.dhikra.ui.components.FieldShape
+import io.github.arcm111.dhikra.ui.components.dhikraFieldColors
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -114,6 +118,7 @@ import io.github.arcm111.dhikra.ui.components.BellOffIcon
 import io.github.arcm111.dhikra.ui.components.EditorPopup
 import io.github.arcm111.dhikra.ui.components.NoteIcon
 import io.github.arcm111.dhikra.ui.components.PopupLabel
+import io.github.arcm111.dhikra.ui.components.PopupNotice
 import io.github.arcm111.dhikra.ui.components.icon
 import io.github.arcm111.dhikra.ui.components.label
 import io.github.arcm111.dhikra.ui.components.accent
@@ -124,6 +129,7 @@ import io.github.arcm111.dhikra.ui.home.colors
 import io.github.arcm111.dhikra.ui.home.label
 import io.github.arcm111.dhikra.ui.library.EntryEditorDialog
 import io.github.arcm111.dhikra.ui.library.GroupEditorDialog
+import io.github.arcm111.dhikra.ui.library.GroupItemsPopup
 import io.github.arcm111.dhikra.ui.theme.LocalDhikraPalette
 import io.github.arcm111.dhikra.ui.uiDigits
 
@@ -180,8 +186,8 @@ private class SectionDraft(val start: ProgramSection, val base: Library) {
             block.items.map { it.copy(id = newId()) } + list.subList(at + 1, list.size)
     }
 
-    /** A step reading the subsection [blockId], right above the step [before]. */
-    fun insertBlock(blockId: String, before: String) =
+    /** A step reading the subsection [blockId], right above the step [before] (else last). */
+    fun insertBlock(blockId: String, before: String?) =
         upsertStep(ProgramItem(type = ItemType.HEADING, blockId = blockId), before = before)
 
     fun items(transform: (List<ProgramItem>) -> List<ProgramItem>) {
@@ -239,10 +245,20 @@ internal fun newSection(prayer: Prayer?, timetable: PrayerTimetable?): ProgramSe
 
 /** What is open over the section editor. */
 private sealed interface SubEditor {
-    /** A step to edit, or a new one ([item] null) — placed above the step [before] when given, else last. */
-    data class Step(val item: ProgramItem?, val before: String? = null) : SubEditor
+    /**
+     * A step to edit, or a new one ([item] null) of the kind [type] — placed above the step [before]
+     * when given, else last.
+     */
+    data class Step(val item: ProgramItem?, val before: String? = null, val type: ItemType = ItemType.QURAN) : SubEditor
+    /** Choosing the kind of a new step, to go above the step [before] (else last). */
+    data class PickType(val before: String?) : SubEditor
+    /** A new subsection, read by a new step above the step [before] (else last). */
+    data class NewBlock(val before: String?) : SubEditor
     data class Entry(val entryId: String) : SubEditor
+    /** A group's own settings (title, description, texts required). */
     data class Group(val groupId: String) : SubEditor
+    /** A group's texts, read by the step [stepId], edited in their own popup. */
+    data class GroupTexts(val groupId: String, val stepId: String) : SubEditor
     data object Time : SubEditor
     data object Delete : SubEditor
     data class Shared(val impact: SharedImpact) : SubEditor
@@ -250,8 +266,8 @@ private sealed interface SubEditor {
     data class NameGroup(val stepIds: Set<String>) : SubEditor
     /** A library subsection to edit. */
     data class Block(val blockId: String) : SubEditor
-    /** A library subsection to read, in a step above the step [before]. */
-    data class PickBlock(val before: String) : SubEditor
+    /** A library subsection to read, in a step above the step [before] (else last). */
+    data class PickBlock(val before: String?) : SubEditor
 }
 
 /** A step while steps are picked to be grouped: whether it can be picked, and whether it is. */
@@ -287,6 +303,7 @@ internal fun SectionEditPopup(
             .groupingBy { it }.eachCount()
     }
     var sub by remember { mutableStateOf<SubEditor?>(null) }
+    var textEditing by remember { mutableStateOf<String?>(null) }
     var titleError by remember { mutableStateOf(false) }
     // The steps picked to be grouped, while picking; null otherwise.
     var picked by remember { mutableStateOf<Set<String>?>(null) }
@@ -344,38 +361,18 @@ internal fun SectionEditPopup(
         onSave = ::save,
         dirty = draft.dirty,
         accent = sectionTone(section),
-        // The header (and footer) in the tinted colour of the section's tile in the program tab.
-        barColor = sectionHeaderColor(section),
         unsavedDot = true,
-        // Adding a step, at hand at the bottom whatever the scroll.
-        footerStart = {
-            val green = MaterialTheme.colorScheme.primary
-            val picking = picked
+        // Adding a step (or, while picking steps, grouping them), at hand at the bottom whatever the scroll.
+        actions = picked.let { picking ->
             if (picking != null) {
-                IconButton(onClick = { picked = null }) { Icon(Icons.Filled.Close, stringResource(R.string.cancel)) }
-                Button(
-                    onClick = { sub = SubEditor.NameGroup(picking) },
-                    enabled = picking.size >= 2,
-                    contentPadding = PaddingValues(start = 12.dp, end = 16.dp),
-                ) {
-                    Icon(GroupIcon, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.group_selected, uiDigits(picking.size)), fontWeight = FontWeight.SemiBold, maxLines = 1)
-                }
-                return@EditorPopup
-            }
-            OutlinedButton(
-                onClick = { sub = SubEditor.Step(null) },
-                contentPadding = PaddingValues(start = 12.dp, end = 16.dp),
-                border = BorderStroke(1.5.dp, green),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = green.copy(alpha = 0.10f).compositeOver(MaterialTheme.colorScheme.surfaceContainerLowest),
-                    contentColor = green,
-                ),
-            ) {
-                Icon(Icons.Filled.Add, null, Modifier.size(20.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(stringResource(R.string.add_step), fontWeight = FontWeight.SemiBold, maxLines = 1)
+                listOf(
+                    PopupAction(stringResource(R.string.group_selected, uiDigits(picking.size)), GroupIcon, enabled = picking.size >= 2) {
+                        sub = SubEditor.NameGroup(picking)
+                    },
+                    PopupAction(stringResource(R.string.selection_cancel), Icons.Filled.Close) { picked = null },
+                )
+            } else {
+                listOf(PopupAction(stringResource(R.string.add_step), Icons.Filled.Add) { sub = SubEditor.PickType(null) })
             }
         },
     ) {
@@ -406,7 +403,7 @@ internal fun SectionEditPopup(
             }
             if (section.items.isEmpty()) {
                 item(key = "empty") {
-                    OutlinedButton(onClick = { sub = SubEditor.Step(null) }, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { sub = SubEditor.PickType(null) }, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Filled.Add, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.steps_empty))
@@ -436,8 +433,9 @@ internal fun SectionEditPopup(
                     onEdit = { sub = SubEditor.Step(item) },
                     onEditEntry = { sub = SubEditor.Entry(it) },
                     onEditGroup = { sub = SubEditor.Group(item.groupId) },
+                    onEditGroupTexts = { sub = SubEditor.GroupTexts(item.groupId, item.id) },
                     onMove = { draft.moveStep(item.id, it) },
-                    onAddAbove = { sub = SubEditor.Step(null, before = item.id) },
+                    onAddAbove = { sub = SubEditor.PickType(before = item.id) },
                     onMoveToTop = { draft.moveStep(item.id, -index) },
                     onDuplicate = {
                         draft.items { list ->
@@ -448,12 +446,12 @@ internal fun SectionEditPopup(
                     onDelete = { draft.items { list -> list.filterNot { it.id == item.id } } },
                     pick = pick,
                     onPickToGroup = if (item.isGroupable) ({ picked = setOf(item.id) }) else null,
-                    onMoveOut = { entryId, below -> draft.moveOutOfGroup(item.id, entryId, below) },
                     onEditBlock = { sub = SubEditor.Block(item.blockId) },
                     onDetachBlock = { draft.detachBlock(item.id) },
                     onMakeBlock = { draft.makeBlock(item.id) },
                     onInsertBlock = if (draft.library.blocks.isNotEmpty()) ({ sub = SubEditor.PickBlock(item.id) }) else null,
                     blockUses = blockUses[item.blockId] ?: 1,
+                    tone = sectionTone(section),
                     modifier = Modifier
                         .animateItem(
                             placementSpec = if (reorder.isDragging(key)) null
@@ -469,6 +467,18 @@ internal fun SectionEditPopup(
     }
 
     val close = { sub = null }
+    // A text of a group opened from the group's texts popup: its editor over that popup.
+    textEditing?.let { entryId ->
+        val entry = draft.library.entry(entryId)
+        if (entry == null) LaunchedEffect(Unit) { textEditing = null } else EntryEditorDialog(
+            type = entry.type,
+            initial = entry,
+            onDismiss = { textEditing = null },
+            onSave = { draft.putEntry(it); textEditing = null },
+            notice = sharedNotice(readers.ofEntry(entry.id).size),
+            saveLabel = done,
+        )
+    }
     when (val open = sub) {
         null -> Unit
         is SubEditor.Step -> ItemEditorDialog(
@@ -479,6 +489,34 @@ internal fun SectionEditPopup(
             onDismiss = close,
             onSave = { draft.upsertStep(it, before = open.before); close() },
             saveLabel = done,
+            newType = open.type,
+        )
+        is SubEditor.PickType -> StepTypePickerDialog(
+            onPick = { picked ->
+                sub = when (picked) {
+                    is NewStep.Of -> SubEditor.Step(null, before = open.before, type = picked.type)
+                    NewStep.Subsection -> SubEditor.NewBlock(open.before)
+                    NewStep.ExistingSubsection -> SubEditor.PickBlock(open.before)
+                }
+            },
+            onDismiss = close,
+            allowSubsection = true,
+            hasSubsections = draft.library.blocks.isNotEmpty(),
+        )
+        is SubEditor.NewBlock -> BlockEditorDialog(
+            block = remember(open) { LibraryBlock(title = "") },
+            library = draft.library,
+            uses = 0,
+            isNew = true,
+            tone = sectionTone(section),
+            onSaveEntry = draft::putEntry,
+            onSaveGroup = draft::putGroup,
+            onDismiss = close,
+            onSave = { block ->
+                draft.putBlock(block)
+                draft.insertBlock(block.id, before = open.before)
+                close()
+            },
         )
         is SubEditor.Entry -> {
             val entry = draft.library.entry(open.entryId)
@@ -502,6 +540,25 @@ internal fun SectionEditPopup(
                 onSaveEntry = draft::putEntry,
                 notice = sharedNotice(readers.ofGroup(group.id).size),
                 saveLabel = done,
+                // Its texts are edited in their own popup.
+                detailsOnly = true,
+            )
+        }
+        is SubEditor.GroupTexts -> {
+            val group = draft.library.group(open.groupId)
+            if (group == null) LaunchedEffect(Unit) { close() } else GroupItemsPopup(
+                group = group,
+                library = draft.library,
+                onDismiss = close,
+                onDone = { draft.putGroup(it); close() },
+                onSaveEntry = draft::putEntry,
+                onEditEntry = { textEditing = it },
+                onMoveOut = { edited, entryId, below ->
+                    draft.putGroup(edited)
+                    draft.moveOutOfGroup(open.stepId, entryId, below)
+                    close()
+                },
+                notice = sharedNotice(readers.ofGroup(group.id).size),
             )
         }
         SubEditor.Time -> SectionTimeDialog(
@@ -527,6 +584,7 @@ internal fun SectionEditPopup(
                 block = block,
                 library = draft.library,
                 uses = blockUses[block.id] ?: 1,
+                tone = sectionTone(section),
                 onSaveEntry = draft::putEntry,
                 onSaveGroup = draft::putGroup,
                 onDismiss = close,
@@ -789,6 +847,8 @@ private fun StepCard(
     onEdit: () -> Unit,
     onEditEntry: (String) -> Unit,
     onEditGroup: () -> Unit,
+    /** Opens the group's texts in their own popup (they are only listed here). */
+    onEditGroupTexts: () -> Unit,
     onMove: (Int) -> Unit,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
@@ -799,8 +859,6 @@ private fun StepCard(
     pick: StepPick?,
     /** Starts picking steps to group, with this one; null when it cannot be grouped. */
     onPickToGroup: (() -> Unit)?,
-    /** Takes a text of this group step out of it, as a step above it or ([below]) under it. */
-    onMoveOut: (entryId: String, below: Boolean) -> Unit,
     /** For a subsection's step: edit the subsection, or put it back as this section's own steps. */
     onEditBlock: () -> Unit,
     onDetachBlock: () -> Unit,
@@ -811,6 +869,8 @@ private fun StepCard(
     /** How many sections read this step's subsection. */
     blockUses: Int,
     modifier: Modifier = Modifier,
+    /** The section's colour: a subsection's icon takes it (its card is the same in every section). */
+    tone: Color = MaterialTheme.colorScheme.primary,
 ) {
     val scheme = MaterialTheme.colorScheme
     val shown = resolved ?: item
@@ -831,6 +891,7 @@ private fun StepCard(
             onAddAbove = onAddAbove,
             onMoveToTop = onMoveToTop,
             onInsertBlock = onInsertBlock,
+            tone = tone,
             modifier = modifier,
         )
         return
@@ -947,7 +1008,7 @@ private fun StepCard(
                     readers = readers,
                     onEditEntry = onEditEntry,
                     onEditGroup = onEditGroup,
-                    onMoveOut = onMoveOut.takeIf { pick == null },
+                    onEditTexts = onEditGroupTexts.takeIf { pick == null },
                 )
             }
         }
@@ -1094,9 +1155,10 @@ private fun NoticeStepRow(
 }
 
 /**
- * What a library step reads, under its row: the text (its opening words), or the group's texts one
- * per line — number, title, count — then a button to edit the group itself (its title, texts,
- * order). In the collection's colours, with the marks of what changed and what is shared.
+ * What a library step reads, under its row: the text (its opening words, a tap away from its
+ * editor), or the group's texts one per line — number, title, count — only listed here: the group's
+ * settings are a tap away («تفاصيل المجموعة»), its texts are edited in their own popup («تعديل
+ * النصوص»). In the collection's colours, with the marks of what changed and what is shared.
  */
 @Composable
 private fun ContentPanel(
@@ -1105,8 +1167,8 @@ private fun ContentPanel(
     readers: LibraryReaders,
     onEditEntry: (String) -> Unit,
     onEditGroup: () -> Unit,
-    /** Takes a text out of the group, above it or ([below]) under it; null when not offered. */
-    onMoveOut: ((entryId: String, below: Boolean) -> Unit)?,
+    /** Opens the group's texts in their own popup; null when not offered (picking steps to group). */
+    onEditTexts: (() -> Unit)?,
 ) {
     val colors = item.type.colors()
     val scheme = MaterialTheme.colorScheme
@@ -1131,10 +1193,11 @@ private fun ContentPanel(
                     TextButton(onClick = onEditGroup, contentPadding = PaddingValues(horizontal = 8.dp)) {
                         Icon(Icons.Filled.Edit, null, Modifier.size(14.dp), tint = colors.accent)
                         Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.edit_group), style = MaterialTheme.typography.labelMedium, color = colors.accent)
+                        Text(stringResource(R.string.group_details), style = MaterialTheme.typography.labelMedium, color = colors.accent)
                     }
                 }
                 HorizontalDivider(color = colors.accent.copy(alpha = 0.15f))
+                // Only listed: the texts are edited in their own popup.
                 item.members.forEachIndexed { index, member ->
                     if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = colors.accent.copy(alpha = 0.08f))
                     ContentLine(
@@ -1146,9 +1209,19 @@ private fun ContentPanel(
                         ink = colors.ink,
                         edited = draft.entryEdited(member.entryId),
                         shared = 0,
-                        onClick = { onEditEntry(member.entryId) },
-                        onMoveOut = onMoveOut?.let { move -> { below -> move(member.entryId, below) } },
+                        onClick = null,
                     )
+                }
+                if (onEditTexts != null) {
+                    HorizontalDivider(color = colors.accent.copy(alpha = 0.15f))
+                    TextButton(
+                        onClick = onEditTexts,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+                    ) {
+                        Icon(Icons.Filled.Edit, null, Modifier.size(16.dp), tint = colors.accent)
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.group_edit_texts), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = colors.accent)
+                    }
                 }
             } else {
                 ContentLine(
@@ -1186,12 +1259,12 @@ private fun ContentLine(
     ink: Color,
     edited: Boolean,
     shared: Int,
-    onClick: () -> Unit,
-    /** For a text of a group: takes it out, above the group or ([below]) under it. */
-    onMoveOut: ((below: Boolean) -> Unit)? = null,
+    /** Opens the text's editor; null for a line only listed (a group's text). */
+    onClick: (() -> Unit)?,
 ) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 14.dp, end = if (onMoveOut != null) 0.dp else 12.dp, top = 10.dp, bottom = 10.dp),
+        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(start = 14.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (number != null) {
@@ -1217,25 +1290,10 @@ private fun ContentLine(
         if (count > 1) {
             Text(stringResource(R.string.times_count, uiDigits(count)), style = MaterialTheme.typography.labelMedium, color = accent, modifier = Modifier.padding(horizontal = 4.dp))
         }
-        Icon(Icons.Filled.Edit, stringResource(R.string.edit_entry), tint = accent.copy(alpha = 0.75f), modifier = Modifier.size(15.dp))
-        if (onMoveOut != null) TextMenu(accent, onMoveOut)
+        if (onClick != null) Icon(Icons.Filled.Edit, stringResource(R.string.edit_entry), tint = accent.copy(alpha = 0.75f), modifier = Modifier.size(15.dp))
     }
 }
 
-/** A group's text's menu: taking it out of the group, as a step above the group or under it. */
-@Composable
-private fun TextMenu(accent: Color, onMoveOut: (below: Boolean) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }, modifier = Modifier.size(32.dp)) {
-            Icon(Icons.Filled.MoreVert, stringResource(R.string.text_actions), tint = accent, modifier = Modifier.size(18.dp))
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            MenuRow(R.string.move_out_above, Icons.Filled.KeyboardArrowUp) { open = false; onMoveOut(false) }
-            MenuRow(R.string.move_out_below, Icons.Filled.KeyboardArrowDown) { open = false; onMoveOut(true) }
-        }
-    }
-}
 
 /**
  * A step reading a library subsection: its title, its steps' count and how many sections read it,
@@ -1257,6 +1315,8 @@ private fun BlockStepCard(
     onAddAbove: () -> Unit,
     onMoveToTop: () -> Unit,
     onInsertBlock: (() -> Unit)?,
+    /** The section's colour, for the icon only. */
+    tone: Color,
     modifier: Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -1283,9 +1343,9 @@ private fun BlockStepCard(
                     )
                 }
                 Box(
-                    Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)).background(accent.copy(alpha = 0.14f)),
+                    Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)).background(tone.copy(alpha = 0.16f).compositeOver(scheme.surfaceContainerLowest)),
                     contentAlignment = Alignment.Center,
-                ) { Icon(BlockIcon, null, tint = accent, modifier = Modifier.size(18.dp)) }
+                ) { Icon(SubsectionIcon, null, tint = tone, modifier = Modifier.size(18.dp)) }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
@@ -1352,8 +1412,11 @@ private fun BlockStepCard(
 }
 
 /**
- * A library subsection, edited: its title, and its steps — each a tap from its editor, moved up or
- * down, removed — with a button to add one. Read by [uses] sections, all of which change with it.
+ * A library subsection, edited in a popup of its own over the section editor: its title, then its
+ * steps — of any kind but a subsection (they do not nest), each a card a tap away from its editor,
+ * moved up or down or removed from its menu — and, at the bottom, adding a step (its kind picked
+ * first, as in a section). The header is the same for every section; only its icon takes the
+ * section's colour ([tone]). Read by [uses] sections, all of which change with it.
  */
 @Composable
 private fun BlockEditorDialog(
@@ -1364,71 +1427,96 @@ private fun BlockEditorDialog(
     onSaveGroup: (LibraryGroup) -> Unit,
     onDismiss: () -> Unit,
     onSave: (LibraryBlock) -> Unit,
+    /** The colour of the section it is edited from: the header's icon only. */
+    tone: Color,
+    /** A subsection being created (no steps yet). */
+    isNew: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     var title by remember { mutableStateOf(block.title) }
     var steps by remember { mutableStateOf(block.items) }
+    var titleError by remember { mutableStateOf(false) }
     var editingStep by remember { mutableStateOf<ProgramItem?>(null) }
-    var addingStep by remember { mutableStateOf(false) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = { Icon(BlockIcon, null) },
-        title = { Text(stringResource(R.string.block_editor_title)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (uses > 1) {
-                    Text(stringResource(R.string.block_shared_notice, uiDigits(uses)), style = MaterialTheme.typography.bodySmall, color = scheme.tertiary)
-                }
+    var picking by remember { mutableStateOf(false) }
+    var newType by remember { mutableStateOf<ItemType?>(null) }
+
+    EditorPopup(
+        title = {
+            EditorPopupTitle(
+                title = stringResource(if (isNew) R.string.block_new_title else R.string.block_editor_title),
+                subtitle = title.ifBlank { stringResource(R.string.type_subsection) },
+                subtitleColor = tone,
+                icon = SubsectionIcon,
+                tint = tone,
+            )
+        },
+        onDismiss = onDismiss,
+        onSave = {
+            if (title.isBlank()) titleError = true else onSave(block.copy(title = title.trim(), items = steps))
+        },
+        dirty = title.trim() != block.title || steps != block.items,
+        accent = scheme.primary,
+        saveLabel = stringResource(R.string.done),
+        actions = listOf(PopupAction(stringResource(R.string.add_step), Icons.Filled.Add) { picking = true }),
+    ) {
+        LazyColumn(
+            modifier = Modifier.weight(1f, fill = false),
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (uses > 1) {
+                item(key = "shared") { PopupNotice(stringResource(R.string.block_shared_notice, uiDigits(uses))) }
+            }
+            item(key = "title") {
                 OutlinedTextField(
+                    colors = dhikraFieldColors(),
+                    shape = FieldShape,
                     value = title,
-                    onValueChange = { title = it },
+                    onValueChange = { title = it; titleError = false },
                     label = { Text(stringResource(R.string.block_title)) },
+                    isError = titleError,
+                    supportingText = if (titleError) ({ Text(stringResource(R.string.block_title_error)) }) else null,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                steps.forEachIndexed { index, step ->
-                    val shown = step.resolvedWith(library) ?: step
-                    Row(
-                        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { editingStep = step },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(shown.type.icon, null, tint = shown.type.colors().accent, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            shown.title.ifBlank { shown.text }.ifBlank { stringResource(R.string.untitled) },
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        IconButton(onClick = { steps = steps.toMutableList().also { it.add(index - 1, it.removeAt(index)) } }, enabled = index > 0, modifier = Modifier.size(32.dp)) {
-                            Icon(Icons.Filled.KeyboardArrowUp, stringResource(R.string.move_up), modifier = Modifier.size(18.dp))
-                        }
-                        IconButton(onClick = { steps = steps.toMutableList().also { it.add(index + 1, it.removeAt(index)) } }, enabled = index < steps.lastIndex, modifier = Modifier.size(32.dp)) {
-                            Icon(Icons.Filled.KeyboardArrowDown, stringResource(R.string.move_down), modifier = Modifier.size(18.dp))
-                        }
-                        IconButton(onClick = { steps = steps.toMutableList().also { it.removeAt(index) } }, modifier = Modifier.size(32.dp)) {
-                            Icon(Icons.Filled.Close, stringResource(R.string.delete), modifier = Modifier.size(16.dp))
-                        }
-                    }
-                }
-                TextButton(onClick = { addingStep = true }) {
-                    Icon(Icons.Filled.Add, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.add_step))
+            }
+            item(key = "stepsLabel") {
+                PopupLabel(text = stringResource(R.string.steps_title, uiDigits(steps.size)))
+            }
+            if (steps.isEmpty()) {
+                item(key = "empty") {
+                    Text(stringResource(R.string.block_steps_empty), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = { onSave(block.copy(title = title.trim(), items = steps)) }, enabled = title.isNotBlank()) {
-                Text(stringResource(R.string.done))
+            items(steps.size, key = { steps[it].id }) { index ->
+                val step = steps[index]
+                BlockStepRow(
+                    step = step,
+                    shown = step.resolvedWith(library) ?: step,
+                    canMoveUp = index > 0,
+                    canMoveDown = index < steps.lastIndex,
+                    onEdit = { editingStep = step },
+                    onMove = { delta -> steps = steps.toMutableList().also { it.add(index + delta, it.removeAt(index)) } },
+                    onDelete = { steps = steps.toMutableList().also { it.removeAt(index) } },
+                )
             }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
+        }
+    }
+    if (picking) {
+        StepTypePickerDialog(
+            onPick = { picked ->
+                picking = false
+                if (picked is NewStep.Of) newType = picked.type
+            },
+            onDismiss = { picking = false },
+            // A subsection's steps never read another subsection.
+            allowSubsection = false,
+        )
+    }
     val open = editingStep
-    if (open != null || addingStep) {
-        val close = { editingStep = null; addingStep = false }
+    val adding = newType
+    if (open != null || adding != null) {
+        val close = { editingStep = null; newType = null }
         ItemEditorDialog(
             initial = open,
             library = library,
@@ -1436,7 +1524,6 @@ private fun BlockEditorDialog(
             onSaveGroup = onSaveGroup,
             onDismiss = close,
             onSave = { saved ->
-                // A subsection's steps never read another subsection.
                 if (!saved.isBlock) {
                     val at = steps.indexOfFirst { it.id == saved.id }
                     steps = if (at >= 0) steps.toMutableList().also { it[at] = saved } else steps + saved
@@ -1444,7 +1531,80 @@ private fun BlockEditorDialog(
                 close()
             },
             saveLabel = stringResource(R.string.done),
+            newType = adding ?: ItemType.QURAN,
         )
+    }
+}
+
+/** A step of the subsection being edited: its kind, title or words, repetitions, and its menu. */
+@Composable
+private fun BlockStepRow(
+    step: ProgramItem,
+    shown: ProgramItem,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    onEdit: () -> Unit,
+    onMove: (Int) -> Unit,
+    onDelete: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val colors = shown.type.colors()
+    var menu by remember { mutableStateOf(false) }
+    Surface(
+        onClick = onEdit,
+        shape = MaterialTheme.shapes.large,
+        color = scheme.surfaceContainerLowest,
+        border = BorderStroke(1.dp, scheme.primary.copy(alpha = 0.3f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(32.dp).clip(CircleShape).background(colors.accent.copy(alpha = 0.16f).compositeOver(scheme.surfaceContainerLowest)),
+                contentAlignment = Alignment.Center,
+            ) { Icon(shown.type.icon, stringResource(shown.type.label), tint = colors.accent, modifier = Modifier.size(18.dp)) }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    shown.title.ifBlank { shown.text }.ifBlank { stringResource(R.string.untitled) },
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val detail = when {
+                    shown.isGroup -> stringResource(R.string.group_count, uiDigits(shown.members.size))
+                    else -> stringResource(shown.type.label)
+                }
+                Text(detail, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 1)
+            }
+            if (!shown.isGroup && step.type.isContent && step.count > 1) {
+                Text(stringResource(R.string.times_count, uiDigits(step.count)), style = MaterialTheme.typography.labelLarge, color = colors.accent)
+            }
+            Box {
+                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.action_more)) }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.edit_item)) },
+                        leadingIcon = { Icon(Icons.Filled.Edit, null) },
+                        onClick = { menu = false; onEdit() },
+                    )
+                    if (canMoveUp) DropdownMenuItem(
+                        text = { Text(stringResource(R.string.move_up)) },
+                        leadingIcon = { Icon(Icons.Filled.KeyboardArrowUp, null) },
+                        onClick = { menu = false; onMove(-1) },
+                    )
+                    if (canMoveDown) DropdownMenuItem(
+                        text = { Text(stringResource(R.string.move_down)) },
+                        leadingIcon = { Icon(Icons.Filled.KeyboardArrowDown, null) },
+                        onClick = { menu = false; onMove(1) },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.delete), color = scheme.error) },
+                        leadingIcon = { Icon(Icons.Filled.Delete, null, tint = scheme.error) },
+                        onClick = { menu = false; onDelete() },
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -1454,7 +1614,7 @@ private fun BlockPickerDialog(blocks: List<LibraryBlock>, onPick: (String) -> Un
     val scheme = MaterialTheme.colorScheme
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(BlockIcon, null) },
+        icon = { Icon(SubsectionIcon, null) },
         title = { Text(stringResource(R.string.block_pick)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -1463,7 +1623,7 @@ private fun BlockPickerDialog(blocks: List<LibraryBlock>, onPick: (String) -> Un
                         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { onPick(block.id) }.padding(vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(BlockIcon, null, tint = scheme.primary, modifier = Modifier.size(20.dp))
+                        Icon(SubsectionIcon, null, tint = scheme.primary, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(10.dp))
                         Column {
                             Text(block.title, style = MaterialTheme.typography.titleSmall)
@@ -1482,14 +1642,6 @@ private fun BlockPickerDialog(blocks: List<LibraryBlock>, onPick: (String) -> Un
     )
 }
 
-/** A heading bar over two lines: a subsection, its title over its steps. */
-private val BlockIcon: ImageVector = materialIcon("DhikraBlock") {
-    materialPath {
-        moveTo(3f, 4f); lineTo(21f, 4f); lineTo(21f, 9f); lineTo(3f, 9f); close()
-        moveTo(6f, 12f); lineTo(21f, 12f); lineTo(21f, 14f); lineTo(6f, 14f); close()
-        moveTo(6f, 17f); lineTo(21f, 17f); lineTo(21f, 19f); lineTo(6f, 19f); close()
-    }
-}
 
 /** Asks the name of the new group the picked steps are gathered in. */
 @Composable
@@ -1501,6 +1653,8 @@ private fun NewGroupDialog(onDismiss: () -> Unit, onCreate: (String) -> Unit) {
         title = { Text(stringResource(R.string.new_group_title)) },
         text = {
             OutlinedTextField(
+                colors = dhikraFieldColors(),
+                shape = FieldShape,
                 value = title,
                 onValueChange = { title = it },
                 singleLine = true,
@@ -1517,7 +1671,7 @@ private fun NewGroupDialog(onDismiss: () -> Unit, onCreate: (String) -> Unit) {
 }
 
 /** Stacked sheets: several texts gathered as one. */
-private val GroupIcon: ImageVector = materialIcon("DhikraGroup") {
+internal val GroupIcon: ImageVector = materialIcon("DhikraGroup") {
     materialPath {
         moveTo(4f, 6f); lineTo(2f, 6f); lineTo(2f, 20f); curveTo(2f, 21.1f, 2.9f, 22f, 4f, 22f); lineTo(18f, 22f); lineTo(18f, 20f); lineTo(4f, 20f); close()
         moveTo(20f, 2f); lineTo(8f, 2f); curveTo(6.9f, 2f, 6f, 2.9f, 6f, 4f); lineTo(6f, 16f); curveTo(6f, 17.1f, 6.9f, 18f, 8f, 18f); lineTo(20f, 18f)
@@ -1584,8 +1738,8 @@ private fun StepMenu(
             if (canMoveDown) MenuRow(R.string.move_down, Icons.Filled.KeyboardArrowDown, pick { onMove(1) })
             MenuRow(R.string.duplicate, Icons.Filled.Add, pick(onDuplicate))
             if (onPickToGroup != null) MenuRow(R.string.select_to_group, GroupIcon, pick(onPickToGroup))
-            if (onMakeBlock != null) MenuRow(R.string.block_make, BlockIcon, pick(onMakeBlock))
-            if (onInsertBlock != null) MenuRow(R.string.block_insert, BlockIcon, pick(onInsertBlock))
+            if (onMakeBlock != null) MenuRow(R.string.block_make, SubsectionIcon, pick(onMakeBlock))
+            if (onInsertBlock != null) MenuRow(R.string.block_insert, SubsectionIcon, pick(onInsertBlock))
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) },
                 leadingIcon = { Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.error) },

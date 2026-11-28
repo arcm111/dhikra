@@ -1,5 +1,8 @@
 package io.github.arcm111.dhikra.ui.prayer
 
+import io.github.arcm111.dhikra.ui.components.PageHeader
+import io.github.arcm111.dhikra.ui.components.dhikraFieldColors
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.foundation.clickable
 import io.github.arcm111.dhikra.data.ReminderSound
 import android.Manifest
@@ -131,6 +134,11 @@ fun PrayerTimesScreen(
     onAlertChange: (Prayer, PrayerAlert) -> Unit = { _, _ -> },
     settings: PrayerSettings = PrayerSettings(),
     onSettingsChange: (PrayerSettings) -> Unit = {},
+    /** The reminder before a prayer's time ends while its sections are unfinished, and its sound. */
+    prayerEndReminder: Boolean = true,
+    onPrayerEndReminder: (Boolean) -> Unit = {},
+    prayerEndSound: ReminderSound = ReminderSound.Default,
+    onPrayerEndSound: (ReminderSound) -> Unit = {},
 ) {
     var picking by rememberSaveable { mutableStateOf(false) }
     // The settings — the alerts and how the times are calculated — open from the gear.
@@ -138,26 +146,17 @@ fun PrayerTimesScreen(
     val nowMinutes = rememberMinuteOfDay(timetable?.city?.timeZone)
     Scaffold(
         topBar = {
-            DhikraHeader(bottomPadding = 4.dp) {
-                TopAppBar(
-                    title = { Text(stringResource(R.string.prayer_times), style = MaterialTheme.typography.titleLarge) },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
+            PageHeader(
+                title = stringResource(R.string.prayer_times),
+                onBack = onBack,
+                actions = {
+                    if (timetable != null) {
+                        IconButton(onClick = { picking = true }) {
+                            Icon(Icons.Outlined.LocationOn, stringResource(R.string.prayer_change_city))
                         }
-                    },
-                    actions = {
-                        if (timetable != null) {
-                            IconButton(onClick = { picking = true }) {
-                                Icon(Icons.Outlined.LocationOn, stringResource(R.string.prayer_change_city))
-                            }
-                        }
-                    },
-                    expandedHeight = 56.dp,
-                    windowInsets = WindowInsets(0, 0, 0, 0),
-                    colors = headerAppBarColors(),
-                )
-            }
+                    }
+                },
+            )
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
@@ -203,6 +202,10 @@ fun PrayerTimesScreen(
             settings = settings,
             onSettingsChange = onSettingsChange,
             onDismiss = { settingsOpen = false },
+            prayerEnd = prayerEndReminder,
+            onPrayerEnd = onPrayerEndReminder,
+            prayerEndSound = prayerEndSound,
+            onPrayerEndSound = onPrayerEndSound,
         )
     }
     if (picking) {
@@ -493,7 +496,10 @@ private fun PrayerAlertsCard(alerts: Map<Prayer, PrayerAlert>, onChange: (Prayer
     }
 }
 
-/** The prayer times' settings, from the gear: the five prayers' alerts, then how the times are calculated. */
+/**
+ * The prayer times' settings, from the gear: the five prayers' alerts, the reminder before a
+ * prayer's time ends, then how the times are calculated.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PrayerSettingsSheet(
@@ -503,6 +509,10 @@ private fun PrayerSettingsSheet(
     settings: PrayerSettings,
     onSettingsChange: (PrayerSettings) -> Unit,
     onDismiss: () -> Unit,
+    prayerEnd: Boolean,
+    onPrayerEnd: (Boolean) -> Unit,
+    prayerEndSound: ReminderSound,
+    onPrayerEndSound: (ReminderSound) -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         LazyColumn(
@@ -518,8 +528,62 @@ private fun PrayerSettingsSheet(
             }
             item { SheetHeading(stringResource(R.string.prayer_alerts), stringResource(R.string.prayer_alerts_note)) }
             item { PrayerAlertsCard(alerts, onAlertChange) }
+            item { SheetHeading(stringResource(R.string.prayer_end_setting), stringResource(R.string.prayer_end_setting_hint)) }
+            item { PrayerEndCard(prayerEnd, onPrayerEnd, prayerEndSound, onPrayerEndSound) }
             item { SheetHeading(stringResource(R.string.prayer_calculation), stringResource(R.string.prayer_calculation_note)) }
             item { CalculationCard(countryCode, settings, onSettingsChange) }
+        }
+    }
+}
+
+/** The reminder before a prayer's time ends: on or off, and its own sound. */
+@Composable
+private fun PrayerEndCard(enabled: Boolean, onEnabled: (Boolean) -> Unit, sound: ReminderSound, onSound: (ReminderSound) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    if (choosing) {
+        ReminderSoundDialog(
+            current = sound,
+            allowAzan = false,
+            title = stringResource(R.string.prayer_end_sound),
+            onSelect = { onSound(it); choosing = false },
+            onDismiss = { choosing = false },
+        )
+    }
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = scheme.surfaceContainerLowest,
+        modifier = Modifier.widthIn(max = MaxWidth).fillMaxWidth(),
+    ) {
+        Column {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .toggleable(value = enabled, role = Role.Switch, onValueChange = onEnabled)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Outlined.Notifications, null, tint = scheme.primary)
+                Spacer(Modifier.width(14.dp))
+                Text(stringResource(R.string.prayer_end_switch), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Switch(checked = enabled, onCheckedChange = null)
+            }
+            if (enabled) {
+                HorizontalDivider(color = scheme.outlineVariant)
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { choosing = true }
+                        .padding(start = 54.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.prayer_end_sound), style = MaterialTheme.typography.bodyLarge)
+                        Text(reminderSoundLabel(sound), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+                    }
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant)
+                }
+            }
         }
     }
 }
@@ -797,6 +861,7 @@ internal fun CityPickerSheet(
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 2.dp, bottom = 12.dp),
         )
         OutlinedTextField(
+            colors = dhikraFieldColors(),
             value = query,
             onValueChange = { query = it },
             placeholder = { Text(stringResource(R.string.prayer_search_city)) },
@@ -849,11 +914,12 @@ internal fun CityPickerSheet(
 
 /**
  * The first launch: a welcome asking for the user's city, which the prayer times and the day's
- * schedule follow. «اختيار المدينة» opens the city list ([onPick] with the city chosen); «لاحقًا»
- * puts it off ([onLater]) — the city can still be chosen from the prayer times.
+ * schedule follow. «اختيار المدينة» opens the city list ([onPick] with the city chosen). It cannot
+ * be put off: the app's day is built on the city's prayer times, so it stays until a city is chosen
+ * (closing the list comes back to it).
  */
 @Composable
-fun FirstCityDialog(source: PrayerTimesSource, onPick: (String) -> Unit, onLater: () -> Unit) {
+fun FirstCityDialog(source: PrayerTimesSource, onPick: (String) -> Unit) {
     var picking by rememberSaveable { mutableStateOf(false) }
     if (picking) {
         CityPickerSheet(
@@ -878,8 +944,7 @@ fun FirstCityDialog(source: PrayerTimesSource, onPick: (String) -> Unit, onLater
         confirmButton = {
             Button(onClick = { picking = true }) { Text(stringResource(R.string.first_city_pick)) }
         },
-        dismissButton = {
-            TextButton(onClick = onLater) { Text(stringResource(R.string.first_city_later)) }
-        },
+        // Neither a tap outside nor back dismisses it.
+        properties = androidx.compose.ui.window.DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
     )
 }

@@ -48,7 +48,8 @@ private enum class StepAction { Menu, Edit, Move }
  * What a step held down in the section view offers: editing it — its own text for a task or a
  * heading, else the library text or group it reads, saying how many places share it and offering
  * to save the edits as a new copy for this step only — or moving it to another section. A text
- * inside a group ([item] is one of its members) goes straight to its editor.
+ * inside a group ([item] is one of its members) goes straight to its editor, as does any step
+ * when [editDirectly] (the reader's edit actions).
  */
 @Composable
 internal fun StepActions(
@@ -57,13 +58,14 @@ internal fun StepActions(
     state: UiState,
     actions: HomeActions,
     onDone: () -> Unit,
+    editDirectly: Boolean = false,
 ) {
     val step = section.items.firstOrNull { it.id == item.id }
     // The group step holding the text, when a text of a group was held down.
     val parent = if (step == null) section.items.firstOrNull { s -> s.isGroup && s.members.any { it.id == item.id } } else null
-    var action by remember(item.id) { mutableStateOf(if (step == null) StepAction.Edit else StepAction.Menu) }
+    var action by remember(item.id) { mutableStateOf(if (step == null || editDirectly) StepAction.Edit else StepAction.Menu) }
     val library = state.library
-    val programs = state.programs.ifEmpty { listOf(state.program) }
+    val programs = state.libraryReaders
 
     when (action) {
         StepAction.Menu -> AlertDialog(

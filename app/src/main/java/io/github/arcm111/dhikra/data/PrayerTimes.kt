@@ -36,6 +36,17 @@ data class PrayerTimetable(val city: PrayerCity, val times: Map<Prayer, Int>) {
     fun at(prayer: Prayer): Int = times.getValue(prayer)
 
     /**
+     * When [prayer]'s time ends, as the app's day counts it (minutes after midnight): الفجر at
+     * sunrise, the others at the next prayer, العشاء at midnight (the day's end). Null for sunrise,
+     * and for العشاء when it only comes after midnight.
+     */
+    fun endOf(prayer: Prayer): Int? = when (prayer) {
+        Prayer.SUNRISE -> null
+        Prayer.ISHA -> MINUTES_PER_DAY.takeIf { at(Prayer.ISHA) < MINUTES_PER_DAY && at(Prayer.ISHA) > at(Prayer.FAJR) }
+        else -> at(Prayer.entries[prayer.ordinal + 1])
+    }
+
+    /**
      * The next prayer after [nowMinutes] (sunrise is skipped), and how long until it. After
      * the night prayer it is the next day's Fajr, read from the same table.
      */

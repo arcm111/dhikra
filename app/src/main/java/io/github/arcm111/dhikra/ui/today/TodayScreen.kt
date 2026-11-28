@@ -1,5 +1,23 @@
 package io.github.arcm111.dhikra.ui.today
 
+import io.github.arcm111.dhikra.ui.components.TaskIcon
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import io.github.arcm111.dhikra.data.PeriodProgress
+import io.github.arcm111.dhikra.data.ProgressPeriod
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.runtime.produceState
+import io.github.arcm111.dhikra.data.appPrayerTimes
+import io.github.arcm111.dhikra.ui.components.WarningIcon
+import io.github.arcm111.dhikra.ui.library.collectionName
+import io.github.arcm111.dhikra.ui.library.CollectionBar
+import io.github.arcm111.dhikra.ui.components.FieldShape
+import io.github.arcm111.dhikra.ui.components.dhikraFieldColors
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.animation.core.animateFloatAsState
@@ -61,6 +79,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.platform.LocalResources
 import io.github.arcm111.dhikra.data.Program
@@ -243,8 +262,10 @@ fun TodayScreen(
     onEditProgram: ((Program) -> Program) -> Unit = {},
     nowMinutes: Int = rememberMinuteOfDay(state.prayerTimes?.city?.timeZone),
 ) {
-    // Another program is another day: its scroll position starts afresh.
-    key(state.program.id) { DayView(state, actions, onOpenSection, onEditProgram, nowMinutes) }
+    // Following yesterday's program, the whole of that day is over: every section is behind.
+    val minutes = if (state.followingPast) 24 * 60 - 1 else nowMinutes
+    // Another program (or another day) is another day view: its scroll position starts afresh.
+    key(state.program.id, state.day) { DayView(state, actions, onOpenSection, onEditProgram, minutes, clockMinutes = nowMinutes) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -255,6 +276,8 @@ private fun DayView(
     onOpenSection: (String) -> Unit,
     onEditProgram: ((Program) -> Program) -> Unit,
     nowMinutes: Int,
+    /** The real time of day, for the prayer time going on (the same as [nowMinutes] unless yesterday is followed). */
+    clockMinutes: Int = nowMinutes,
 ) {
     val sections = state.schedule.sections
     var pickingCounter by rememberSaveable { mutableStateOf(false) }
@@ -275,9 +298,13 @@ private fun DayView(
     }
     // Today's date, in the prayer city's time zone, under the program's name.
     val zone = state.prayerTimes?.city?.timeZone
-    val dateLine = remember(zone, state.day) { todayDates(zone).toList().filter { it.isNotEmpty() }.joinToString("  ·  ") }
+    // The program's day: before الفجر still the day before (see ProgramDay), or yesterday's followed.
+    val daysBack = remember(zone, state.day, clockMinutes) { daysSince(state.day, zone) }
+    val dateLine = remember(zone, state.day, daysBack) { todayDates(zone, daysBack).toList().filter { it.isNotEmpty() }.joinToString("  ·  ") }
     // The day view's three tabs, also swiped between: the day, the program's sections, the library.
     val pager = rememberPagerState { DayTab.entries.size }
+    // The program's tab: the program (to see, or to edit), or the day as one timeline.
+    var planEditing by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     // Each tab's list (its scroll position kept while another tab is shown).
     val listStates = DayTab.entries.associateWith { rememberLazyListState() }
@@ -311,8 +338,16 @@ private fun DayView(
                             }
                         }
                     },
-                    // «تعديل البرنامج»: the program tab, where the program is edited.
-                    actions = { OverflowMenu(actions, editProgram = { scope.launch { pager.animateScrollToPage(DayTab.Program.ordinal) } }) },
+                    // «تعديل البرنامج»: the program tab, in edit mode.
+                    actions = {
+                        OverflowMenu(
+                            actions,
+                            editProgram = {
+                                planEditing = true
+                                scope.launch { pager.animateScrollToPage(DayTab.Calendar.ordinal) }
+                            },
+                        )
+                    },
                     expandedHeight = 64.dp,
                     windowInsets = WindowInsets(0, 0, 0, 0),
                     colors = headerAppBarColors(),
@@ -322,10 +357,15 @@ private fun DayView(
                     val timetable = state.prayerTimes
                     val headerCard = Modifier.padding(horizontal = 12.dp)
                     if (timetable != null) {
+                        // The prayer time going on now, even while yesterday's program is followed.
+                        val prayerTimeline = remember(timeline, timetable, clockMinutes) {
+                            if (clockMinutes == nowMinutes) timeline else buildDayTimeline(emptyList(), timetable, clockMinutes)
+                        }
                         PrayerTimeCard(
-                            timeline = timeline,
+                            timeline = prayerTimeline,
+                            timetable = timetable,
                             city = timetable.city.shownName,
-                            nowMinutes = nowMinutes,
+                            nowMinutes = clockMinutes,
                             onClick = actions.onOpenPrayerTimes,
                             inHeader = true,
                             timeZone = timetable.city.timeZone,
@@ -349,17 +389,6 @@ private fun DayView(
         // The calendar opens on the time going on: once, when the view is first shown, its list is
         // put (without any scrolling animation) on the card of the period going on. After that it
         // stays where the user leaves it.
-        val calendarList = listStates.getValue(DayTab.Calendar)
-        var calendarPlaced by rememberSaveable { mutableStateOf(false) }
-        LaunchedEffect(timeline.currentIndex) {
-            val at = timeline.currentIndex
-            if (!calendarPlaced && at >= 0) {
-                calendarList.scrollToItem(at + CalendarRowsBefore)
-                calendarPlaced = true
-            }
-        }
-        // The periods opened by hand (by prayer); the one going on is always open.
-        var opened by rememberSaveable { mutableStateOf(listOf<String>()) }
         // The first section still ahead today: «التالي».
         val upNext = remember(timeline, state.progress) { timeline.firstAhead { isFinished(it, state) } }
 
@@ -380,20 +409,50 @@ private fun DayView(
             key = { DayTab.entries[it].name },
         ) { page ->
             when (DayTab.entries[page]) {
-                DayTab.Program -> ProgramTab(
-                    state = state,
-                    actions = actions,
-                    timeline = timeline,
-                    onEditProgram = onEditProgram,
-                    listState = listStates.getValue(DayTab.Program),
-                    contentPadding = contentPadding,
-                    bottomInset = padding.calculateBottomPadding(),
-                )
                 DayTab.Home -> LazyColumn(Modifier.fillMaxSize(), state = listStates.getValue(DayTab.Home), contentPadding = contentPadding) {
-                    // What to do now, as three panels: today's progress, the sections of the period at
-                    // hand, and the daily counters.
+                    // The focus of the view, each on its own card: the section(s) whose time it is,
+                    // the one(s) coming next, and those whose time has passed still unfinished.
+                    val period = timeline.periods.getOrNull(timeline.currentIndex)
+                    val group = period?.let { nowAndNext(sections, it.start, it.end, nowMinutes) } ?: NowAndNext(emptyList(), emptyList())
+                    val unfinished = timeline.periods
+                        .flatMap { it.entries.filterIsInstance<PeriodEntry.Section>() }
+                        .filter { it.passed && it.section !in group.now }
+                        .map { it.section }
+                        .filter { it.trackableItems.isNotEmpty() && !isFinished(it, state) }
+                    item(key = "now") {
+                        NowCard(
+                            sections = group.now,
+                            state = state,
+                            empty = period?.prayer?.let { stringResource(R.string.now_none_in, stringResource(it.label)) }
+                                ?: stringResource(if (sections.isEmpty()) R.string.home_now_no_program else R.string.home_now_empty),
+                            onOpenSection = onOpenSection,
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+                    if (group.next.isNotEmpty()) {
+                        item(key = "next") {
+                            FocusListCard(
+                                title = stringResource(R.string.home_next_tag),
+                                icon = TodayIcon,
+                                modifier = Modifier.padding(start = 8.dp, top = 12.dp),
+                            ) { group.next.forEach { UpcomingRow(it, nowMinutes, onClick = { onOpenSection(it.id) }) } }
+                        }
+                    }
+                    if (unfinished.isNotEmpty()) {
+                        item(key = "unfinished") {
+                            FocusListCard(
+                                title = stringResource(R.string.home_unfinished, uiDigits(unfinished.size)),
+                                // Calm, as the other cards: a reminder of what is left, not an alarm.
+                                icon = TaskIcon,
+                                tone = MaterialTheme.colorScheme.onSurfaceVariant,
+                                // Folded at first: a reminder, not the focus.
+                                collapsible = true,
+                                modifier = Modifier.padding(start = 8.dp, top = 12.dp),
+                            ) { unfinished.forEach { UnfinishedRow(it, state, onClick = { onOpenSection(it.id) }) } }
+                        }
+                    }
                     item(key = "progress") {
-                        // Today's progress through the whole program, on a light card (opens the day).
+                        // The progress through the whole program, on a light card (opens the day).
                         ProgressCard(
                             timeline = timeline,
                             ordered = timeline.sectionsInOrder(sections),
@@ -401,21 +460,7 @@ private fun DayView(
                             message = progressMessage(timeline, sections, state),
                             onClick = { scope.launch { pager.animateScrollToPage(DayTab.Calendar.ordinal) } },
                             light = true,
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                    }
-                    item(key = "now") {
-                        // Within the prayer time going on: the section(s) whose time came last, and
-                        // those coming next before the next prayer.
-                        val period = timeline.periods.getOrNull(timeline.currentIndex)
-                        val group = period?.let { nowAndNext(sections, it.start, it.end, nowMinutes) } ?: NowAndNext(emptyList(), emptyList())
-                        NowCard(
-                            group = group,
-                            state = state,
-                            nowMinutes = nowMinutes,
-                            empty = period?.prayer?.let { stringResource(R.string.now_none_in, stringResource(it.label)) }
-                                ?: stringResource(if (sections.isEmpty()) R.string.home_now_no_program else R.string.home_now_empty),
-                            onOpenSection = onOpenSection,
+                            onLoadPeriod = actions.onLoadPeriodProgress,
                             modifier = Modifier.padding(start = 8.dp, top = 12.dp),
                         )
                     }
@@ -432,21 +477,42 @@ private fun DayView(
                         )
                     }
                 }
-                DayTab.Favourites -> LazyColumn(Modifier.fillMaxSize(), state = listStates.getValue(DayTab.Favourites), contentPadding = contentPadding) {
+                DayTab.Favourites -> Box(Modifier.fillMaxSize()) {
+                val library = state.library
+                // The favourites of one collection at a time, switched in a bar at the bottom (as the library's).
+                fun typeOf(ref: String): ItemType? {
+                    val id = ref.substringAfter(':')
+                    return if (ref.startsWith("group:")) library.group(id)?.type else library.entry(id)?.type
+                }
+                val withType = state.favourites.mapNotNull { ref -> typeOf(ref)?.let { ref to it } }
+                var favouriteTypeKey by rememberSaveable { mutableStateOf<String?>(null) }
+                val favouriteType = favouriteTypeKey?.let(ItemType::fromKey)
+                    ?: ItemType.CONTENT.firstOrNull { type -> withType.any { it.second == type } } ?: ItemType.QURAN
+                LazyColumn(Modifier.fillMaxSize(), state = listStates.getValue(DayTab.Favourites), contentPadding = contentPadding) {
                     item(key = "favouritesTitle") {
-                        TabHeading(
-                            title = stringResource(R.string.favourites_title),
-                            description = stringResource(R.string.favourites_subtitle),
-                            modifier = Modifier.padding(start = 8.dp, top = 4.dp),
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TabHeading(
+                                title = stringResource(R.string.favourites_title),
+                                description = stringResource(R.string.favourites_subtitle),
+                                modifier = Modifier.weight(1f).padding(start = 8.dp, top = 4.dp),
+                            )
+                            // The favourites as a Dhikra file, for another phone to import.
+                            if (state.favourites.isNotEmpty()) {
+                                IconButton(onClick = actions.onShareFavourites) {
+                                    Icon(Icons.Outlined.Share, stringResource(R.string.share_favourites), tint = scheme.primary)
+                                }
+                            }
+                        }
                     }
-                    val library = state.library
-                    val shown = state.favourites.filter { ref ->
-                        val id = ref.substringAfter(':')
-                        if (ref.startsWith("group:")) library.group(id) != null else library.entry(id) != null
-                    }
+                    val shown = withType.filter { it.second == favouriteType }.map { it.first }
                     if (shown.isEmpty()) {
-                        item(key = "favouritesEmpty") { EmptyNote(stringResource(R.string.favourites_empty), Modifier.padding(start = 8.dp)) }
+                        item(key = "favouritesEmpty") {
+                            EmptyNote(
+                                if (withType.isEmpty()) stringResource(R.string.favourites_empty)
+                                else stringResource(R.string.favourites_empty_in, stringResource(favouriteType.collectionName)),
+                                Modifier.padding(start = 8.dp),
+                            )
+                        }
                     }
                     items(shown, key = { "favourite/$it" }) { ref ->
                         val id = ref.substringAfter(':')
@@ -474,10 +540,22 @@ private fun DayView(
                         }
                     }
                 }
+                CollectionBar(
+                    selected = favouriteType,
+                    onSelect = { chosen -> chosen?.let { favouriteTypeKey = it.key } },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(
+                            start = contentPadding.calculateStartPadding(layoutDirection) + 8.dp,
+                            end = contentPadding.calculateEndPadding(layoutDirection),
+                            bottom = padding.calculateBottomPadding() + 12.dp,
+                        ),
+                )
+                }
                 // The library: one collection at a time, read and edited right here, switched in a bar at the bottom.
                 DayTab.Library -> LibraryTab(
                     library = state.library,
-                    programs = state.programs.ifEmpty { listOf(state.program) },
+                    programs = state.libraryReaders,
                     favourites = state.favourites,
                     onSave = actions.onSaveEntry,
                     onDelete = actions.onDeleteEntry,
@@ -488,65 +566,45 @@ private fun DayView(
                     listState = listStates.getValue(DayTab.Library),
                     contentPadding = contentPadding,
                     bottomInset = padding.calculateBottomPadding(),
+                    onOpenItem = actions.onOpenItem,
+                    onShareItems = actions.onShareItems,
                 )
-                // The day's list starts under the header (and its rounded lower edge) rather than
-                // behind it: its prayer bands pin to the list's top, which must be in view.
-                DayTab.Calendar -> LazyColumn(
-                    state = listStates.getValue(DayTab.Calendar),
-                    modifier = Modifier.fillMaxSize().padding(top = padding.calculateTopPadding() + 8.dp).testTag(DayTimelineTag),
-                    contentPadding = PaddingValues(
-                        start = contentPadding.calculateStartPadding(layoutDirection),
-                        end = contentPadding.calculateEndPadding(layoutDirection),
-                        top = 4.dp,
-                        bottom = contentPadding.calculateBottomPadding(),
-                    ),
-                ) {
-                    // The whole day: the prayer times with the sections they hold.
-                    if (sections.isEmpty()) {
-                        item(key = "empty") { EmptyDay(actions.onEdit, Modifier.padding(top = 24.dp)) }
-                        return@LazyColumn
-                    }
-                    item(key = "prayerTitle") {
-                        TabHeading(
-                            title = stringResource(R.string.day_schedule),
-                            description = stringResource(R.string.day_schedule_hint),
-                            modifier = Modifier.padding(start = 8.dp, top = 4.dp),
-                        )
-                    }
-                    timeline.periods.forEach { period ->
-                        val key = period.prayer?.name ?: "day"
-                        item(key = "period/$key") {
-                            PeriodCard(
-                                period = period,
-                                state = state,
-                                nowMinutes = nowMinutes,
-                                upNext = upNext,
-                                expanded = period.current || key in opened,
-                                onToggle = if (period.current) null else ({ opened = if (key in opened) opened - key else opened + key }),
-                                onOpenSection = onOpenSection,
-                                modifier = Modifier.padding(bottom = 10.dp),
-                            )
-                        }
-                    }
-                    if (timeline.untimed.isNotEmpty()) {
-                        item(key = "allDay") {
-                            AllDayCard(timeline.untimed, state, onOpenSection, Modifier.padding(bottom = 10.dp))
-                        }
-                    }
+                // The program: to see (a section opens), to edit, or the whole day as one timeline.
+                DayTab.Calendar -> Box(Modifier.fillMaxSize()) {
+                    ProgramTab(
+                        state = state,
+                        actions = actions,
+                        timeline = timeline,
+                        onEditProgram = onEditProgram,
+                        listState = listStates.getValue(DayTab.Calendar),
+                        contentPadding = contentPadding,
+                        bottomInset = padding.calculateBottomPadding(),
+                        readOnly = !planEditing,
+                        onOpenSection = onOpenSection,
+                    )
+                    // Into editing and out of it, at hand in a lower corner.
+                    ExtendedFloatingActionButton(
+                        onClick = { planEditing = !planEditing },
+                        icon = { Icon(if (planEditing) Icons.Filled.Check else Icons.Outlined.Edit, null) },
+                        text = { Text(stringResource(if (planEditing) R.string.done else R.string.action_edit_short)) },
+                        containerColor = if (planEditing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = if (planEditing) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(end = 16.dp, bottom = padding.calculateBottomPadding() + 16.dp),
+                    )
                 }
             }
         }
     }
 }
 
-/** The calendar's items before its period cards: the heading. */
-private const val CalendarRowsBefore = 1
 
 /** The day view's tabs, in order: their icon, and their name for accessibility. */
 private enum class DayTab(val icon: ImageVector, val label: Int) {
     Home(HomeIcon, R.string.tab_home),
-    Calendar(TodayIcon, R.string.tab_schedule),
-    Program(ProgramIcon, R.string.tab_program),
+    /** The program: seen, edited, or as the day's timeline. */
+    Calendar(ProgramIcon, R.string.tab_program),
     Favourites(FavouriteIcon, R.string.tab_favourites),
     Library(LibraryIcon, R.string.library),
 }
@@ -554,8 +612,8 @@ private enum class DayTab(val icon: ImageVector, val label: Int) {
 private val MaxContentWidth = 720.dp
 
 /**
- * The sections in the calendar's order — through the day's prayer periods by time, from Fajr to
- * the night, then the ones with no time — so the program's list reads like its schedule.
+ * The sections in the calendar's order — through the day's periods by time, from midnight to
+ * midnight, then the ones with no time — so the program's list reads like its schedule.
  */
 private fun DayTimeline.sectionsInOrder(all: List<ProgramSection>): List<ProgramSection> {
     val ordered = periods.flatMap { period -> period.entries.filterIsInstance<PeriodEntry.Section>().map { it.section } } + untimed
@@ -593,6 +651,8 @@ private fun homeCardColor(): Color =
 @Composable
 private fun PrayerTimeCard(
     timeline: DayTimeline,
+    /** The day's prayer times (the line shows the next day's once العشاء has come). */
+    timetable: PrayerTimetable,
     city: String,
     nowMinutes: Int,
     onClick: () -> Unit,
@@ -602,8 +662,9 @@ private fun PrayerTimeCard(
     /** The prayer times' city's time zone, for the countdown's seconds. */
     timeZone: String? = null,
 ) {
-    val periods = timeline.periods
-    val index = timeline.currentIndex
+    // The prayer times as such (العشاء until the next الفجر), not the day's midnight-to-midnight periods.
+    val periods = timeline.prayers
+    val index = timeline.prayerIndex
     val period = periods.getOrNull(index) ?: return
     val prayer = period.prayer ?: return
     val next = periods[(index + 1) % periods.size]
@@ -617,6 +678,25 @@ private fun PrayerTimeCard(
     val underHour = secondsLeft < 3600
     // The dial: the light gold of the day's line while time is ample, its orange in the last hour.
     val accent = if (underHour) OrangeLight else MustardLight
+    // The times on the line: today's, then once العشاء has come, the next day's.
+    val fajr = timetable.at(Prayer.FAJR)
+    val isha = timetable.at(Prayer.ISHA)
+    val night = when {
+        isha <= fajr -> NightPhase.None
+        nowMinutes >= isha -> NightPhase.Evening
+        nowMinutes < fajr -> NightPhase.Dawn
+        else -> NightPhase.Day
+    }
+    val context = LocalContext.current
+    val shown by produceState(timetable, timetable, night == NightPhase.Evening) {
+        if (night == NightPhase.Evening) {
+            value = withContext(Dispatchers.IO) {
+                appPrayerTimes(context).timetable(timetable.city.id, nextDate(timetable.city.timeZone))
+            } ?: timetable
+        } else {
+            value = timetable
+        }
+    }
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.large,
@@ -639,7 +719,7 @@ private fun PrayerTimeCard(
               // The countdown to the next prayer: its name above the ring, its time below.
               Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(vertical = 10.dp)) {
                 Text(
-                    text = stringResource(nextPrayer.label),
+                    text = stringResource(R.string.prayer_next_after, stringResource(nextPrayer.label)),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Medium,
                     color = accent,
@@ -647,7 +727,7 @@ private fun PrayerTimeCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(6.dp))
-                Box(Modifier.size(60.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
                     TimerRing(elapsed = share, color = accent, modifier = Modifier.fillMaxSize())
                     // The time left: «٧:٣٤» (h:mm), and in the last hour «٤٥:٠٩» (m:ss).
                     val clock = if (underHour) {
@@ -658,7 +738,7 @@ private fun PrayerTimeCard(
                     val spoken = untilDescription(secondsLeft)
                     Text(
                         text = uiDigits(clock),
-                        style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White,
                         maxLines = 1,
@@ -668,8 +748,8 @@ private fun PrayerTimeCard(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = formatClock(next.start),
-                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                    color = Color.White.copy(alpha = 0.6f),
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    color = Color.White.copy(alpha = 0.8f),
                     maxLines = 1,
                 )
               }
@@ -677,24 +757,25 @@ private fun PrayerTimeCard(
             Column(Modifier.weight(1f).padding(start = 22.dp, end = 14.dp, top = 14.dp, bottom = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = stringResource(R.string.prayer_time_title, stringResource(prayer.label)),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = NightInk,
+                        text = stringResource(prayer.label),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
                         modifier = Modifier.weight(1f),
                     )
                     // The city the times are for.
-                    Icon(Icons.Outlined.LocationOn, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(13.dp))
+                    Icon(Icons.Outlined.LocationOn, null, tint = Color.White.copy(alpha = 0.75f), modifier = Modifier.size(13.dp))
                     Spacer(Modifier.width(3.dp))
                     Text(
                         text = city,
                         style = MaterialTheme.typography.labelMedium,
-                        color = Color.White.copy(alpha = 0.6f),
+                        color = Color.White.copy(alpha = 0.75f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.widthIn(max = 110.dp),
                     )
                 }
-                DayStrip(periods, index, nowMinutes, accent, Modifier.padding(top = 10.dp))
+                DayStrip(shown, prayer, nextPrayer, nowMinutes, night, accent, Modifier.padding(top = 10.dp))
             }
         }
     }
@@ -773,40 +854,87 @@ private fun ChooseCityCard(onClick: () -> Unit, modifier: Modifier = Modifier, i
 }
 
 
+/** Where the time of day is against the prayer line's night (see [DayStrip]). */
+internal enum class NightPhase {
+    /** Between الفجر and العشاء: today's times, the night after them squeezed in at the end. */
+    Day,
+    /** After العشاء, before midnight: the next day's times, now in the squeezed night at the end. */
+    Evening,
+    /** After midnight, before الفجر: now at the start, the night left before الفجر shrinking to it. */
+    Dawn,
+    /** العشاء after midnight (far north in summer): the plain 24-hour line. */
+    None,
+}
+
+/** The share of the prayer line the whole night (العشاء to the next الفجر) takes. */
+private const val NIGHT_SHARE = 0.14f
+
 /**
- * The day's prayers on a 24-hour line, 00:00 at its start and 24:00 at its end (right to left in
- * Arabic): a mark at each prayer, its letter above and its time below — the one going on in gold —
- * the time going on filled up to now in [accent], and a gold tick at now. Labels too close to fit
- * side by side take a second row.
+ * Where minute [minutes] of [timetable]'s day, or now ([nowMinutes], at [night]), falls on the
+ * prayer line, 0 at its start and 1 at its end: الفجر to العشاء take most of it, the night after
+ * them [NIGHT_SHARE] at the end; after midnight, the night still left before الفجر is put before it
+ * at the same scale, shrinking to nothing at الفجر (the line zooming in). The plain 24 hours when
+ * العشاء comes after midnight.
+ */
+internal fun prayerLineShare(timetable: PrayerTimetable, minutes: Int, nowMinutes: Int, night: NightPhase, isNow: Boolean = false): Float {
+    val fajr = timetable.at(Prayer.FAJR)
+    val isha = timetable.at(Prayer.ISHA)
+    if (night == NightPhase.None || isha <= fajr) return Math.floorMod(minutes, 24 * 60) / (24f * 60f)
+    val day = (isha - fajr).toFloat()
+    val nightLength = 24 * 60 - day
+    val before = if (night == NightPhase.Dawn) NIGHT_SHARE * (fajr - nowMinutes).coerceAtLeast(0) / nightLength else 0f
+    val total = 1f + before
+    if (isNow) {
+        return when (night) {
+            NightPhase.Dawn -> 0f
+            NightPhase.Evening -> (1f - NIGHT_SHARE + NIGHT_SHARE * (nowMinutes - isha).coerceAtLeast(0) / nightLength) / total
+            else -> (before + (nowMinutes - fajr).coerceIn(0, isha - fajr) / day * (1f - NIGHT_SHARE)) / total
+        }
+    }
+    return (before + (minutes - fajr).coerceIn(0, isha - fajr) / day * (1f - NIGHT_SHARE)) / total
+}
+
+/**
+ * The day's prayers on a line ([prayerLineShare]: الفجر to العشاء across most of it, the night
+ * squeezed in), right to left in Arabic: a mark at each prayer, its letter above and its time below
+ * — the one going on ([current]) in gold — the time left until the next prayer lit in [accent], the night
+ * fainter, and a gold tick at now. Labels too close to fit side by side take a second row.
  */
 @Composable
-private fun DayStrip(periods: List<DayPeriod>, current: Int, nowMinutes: Int, accent: Color, modifier: Modifier = Modifier) {
+private fun DayStrip(
+    timetable: PrayerTimetable,
+    current: Prayer,
+    /** The prayer counted down to: the line is lit from now to it, the time left, as the dial. */
+    next: Prayer,
+    nowMinutes: Int,
+    night: NightPhase,
+    accent: Color,
+    modifier: Modifier = Modifier,
+) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val density = LocalDensity.current
-    val prayers = periods.mapNotNull { it.prayer }
-    if (prayers.size != periods.size) return
+    val prayers = Prayer.entries
     val letters = prayers.map { prayerInitial(it) }
-    val times = periods.map { formatClock(it.start) }
+    val times = prayers.map { formatClock(timetable.at(it)) }
     // Its width, once laid out (a card sized to its content cannot ask it beforehand).
     var width by remember { mutableFloatStateOf(0f) }
     Box(modifier.fillMaxWidth().onSizeChanged { width = it.width.toFloat() }) {
-        fun x(minutes: Int): Float {
-            val f = Math.floorMod(minutes, 24 * 60) / (24f * 60f)
-            return if (rtl) width * (1 - f) else width * f
-        }
-        val positions = periods.map { x(it.start) }
+        fun x(share: Float): Float = if (rtl) width * (1 - share) else width * share
+        val positions = prayers.map { x(prayerLineShare(timetable, timetable.at(it), nowMinutes, night)) }
+        val nowX = x(prayerLineShare(timetable, nowMinutes, nowMinutes, night, isNow = true))
         val letterRows = labelRows(positions, with(density) { 12.dp.toPx() })
-        val timeRows = labelRows(positions, with(density) { 30.dp.toPx() })
-        val labelStyle = MaterialTheme.typography.labelSmall
+        val timeRows = labelRows(positions, with(density) { 40.dp.toPx() })
+        val labelStyle = MaterialTheme.typography.labelMedium
+        val currentIndex = prayers.indexOf(current)
         Column {
             for (row in 0..(letterRows.maxOrNull() ?: 0)) {
-                Box(Modifier.fillMaxWidth().height(16.dp)) {
-                    periods.indices.filter { letterRows[it] == row }.forEach { i ->
+                Box(Modifier.fillMaxWidth().height(18.dp)) {
+                    prayers.indices.filter { letterRows[it] == row }.forEach { i ->
                         Text(
                             text = letters[i],
                             style = labelStyle,
-                            fontWeight = if (i == current) FontWeight.Bold else FontWeight.Medium,
-                            color = if (i == current) MustardLight else Color.White.copy(alpha = 0.6f),
+                            fontWeight = if (i == currentIndex) FontWeight.Bold else FontWeight.Medium,
+                            color = if (i == currentIndex) MustardLight else Color.White.copy(alpha = 0.75f),
                             maxLines = 1,
                             modifier = Modifier.centredAt(positions[i]),
                         )
@@ -816,35 +944,51 @@ private fun DayStrip(periods: List<DayPeriod>, current: Int, nowMinutes: Int, ac
             Canvas(Modifier.fillMaxWidth().height(12.dp)) {
                 val y = size.height / 2f
                 val line = 3.dp.toPx()
-                drawLine(Color.White.copy(alpha = 0.16f), Offset(0f, y), Offset(size.width, y), line, StrokeCap.Round)
-                // The time going on, up to now (two pieces when it runs past midnight).
-                val start = periods[current].start
-                fun fill(from: Int, to: Int) {
-                    drawLine(accent, Offset(x(from), y), Offset(if (to >= 24 * 60) x(24 * 60 - 1) else x(to), y), line, StrokeCap.Round)
+                // The day bright, the squeezed night (before الفجر and after العشاء) fainter.
+                val fajrX = positions[prayers.indexOf(Prayer.FAJR)]
+                val ishaX = positions[prayers.indexOf(Prayer.ISHA)]
+                val startX = x(0f)
+                val endX = x(1f)
+                drawLine(Color.White.copy(alpha = 0.22f), Offset(fajrX, y), Offset(ishaX, y), line, StrokeCap.Round)
+                if (night != NightPhase.None) {
+                    drawLine(Color.White.copy(alpha = 0.10f), Offset(ishaX, y), Offset(endX, y), line, StrokeCap.Round)
+                    drawLine(Color.White.copy(alpha = 0.10f), Offset(startX, y), Offset(fajrX, y), line, StrokeCap.Round)
                 }
-                if (nowMinutes >= start) fill(start, nowMinutes) else {
-                    fill(start, 24 * 60)
-                    fill(0, nowMinutes)
+                // The prayer time going on, from its start to now, in a shade of white.
+                when (night) {
+                    NightPhase.Day, NightPhase.None -> if (positions[currentIndex] != nowX) {
+                        drawLine(Color.White.copy(alpha = 0.6f), Offset(positions[currentIndex], y), Offset(nowX, y), line, StrokeCap.Round)
+                    }
+                    NightPhase.Evening -> drawLine(Color.White.copy(alpha = 0.6f), Offset(ishaX, y), Offset(nowX, y), line, StrokeCap.Round)
+                    NightPhase.Dawn -> Unit
                 }
+                // The time left until the next prayer, from now: what the dial counts down.
+                val nextIndex = prayers.indexOf(next)
+                val toX = when (night) {
+                    // After العشاء the next is the coming الفجر: to the line's end.
+                    NightPhase.Evening -> endX
+                    NightPhase.None -> if (timetable.at(next) <= nowMinutes) endX else positions[nextIndex]
+                    else -> positions[nextIndex]
+                }
+                drawLine(accent, Offset(nowX, y), Offset(toX, y), line, StrokeCap.Round)
                 positions.forEachIndexed { i, px ->
                     drawLine(
-                        if (i == current) MustardLight else Color.White.copy(alpha = 0.55f),
+                        if (i == currentIndex) MustardLight else Color.White.copy(alpha = 0.65f),
                         Offset(px, y - 4.dp.toPx()),
                         Offset(px, y + 4.dp.toPx()),
                         1.5.dp.toPx(),
                         StrokeCap.Round,
                     )
                 }
-                val nowX = x(nowMinutes)
-                drawLine(MustardLight, Offset(nowX, 0f), Offset(nowX, size.height), 2.dp.toPx(), StrokeCap.Round)
+                drawLine(MustardLight, Offset(nowX, 0f), Offset(nowX, size.height), 2.5.dp.toPx(), StrokeCap.Round)
             }
             for (row in 0..(timeRows.maxOrNull() ?: 0)) {
-                Box(Modifier.fillMaxWidth().height(15.dp)) {
-                    periods.indices.filter { timeRows[it] == row }.forEach { i ->
+                Box(Modifier.fillMaxWidth().height(16.dp)) {
+                    prayers.indices.filter { timeRows[it] == row }.forEach { i ->
                         Text(
                             text = times[i],
-                            style = labelStyle.copy(fontFeatureSettings = "tnum"),
-                            color = if (i == current) Color.White else Color.White.copy(alpha = 0.55f),
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                            color = if (i == currentIndex) Color.White else Color.White.copy(alpha = 0.7f),
                             maxLines = 1,
                             modifier = Modifier.centredAt(positions[i]),
                         )
@@ -853,6 +997,13 @@ private fun DayStrip(periods: List<DayPeriod>, current: Int, nowMinutes: Int, ac
             }
         }
     }
+}
+
+/** The date after today's (`yyyy-MM-dd`) in [timeZone] (the phone's when null). */
+private fun nextDate(timeZone: String?): String {
+    val zone = timeZone?.let(java.util.TimeZone::getTimeZone) ?: java.util.TimeZone.getDefault()
+    val calendar = java.util.Calendar.getInstance(zone).apply { add(java.util.Calendar.DAY_OF_YEAR, 1) }
+    return java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).apply { this.timeZone = zone }.format(calendar.time)
 }
 
 /** A label centred on [x] (px from the left of its row), kept inside the row. */
@@ -872,31 +1023,30 @@ internal fun prayerInitial(prayer: Prayer): String {
 }
 
 /**
- * «الآن» and what comes next, within the prayer time going on: on top, set apart on a green tint,
- * the section(s) of it whose time came last — the ring of their steps round the icon, the title,
- * a word that spurs on («٩ خطوات بانتظارك», «أنجزت ٣ من ٩ · بقي ٦», or «✓ مكتمل») and a clear button
- * into the section; then, under a rule, the one(s) coming up before the next prayer, compact.
+ * «الآن»: the section(s) of the prayer time going on whose time came last, put forward the same
+ * way whatever their kind — on the app's green tint, the ring of their steps round the icon, the
+ * title, a word that spurs on («٩ خطوات بانتظارك», «أنجزت ٣ من ٩ · بقي ٦», or «✓ مكتمل») and a
+ * clear button into the section. [empty] when there is none.
  */
 @Composable
 private fun NowCard(
-    group: NowAndNext,
+    sections: List<ProgramSection>,
     state: UiState,
-    nowMinutes: Int,
     empty: String,
     onOpenSection: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     val green = scheme.primary
-    // Framed like the program's section tiles.
     Surface(
         shape = MaterialTheme.shapes.large,
-        color = scheme.surfaceContainerLowest,
-        border = BorderStroke(1.5.dp, green.copy(alpha = 0.55f)),
+        color = green.copy(alpha = 0.08f).compositeOver(scheme.surfaceContainerLowest),
+        border = BorderStroke(1.5.dp, green.copy(alpha = 0.6f)),
+        shadowElevation = 2.dp,
         modifier = modifier.fillMaxWidth(),
     ) {
         Column {
-            if (group.now.isEmpty() && group.next.isEmpty()) {
+            if (sections.isEmpty()) {
                 Text(
                     text = empty,
                     style = MaterialTheme.typography.bodyMedium,
@@ -904,25 +1054,106 @@ private fun NowCard(
                     modifier = Modifier.padding(16.dp),
                 )
             }
-            // Each section of «الآن» on its tile's tinted header.
-            group.now.forEach { section ->
-                Box(Modifier.fillMaxWidth().background(sectionHeaderColor(section)).padding(16.dp)) {
+            sections.forEachIndexed { index, section ->
+                if (index > 0) HorizontalDivider(color = green.copy(alpha = 0.25f))
+                Box(Modifier.fillMaxWidth().padding(16.dp)) {
                     NowSection(section, state, onOpen = { onOpenSection(section.id) })
                 }
             }
-            if (group.next.isNotEmpty()) {
-                if (group.now.isNotEmpty()) HorizontalDivider(color = green.copy(alpha = 0.3f))
-                Text(
-                    text = stringResource(R.string.home_next_tag),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = scheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp),
-                )
-                group.next.forEach { UpcomingRow(it, nowMinutes, onClick = { onOpenSection(it.id) }) }
-                Spacer(Modifier.height(6.dp))
-            }
         }
+    }
+}
+
+/** A card of the home tab's focus: its [title] with an [icon] in [tone], then its rows. */
+@Composable
+private fun FocusListCard(
+    title: String,
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    tone: Color = MaterialTheme.colorScheme.primary,
+    /** Folded to its title at first, opened (and folded again) with a tap on it. */
+    collapsible: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    var open by rememberSaveable(title.isNotEmpty()) { mutableStateOf(!collapsible) }
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = scheme.surfaceContainerLowest,
+        border = BorderStroke(1.dp, tone.copy(alpha = 0.4f)),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(bottom = if (open) 6.dp else 0.dp)) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .then(if (collapsible) Modifier.clickable { open = !open } else Modifier)
+                    // A folding card a little roomier: easier to see, and to tap open.
+                    .padding(
+                        start = if (collapsible) 18.dp else 16.dp,
+                        end = 12.dp,
+                        top = if (collapsible) 16.dp else 12.dp,
+                        bottom = if (open) 4.dp else if (collapsible) 16.dp else 12.dp,
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(icon, null, tint = tone, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = tone, modifier = Modifier.weight(1f))
+                if (collapsible) {
+                    Icon(
+                        if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                        stringResource(if (open) R.string.fold_less else R.string.fold_more),
+                        tint = tone,
+                    )
+                }
+            }
+            AnimatedVisibility(visible = open) { Column { content() } }
+        }
+    }
+}
+
+/** A section whose time has passed, unfinished: its icon, title, time and steps left, the way in. */
+@Composable
+private fun UnfinishedRow(section: ProgramSection, state: UiState, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val total = section.trackableItems.size
+    val done = state.completedIn(section).coerceAtMost(total)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(start = 18.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val tone = sectionTone(section)
+        Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(
+                progress = { if (total == 0) 0f else done.toFloat() / total },
+                modifier = Modifier.fillMaxSize(),
+                color = scheme.primary,
+                trackColor = scheme.onSurface.copy(alpha = 0.08f),
+                strokeWidth = 3.dp,
+                strokeCap = StrokeCap.Round,
+                gapSize = 0.dp,
+            )
+            Icon(sectionIcon(section.icon), null, tint = tone, modifier = Modifier.size(18.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(section.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                listOfNotNull(
+                    section.reminderMinutes?.let(::formatClock),
+                    stringResource(R.string.focus_progress, uiDigits(done), uiDigits(total), uiDigits(total - done)),
+                ).joinToString("  ·  "),
+                style = MaterialTheme.typography.labelMedium,
+                color = scheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
     }
 }
 
@@ -934,7 +1165,9 @@ private fun NowSection(section: ProgramSection, state: UiState, onOpen: () -> Un
     val total = section.trackableItems.size
     val done = state.completedIn(section).coerceAtMost(total)
     val finished = total > 0 && done >= total
+    // One look for every section put forward, whatever its kind: the app's green; gold once done.
     val tone = if (finished) palette.done else scheme.primary
+    val ink = if (finished) palette.doneText else scheme.primary
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(58.dp), contentAlignment = Alignment.Center) {
@@ -951,7 +1184,7 @@ private fun NowSection(section: ProgramSection, state: UiState, onOpen: () -> Un
                 Box(
                     Modifier.size(42.dp).clip(CircleShape).background(scheme.surfaceContainerLowest.copy(alpha = 0.8f)),
                     contentAlignment = Alignment.Center,
-                ) { Icon(sectionIcon(section.icon), null, tint = if (finished) palette.doneText else sectionTone(section), modifier = Modifier.size(22.dp)) }
+                ) { Icon(sectionIcon(section.icon), null, tint = ink, modifier = Modifier.size(22.dp)) }
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
@@ -959,7 +1192,7 @@ private fun NowSection(section: ProgramSection, state: UiState, onOpen: () -> Un
                     text = listOfNotNull(stringResource(R.string.home_now), section.reminderMinutes?.let(::formatClock)).joinToString("  ·  "),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (finished) palette.doneText else sectionTone(section),
+                    color = ink,
                 )
                 Text(
                     text = section.title,
@@ -1329,6 +1562,8 @@ private fun CounterPickerDialog(library: Library, added: List<String>, onPick: (
             Column {
                 if (adhkar.size > 6) {
                     OutlinedTextField(
+                        colors = dhikraFieldColors(),
+                        shape = FieldShape,
                         value = query,
                         onValueChange = { query = it },
                         placeholder = { Text(stringResource(R.string.search)) },
@@ -1416,10 +1651,20 @@ private fun ProgressCard(
     onClick: () -> Unit,
     light: Boolean,
     modifier: Modifier = Modifier,
+    /** The progress over a longer period (from the days' records); the day's is counted here. */
+    onLoadPeriod: suspend (ProgressPeriod) -> PeriodProgress? = { null },
 ) {
+    var periodName by rememberSaveable { mutableStateOf(ProgressPeriod.DAY.name) }
+    val period = ProgressPeriod.valueOf(periodName)
+    val longer by produceState<PeriodProgress?>(null, period, state.progress, state.day, state.program.id) {
+        value = if (period == ProgressPeriod.DAY) null else onLoadPeriod(period)
+    }
     val withSteps = ordered.filter { it.trackableItems.isNotEmpty() }
-    val total = withSteps.sumOf { it.trackableItems.size }
-    val done = withSteps.sumOf { state.completedIn(it).coerceAtMost(it.trackableItems.size) }
+    val dayTotal = withSteps.sumOf { it.trackableItems.size }
+    val dayDone = withSteps.sumOf { state.completedIn(it).coerceAtMost(it.trackableItems.size) }
+    val shownLonger = longer.takeIf { period != ProgressPeriod.DAY }
+    val total = shownLonger?.total ?: dayTotal
+    val done = shownLonger?.done ?: dayDone
     val fraction = if (total == 0) 0f else done.toFloat() / total
     val scheme = MaterialTheme.colorScheme
     val ink = if (light) scheme.onSurface else Color.White
@@ -1435,6 +1680,10 @@ private fun ProgressCard(
         border = if (light) BorderStroke(1.dp, scheme.primary.copy(alpha = 0.22f)) else null,
         modifier = modifier.fillMaxWidth(),
     ) {
+      Column {
+        // The span read: the day, or the week, month or year it is in — one bar along the card's top.
+        PeriodTabs(period, light, onSelect = { periodName = it.name })
+        HorizontalDivider(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
         Row(Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(
@@ -1442,7 +1691,7 @@ private fun ProgressCard(
                     modifier = Modifier.fillMaxSize(),
                     color = ring,
                     trackColor = if (light) scheme.onSurface.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.14f),
-                    strokeWidth = 5.dp,
+                    strokeWidth = 3.5.dp,
                     strokeCap = StrokeCap.Round,
                     gapSize = 0.dp,
                 )
@@ -1455,8 +1704,27 @@ private fun ProgressCard(
             }
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.today_progress), style = MaterialTheme.typography.titleMedium, color = ink)
-                if (message != null) {
+                Text(
+                    stringResource(
+                        when (period) {
+                            ProgressPeriod.DAY -> R.string.today_progress
+                            ProgressPeriod.WEEK -> R.string.week_progress
+                            ProgressPeriod.MONTH -> R.string.month_progress
+                            ProgressPeriod.YEAR -> R.string.year_progress
+                        }
+                    ),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = ink,
+                )
+                if (shownLonger != null) {
+                    Text(
+                        text = stringResource(R.string.progress_days_recorded, uiDigits(shownLonger.days)),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = highlight,
+                        maxLines = 1,
+                    )
+                } else if (message != null) {
                     Text(
                         text = message,
                         style = MaterialTheme.typography.bodySmall,
@@ -1472,7 +1740,84 @@ private fun ProgressCard(
                     color = soft,
                 )
             }
-            SectionTable(timeline, state, light, Modifier.padding(start = 8.dp))
+            if (period == ProgressPeriod.DAY) SectionTable(timeline, state, light, Modifier.padding(start = 8.dp))
+            else shownLonger?.let { PeriodBars(it.parts, ring, light, Modifier.padding(start = 8.dp)) }
+        }
+      }
+    }
+}
+
+/**
+ * The progress card's spans — the day, the week, the month and the year — as one bar across the
+ * card's whole width along its top edge, parted by faint lines, the one shown filled in green.
+ */
+@Composable
+private fun PeriodTabs(selected: ProgressPeriod, light: Boolean, onSelect: (ProgressPeriod) -> Unit, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+            .background(scheme.primary.copy(alpha = if (light) 0.05f else 0.2f))
+            .selectableGroup(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ProgressPeriod.entries.forEachIndexed { index, period ->
+            val on = period == selected
+            val label = stringResource(
+                when (period) {
+                    ProgressPeriod.DAY -> R.string.period_day
+                    ProgressPeriod.WEEK -> R.string.period_week
+                    ProgressPeriod.MONTH -> R.string.period_month
+                    ProgressPeriod.YEAR -> R.string.period_year
+                }
+            )
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .background(if (on) scheme.primary else Color.Transparent)
+                    .selectable(selected = on, role = Role.Tab) { onSelect(period) }
+                    .padding(vertical = 9.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (on) scheme.onPrimary else scheme.primary,
+                    maxLines = 1,
+                )
+            }
+            val nextOn = ProgressPeriod.entries.getOrNull(index + 1) == selected
+            if (index < ProgressPeriod.entries.lastIndex) {
+                Box(Modifier.width(1.dp).height(18.dp).background(if (on || nextOn) Color.Transparent else scheme.primary.copy(alpha = 0.2f)))
+            }
+        }
+    }
+}
+
+/**
+ * A longer span's parts as bars (a day each in a week or a month, a month each in a year), each as
+ * tall as its share done, in [color]; a part with no record a faint dot. Right to left in Arabic.
+ */
+@Composable
+private fun PeriodBars(parts: List<Float?>, color: Color, light: Boolean, modifier: Modifier = Modifier) {
+    val faint = if (light) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.2f)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val width = if (parts.size > 12) 104.dp else (parts.size * 10).dp
+    Canvas(modifier.size(width = width, height = 44.dp)) {
+        val slot = size.width / parts.size
+        val bar = (slot * 0.62f).coerceAtMost(6.dp.toPx())
+        parts.forEachIndexed { i, share ->
+            val cx = if (rtl) size.width - (i + 0.5f) * slot else (i + 0.5f) * slot
+            if (share == null) {
+                drawCircle(faint, radius = bar / 2.5f, center = Offset(cx, size.height - bar / 2))
+            } else {
+                drawLine(faint, Offset(cx, bar / 2), Offset(cx, size.height - bar / 2), bar, StrokeCap.Round)
+                val top = size.height - bar / 2 - (size.height - bar) * share.coerceIn(0f, 1f)
+                drawLine(color, Offset(cx, top), Offset(cx, size.height - bar / 2), bar, StrokeCap.Round)
+            }
         }
     }
 }
@@ -1515,13 +1860,14 @@ private fun SectionTable(timeline: DayTimeline, state: UiState, light: Boolean, 
         return
     }
     // The headers: the first letter of the name after its article (العصر and العشاء both «ع»).
-    val headers = timeline.periods.map { period -> period.prayer?.let { prayerInitial(it) }.orEmpty() }
+    val columns = timeline.periods
+    val headers = columns.map { period -> period.prayer?.let { prayerInitial(it) }.orEmpty() }
     val untimed = timeline.untimed.filter { it.trackableItems.isNotEmpty() }
     Row(
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         modifier = modifier.clearAndSetSemantics { contentDescription = sectionsLabel },
     ) {
-        timeline.periods.forEachIndexed { index, period ->
+        columns.forEachIndexed { index, period ->
             TableColumn(
                 header = headers[index],
                 current = period.current,
@@ -1535,6 +1881,8 @@ private fun SectionTable(timeline: DayTimeline, state: UiState, light: Boolean, 
         }
     }
 }
+
+/** The header of the late night's column (midnight to الفجر) in [SectionTable]. */
 
 /** One column of [SectionTable]: its header, and a dot per section under it. */
 @Composable
@@ -1588,6 +1936,8 @@ private val MustardDeep = Color(0xFFA9862C)
 
 /** The translucent white of the header's panels (the next prayer, the tabs). */
 private val HeaderGlass = Color.White.copy(alpha = 0.10f)
+
+
 
 /**
  * The day view's tabs as one bar under the next prayer, in the same translucent glass: the icons
@@ -1648,9 +1998,18 @@ internal fun MainActionButton(icon: ImageVector, label: String, onClick: () -> U
 }
 
 /** Today's Gregorian date (with the weekday) and Hijri (Umm al-Qura) date, in the app's language, in [timeZone]. */
-private fun todayDates(timeZone: String?): Pair<String, String> {
+/** How many days [day] (`yyyy-MM-dd`) is before the date now in [timeZone]: 0 for today. */
+private fun daysSince(day: String, timeZone: String?): Int = runCatching {
+    val zone = java.util.TimeZone.getTimeZone(timeZone ?: java.util.TimeZone.getDefault().id)
+    val format = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).apply { this.timeZone = zone }
+    val today = format.parse(format.format(java.util.Date()))!!.time
+    val then = format.parse(day)!!.time
+    Math.round((today - then) / (24.0 * 3600_000.0)).toInt().coerceAtLeast(0)
+}.getOrDefault(0)
+
+private fun todayDates(timeZone: String?, daysBack: Int = 0): Pair<String, String> {
     val zone = android.icu.util.TimeZone.getTimeZone(timeZone ?: java.util.TimeZone.getDefault().id)
-    val now = java.util.Date()
+    val now = java.util.Date(System.currentTimeMillis() - daysBack * 24L * 3600_000L)
     fun format(style: Int, locale: String) =
         android.icu.text.DateFormat.getDateInstance(style, android.icu.util.ULocale(locale))
             .apply { this.timeZone = zone }
@@ -1888,7 +2247,7 @@ private fun PeriodHeader(period: DayPeriod, state: UiState, expanded: Boolean, o
                 fontWeight = if (allDone) FontWeight.SemiBold else null,
                 color = when {
                     current -> Color.White.copy(alpha = 0.85f)
-                    allDone -> palette.doneText
+                    allDone -> scheme.primary
                     else -> scheme.onSurfaceVariant
                 },
                 maxLines = 1,
@@ -2128,6 +2487,55 @@ private fun AllDayCard(sections: List<ProgramSection>, state: UiState, onOpenSec
                 last = index == sections.lastIndex,
                 onOpen = { onOpenSection(section.id) },
             )
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------ Yesterday
+
+/** Under the header while yesterday's program is followed: says so, with the way back to today. */
+@Composable
+private fun PastDayBar(onBack: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(shape = MaterialTheme.shapes.large, color = HeaderGlass, contentColor = NightInk, modifier = modifier.fillMaxWidth()) {
+        Row(Modifier.padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(TodayIcon, null, tint = MustardLight, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(
+                stringResource(R.string.yesterday_following),
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onBack) { Text(stringResource(R.string.back_to_today), color = MustardLight) }
+        }
+    }
+}
+
+/** Yesterday's program left unfinished: how much is left, to take it up again or put aside. */
+@Composable
+private fun YesterdayCard(left: Int, onContinue: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = scheme.surfaceContainerLowest,
+        border = BorderStroke(1.dp, scheme.primary.copy(alpha = 0.35f)),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(TodayIcon, null, tint = scheme.primary, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(stringResource(R.string.yesterday_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            }
+            Text(
+                stringResource(R.string.yesterday_left, uiDigits(left)),
+                style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp, end = 8.dp),
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.yesterday_dismiss)) }
+                TextButton(onClick = onContinue) { Text(stringResource(R.string.yesterday_continue), fontWeight = FontWeight.SemiBold) }
+            }
         }
     }
 }

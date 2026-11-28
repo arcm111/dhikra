@@ -100,6 +100,7 @@ fun DailyCounterScreen(
 ) {
     BackHandler(onBack = onClose)
     LightNavigationBarIcons()
+    io.github.arcm111.dhikra.ui.components.LightStatusBarIcons()
     val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
     val target = DailyCounter.target(count)
@@ -196,16 +197,8 @@ fun DailyCounterScreen(
                 IconButton(onClick = onClose) {
                     Icon(Icons.Filled.Close, stringResource(R.string.close), tint = NightInk)
                 }
-                // Only today's count of the target it climbs to, e.g. «٤٠٠/٥٠٠».
-                Text(
-                    text = uiDigits("$count/$target"),
-                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-                    fontWeight = FontWeight.SemiBold,
-                    color = NightInk,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    modifier = Modifier.weight(1f),
-                )
+                // No count up here: the dial below says it.
+                Spacer(Modifier.weight(1f))
                 // Sharing a picture of the day's count: small and faint, out of the way.
                 IconButton(onClick = {
                     CounterShareCard.share(

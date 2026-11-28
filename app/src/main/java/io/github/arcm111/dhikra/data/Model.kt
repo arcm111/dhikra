@@ -13,7 +13,6 @@ enum class ItemType(val key: String) {
     DUA("dua"),
     DHIKR("dhikr"),
     QURAN("quran"),
-    HADITH("hadith"),
 
     /**
      * A message among the steps (something to know, a warning, something important), only read:
@@ -28,13 +27,13 @@ enum class ItemType(val key: String) {
 
     companion object {
         /** Library collections, in the order they are presented. */
-        val CONTENT = listOf(QURAN, HADITH, DUA, DHIKR)
+        val CONTENT = listOf(QURAN, DUA, DHIKR)
 
         fun fromKey(key: String?): ItemType = entries.firstOrNull { it.key == key } ?: DUA
     }
 }
 
-/** A text of the user's library: a Quran passage, a hadith, a dua or a dhikr. */
+/** A text of the user's library: a Quran passage, a dua or a dhikr. */
 data class LibraryEntry(
     val id: String = newId(),
     val type: ItemType,
@@ -50,6 +49,11 @@ data class LibraryEntry(
      * Quran texts typed in before the Quran text was bundled.
      */
     val quran: QuranRef? = null,
+    /**
+     * A text of the random reminders: kept apart from the collections (and so from the program's
+     * steps and groups), in the library's reminders.
+     */
+    val reminder: Boolean = false,
 ) {
     /** The line shown above the text: the [opening] chosen, else the basmala of a passage opening its surah. */
     val displayOpening: String
@@ -125,9 +129,26 @@ data class Library(
 
     fun group(id: String): LibraryGroup? = groupsById[id]
 
-    fun ofType(type: ItemType): List<LibraryEntry> = entries.filter { it.type == type }
+    /**
+     * The texts of the collection [type] (not the reminders', kept apart: see [reminders]), by
+     * title (alphabetical, whatever the marks and hamza forms).
+     */
+    fun ofType(type: ItemType): List<LibraryEntry> =
+        entries.filter { it.type == type && !it.reminder }.sortedBy { ArabicText.searchKey(it.title) }
 
-    fun groupsOfType(type: ItemType): List<LibraryGroup> = groups.filter { it.type == type }
+    /**
+     * The texts of the random reminders, of any collection: the Quran's in the mushaf's order (they
+     * are titled by surah and ayat), then the others by title.
+     */
+    val reminders: List<LibraryEntry>
+        get() = entries.filter { it.reminder }.sortedWith(
+            compareBy<LibraryEntry>({ it.quran == null }, { it.quran?.sura }, { it.quran?.from }, { it.quran?.word })
+                .thenBy { ArabicText.searchKey(it.title) }
+        )
+
+    /** The groups of the collection [type], by title. */
+    fun groupsOfType(type: ItemType): List<LibraryGroup> =
+        groups.filter { it.type == type }.sortedBy { ArabicText.searchKey(it.title) }
 
     /** The groups that read the entry [entryId]. */
     fun groupsWith(entryId: String): List<LibraryGroup> = groups.filter { it.contains(entryId) }
@@ -522,13 +543,18 @@ data class Program(
 data class ProgramBundle(val program: Program, val library: Library)
 
 /**
- * Everything the app stores: the user's [programs], the one being followed ([activeId]) and the
- * library they all read from. There is always at least one program.
+ * Everything the app stores: the user's [programs] and the one being followed ([activeId]). Each
+ * program has its own library: editing one program's texts never changes another's (the built-in
+ * program's stay as they came). [library] is the followed program's, [libraries] the others', by
+ * program id. There is always at least one program.
  */
 data class ProgramStore(
     val programs: List<Program>,
     val activeId: String,
+    /** The followed program's own library. */
     val library: Library,
+    /** The other programs' own libraries, by program id. */
+    val libraries: Map<String, Library> = emptyMap(),
 ) {
     init {
         require(programs.isNotEmpty()) { "A store holds at least one program" }
@@ -537,46 +563,65 @@ data class ProgramStore(
     /** The program being followed (the first one if [activeId] is unknown). */
     val active: Program get() = programs.firstOrNull { it.id == activeId } ?: programs.first()
 
-    /** The active program with the library: what the screens and exports work on. */
+    /** The active program with its library: what the screens and exports work on. */
     val bundle: ProgramBundle get() = ProgramBundle(active, library)
 
     /** The ids of every section and step of every program. */
     val ids: Set<String> get() = programs.flatMapTo(mutableSetOf()) { it.ids }
 
-    /** Replaces the active program and the library with [bundle]'s. */
+    /** The library of the program [programId]. */
+    fun libraryOf(programId: String): Library =
+        if (programId == active.id) library else libraries[programId] ?: Library()
+
+    /** Every program's library, by program id. */
+    val allLibraries: Map<String, Library>
+        get() = programs.associate { it.id to libraryOf(it.id) }
+
+    /** Each program's library changed by [transform] (with its program's id). */
+    fun mapLibraries(transform: (String, Library) -> Library): ProgramStore = copy(
+        library = transform(active.id, library),
+        libraries = programs.filter { it.id != active.id }.associate { it.id to transform(it.id, libraryOf(it.id)) },
+    )
+
+    /** Replaces the active program and its library with [bundle]'s. */
     fun withBundle(bundle: ProgramBundle): ProgramStore = copy(
         programs = programs.map { if (it.id == active.id) bundle.program.copy(id = it.id) else it },
         library = bundle.library,
     )
 
-    /** Adds [program] (or replaces the one with its id) and makes it the active one. */
-    fun add(program: Program): ProgramStore {
+    /** Adds [program] with its own [library] (or replaces the one with its id) and makes it the active one. */
+    fun add(program: Program, library: Library): ProgramStore {
         val index = programs.indexOfFirst { it.id == program.id }
         return copy(
             programs = if (index < 0) programs + program
             else programs.toMutableList().also { it[index] = program },
             activeId = program.id,
+            library = library,
+            libraries = allLibraries - program.id,
         )
     }
 
     fun select(programId: String): ProgramStore =
-        if (programs.any { it.id == programId }) copy(activeId = programId) else this
+        if (programs.any { it.id == programId }) {
+            copy(activeId = programId, library = libraryOf(programId), libraries = allLibraries - programId)
+        } else {
+            this
+        }
 
-    /** Deletes a program, unless it is the last one; the first remaining one becomes active if needed. */
+    /** Deletes a program (and its library), unless it is the last one; the first remaining one becomes active if needed. */
     fun remove(programId: String): ProgramStore {
         val remaining = programs.filterNot { it.id == programId }
         if (remaining.isEmpty() || remaining.size == programs.size) return this
-        return copy(
-            programs = remaining,
-            activeId = if (activeId == programId) remaining.first().id else activeId,
-        )
+        val others = allLibraries - programId
+        val active = if (activeId == programId) remaining.first().id else active.id
+        return ProgramStore(remaining, active, others[active] ?: Library(), others - active)
     }
 
     /**
      * This store with the app's built-in programs ([defaults], a newer version of them): a built-in
-     * program already here is replaced by its new version, one not here yet is added, and their
-     * texts join the library. The user's own programs, and the program being followed, stay as they
-     * are. Section and step ids that would clash with another program's get fresh ones.
+     * program already here is replaced by its new version, with its library; one not here yet is
+     * added. The user's own programs and their libraries, and the program being followed, stay as
+     * they are. Section and step ids that would clash with another program's get fresh ones.
      */
     fun withDefaults(defaults: ProgramStore): ProgramStore {
         val builtIn = defaults.programs.mapTo(mutableSetOf()) { it.id }
@@ -584,22 +629,50 @@ data class ProgramStore(
         val fresh = defaults.programs.map { program -> program.withIdsOutside(taken).also { taken += it.ids } }
         val merged = programs.map { existing -> fresh.firstOrNull { it.id == existing.id } ?: existing } +
             fresh.filter { added -> programs.none { it.id == added.id } }
-        return copy(
-            programs = merged,
-            activeId = if (merged.any { it.id == activeId }) activeId else defaults.activeId,
-            library = library.merge(defaults.library),
-        )
+        val libraries = allLibraries + defaults.programs.associate { it.id to defaults.libraryOf(it.id) }
+        val active = if (merged.any { it.id == activeId }) activeId else defaults.activeId
+        return ProgramStore(merged, active, libraries[active] ?: Library(), libraries - active)
     }
 
-    /** Deletes a library entry, with the steps of every program that read it. */
+    /**
+     * The built-in programs ([defaults]') libraries with the built-in texts, groups and subsections
+     * back as they came (kept, too, what was added to them): for a store whose one shared library
+     * was edited through the user's own program.
+     */
+    fun withBuiltInTexts(defaults: ProgramStore): ProgramStore {
+        val builtIn = defaults.programs.associate { it.id to defaults.libraryOf(it.id) }
+        return mapLibraries { programId, library -> builtIn[programId]?.let(library::merge) ?: library }
+    }
+
+    /**
+     * The texts picked for the random reminders before they had their own place ([ids]) made
+     * reminders in each program's library: a text the program reads (or a group of it holds)
+     * stays where it is and gets a reminder copy (id «…_reminder»); another one becomes a reminder.
+     */
+    fun withSeparateReminders(ids: Set<String>): ProgramStore = mapLibraries { programId, library ->
+        val program = programs.firstOrNull { it.id == programId }
+        ids.fold(library) { lib, id ->
+            val entry = lib.entry(id)
+            when {
+                entry == null || entry.reminder -> lib
+                program?.reads(id, lib) == true || lib.groupsWith(id).isNotEmpty() -> {
+                    val copyId = id + REMINDER_COPY_SUFFIX
+                    if (lib.entry(copyId) != null) lib else lib.upsert(entry.copy(id = copyId, reminder = true))
+                }
+                else -> lib.upsert(entry.copy(reminder = true))
+            }
+        }
+    }
+
+    /** Deletes a library entry of the followed program, with its steps that read it. */
     fun withoutEntry(entryId: String): ProgramStore = copy(
-        programs = programs.map { it.withoutEntry(entryId) },
+        programs = programs.map { if (it.id == active.id) it.withoutEntry(entryId) else it },
         library = library.remove(entryId),
     )
 
-    /** Deletes a library group, with the steps of every program that read it. */
+    /** Deletes a library group of the followed program, with its steps that read it. */
     fun withoutGroup(groupId: String): ProgramStore = copy(
-        programs = programs.map { it.withoutGroup(groupId) },
+        programs = programs.map { if (it.id == active.id) it.withoutGroup(groupId) else it },
         library = library.removeGroup(groupId),
     )
 }
@@ -615,6 +688,9 @@ fun List<Program>.reads(entryId: String, library: Library): Boolean = any { it.r
 
 /** Whether one of these programs reads the group [groupId], in a section or a subsection. */
 fun List<Program>.readsGroup(groupId: String, library: Library): Boolean = any { it.readsGroup(groupId, library) }
+
+/** The end of a reminder copy's id: see [ProgramStore.withSeparateReminders]. */
+const val REMINDER_COPY_SUFFIX = "_reminder"
 
 fun newId(): String = UUID.randomUUID().toString().replace("-", "").take(12)
 

@@ -131,7 +131,28 @@ class DefaultProgramTest {
     }
 
     @Test
-    fun library_holdsOnlyWhatTheStarterReads() {
+    fun theReminders_areQuranPassagesOfTheLibrary() {
+        val ids = DefaultProgram.reminderIds
+        assertTrue(ids.size >= 60)
+        assertEquals(ids.size, ids.toSet().size)
+        ids.forEach { id ->
+            val entry = library.entry(id)!!
+            assertEquals(ItemType.QURAN, entry.type)
+            assertTrue(id, entry.quran?.isValid == true && entry.title.isNotBlank())
+        }
+    }
+
+    @Test
+    fun theReminders_areApartFromTheCollections_andNoneIsReadByTheStarter() {
+        val starter = DefaultProgram.store().programs.single()
+        val ids = DefaultProgram.reminderIds
+        assertTrue(ids.all { library.entry(it)!!.reminder })
+        assertTrue(ids.none { starter.reads(it, library) })
+        assertTrue(library.ofType(ItemType.QURAN).none { it.reminder })
+    }
+
+    @Test
+    fun library_holdsOnlyWhatTheStarterAndTheRemindersRead() {
         val entries = mutableSetOf<String>()
         val groups = mutableSetOf<String>()
         val blocks = mutableSetOf<String>()
@@ -146,7 +167,7 @@ class DefaultProgramTest {
             }
         }
         starter.sections.forEach { read(it.items) }
-        assertEquals(entries, library.entries.map { it.id }.toSet())
+        assertEquals(entries + DefaultProgram.reminderIds, library.entries.map { it.id }.toSet())
         assertEquals(groups, library.groups.map { it.id }.toSet())
         assertEquals(blocks, library.blocks.map { it.id }.toSet())
     }
@@ -175,7 +196,13 @@ class DefaultProgramTest {
             ),
         )
         val myText = LibraryEntry(id = "dua_qiyam", type = ItemType.DUA, title = "دعاء", text = "اللهم لك الحمد")
-        val stored = ProgramStore(listOf(secondStage, olderStarter, mine), DefaultProgram.PROGRAM_ID, Library(listOf(myText)))
+        val mineLibrary = Library(listOf(myText))
+        val stored = ProgramStore(
+            listOf(secondStage, olderStarter, mine),
+            DefaultProgram.PROGRAM_ID,
+            mineLibrary,
+            mapOf("mine" to mineLibrary, DefaultProgram.STARTER_ID to Library(listOf(myText.copy(text = "معدَّل")))),
+        )
 
         val updated = stored.withDefaults(store)
         assertEquals(listOf(DefaultProgram.PROGRAM_ID, DefaultProgram.STARTER_ID, "mine"), updated.programs.map { it.id })
@@ -185,10 +212,10 @@ class DefaultProgramTest {
         // Still following the same program.
         assertEquals(DefaultProgram.PROGRAM_ID, updated.activeId)
         assertEquals("mine", stored.copy(activeId = "mine").withDefaults(store).active.id)
-        // The user's texts stay, the built-in ones join them.
-        assertEquals(myText, updated.library.entry("dua_qiyam"))
-        assertTrue(library.entries.all { updated.library.entry(it.id) == it })
-        assertTrue(library.blocks.all { updated.library.block(it.id) == it })
+        // The user's programs keep their own libraries, untouched; the starter has the built-in one.
+        assertEquals(Library(listOf(myText)), updated.library)
+        assertEquals(Library(listOf(myText)), updated.libraryOf("mine"))
+        assertEquals(store.libraryOf(DefaultProgram.STARTER_ID), updated.libraryOf(DefaultProgram.STARTER_ID))
         // Once more (the next version): nothing is added twice.
         assertEquals(updated, updated.withDefaults(store))
     }
@@ -223,4 +250,22 @@ class DefaultProgramTest {
         .replace(Regex("[أإآٱ]"), "ا").replace('ى', 'ي').replace('ة', 'ه').replace('ؤ', 'و').replace('ئ', 'ي')
         .replace(Regex("[^\\u0621-\\u064A\\s]"), " ")
         .split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+
+    @Test
+    fun aSharedLibraryEditedThroughTheUsersProgram_isUndoneForTheStarterOnly() {
+        val store = DefaultProgram.store()
+        val original = store.library.entries.first { it.type == ItemType.DUA }
+        val edited = original.copy(text = original.text + " (معدَّل)")
+        val removed = store.library.entries.first { it.id in DefaultProgram.reminderIds }
+        // One library shared by the starter and the user's program, edited and cut through it.
+        val shared = store.library.upsert(edited).remove(removed.id)
+        val mine = Program(id = "mine", name = "برنامجي")
+        val old = ProgramStore(store.programs + mine, "mine", shared, mapOf(DefaultProgram.STARTER_ID to shared))
+
+        val fixed = old.withBuiltInTexts(store)
+        assertEquals(original, fixed.libraryOf(DefaultProgram.STARTER_ID).entry(original.id))
+        assertEquals(removed, fixed.libraryOf(DefaultProgram.STARTER_ID).entry(removed.id))
+        assertEquals(edited, fixed.libraryOf("mine").entry(original.id))
+        assertEquals(null, fixed.libraryOf("mine").entry(removed.id))
+    }
 }

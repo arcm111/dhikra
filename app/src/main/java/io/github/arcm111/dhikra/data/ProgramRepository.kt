@@ -27,15 +27,18 @@ class ProgramRepository(
     private val legacyFile = AtomicFile(File(appContext.filesDir, LEGACY_PROGRAM_FILE))
     private val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    /** Every day's progress and summary, kept for the overall progress and to take a day up again. */
+    val history = ProgressHistory(appContext)
+
     /** The stored programs and library (or the defaults), with the text of the Quran passages. */
     fun load(): ProgramStore = withQuranText(loadStored())
 
     /** The stored programs and library without the Quran passages' text: enough for titles (the widgets). */
     fun loadWithoutQuranText(): ProgramStore = loadStored()
 
-    /** [store] with the text of its library's Quran passages filled in. */
+    /** [store] with the text of its libraries' Quran passages filled in. */
     fun withQuranText(store: ProgramStore): ProgramStore =
-        store.copy(library = store.library.withQuranText(quran))
+        store.mapLibraries { _, library -> library.withQuranText(quran) }
 
     /** [bundle] with the text of its library's Quran passages filled in. */
     fun withQuranText(bundle: ProgramBundle): ProgramBundle =
@@ -48,6 +51,7 @@ class ProgramRepository(
                 backUp(storeFile, "programs-unreadable.json")
             }
             .getOrNull()
+            ?.let(::withSeparateReminders)
         val seededVersion = prefs.getInt(KEY_DEFAULTS_VERSION, 0)
         if (stored != null && seededVersion >= DefaultProgram.VERSION) return stored
         // Seeded from older defaults (or never seeded): the built-in programs are replaced by (or
@@ -59,7 +63,14 @@ class ProgramRepository(
     /** The stored programs; the single program of older versions becomes the first one. */
     private fun readStored(): ProgramStore? {
         if (storeFile.baseFile.exists()) {
-            return ProgramJson.decodeStore(storeFile.readFully().decodeToString())
+            val json = storeFile.readFully().decodeToString()
+            val store = ProgramJson.decodeStore(json)
+            if (!ProgramJson.hasSharedLibrary(json)) return store
+            // One library shared by all the programs, before each had its own: every program
+            // keeps a copy of it, but the built-in ones get their texts back as they came (an edit
+            // made through the user's own program changed them too). The file is kept aside.
+            backUp(storeFile, "programs-shared-library.json")
+            return store.withBuiltInTexts(DefaultProgram.store()).also(::save)
         }
         if (!legacyFile.baseFile.exists()) return null
         // Its ids are kept, so today's progress and the learned reading speeds carry over.
@@ -79,10 +90,29 @@ class ProgramRepository(
         save(store)
         prefs.edit {
             putInt(KEY_DEFAULTS_VERSION, DefaultProgram.VERSION)
+            // The built-in reminders come as the library's own.
+            putBoolean(KEY_REMINDERS_SEPARATE, true)
             remove(KEY_PROGRESS_DAY)
             remove(KEY_PROGRESS)
         }
         return store
+    }
+
+    /**
+     * Once: the texts picked for the random reminders (a list of ids, before the reminders had
+     * their own place in the library) made the library's reminders — see
+     * [ProgramStore.withSeparateReminders]. The file before is kept aside.
+     */
+    private fun withSeparateReminders(store: ProgramStore): ProgramStore {
+        if (prefs.getBoolean(KEY_REMINDERS_SEPARATE, false)) return store
+        val ids = io.github.arcm111.dhikra.reminder.InspirationReminders.legacyIds(appContext)
+        val moved = store.withSeparateReminders(ids)
+        if (moved != store) {
+            backUp(storeFile, "programs-before-reminders.json")
+            save(moved)
+        }
+        prefs.edit { putBoolean(KEY_REMINDERS_SEPARATE, true) }
+        return moved
     }
 
     /** Copies [file] aside as [name], without overwriting an earlier copy. */
@@ -104,16 +134,32 @@ class ProgramRepository(
         }
     }
 
-    // ---- Daily progress: itemId -> completed repetitions, reset every day. ----
+    // ---- Daily progress: itemId -> completed repetitions, a fresh map every day. ----
 
+    /**
+     * The progress counted on [day]: the latest day's is kept with the preferences (the widgets and
+     * the floating counter read it often), every day's also in the [history].
+     */
     fun loadProgress(day: String): Map<String, Int> {
-        if (prefs.getString(KEY_PROGRESS_DAY, null) != day) return emptyMap()
-        return prefs.getString(KEY_PROGRESS, null)?.let(::decodeIntMap).orEmpty()
+        if (prefs.getString(KEY_PROGRESS_DAY, null) == day) {
+            return prefs.getString(KEY_PROGRESS, null)?.let(::decodeIntMap).orEmpty()
+        }
+        return history.loadProgress(day).orEmpty()
     }
 
-    fun saveProgress(day: String, progress: Map<String, Int>) = prefs.edit {
-        putString(KEY_PROGRESS_DAY, day)
-        putString(KEY_PROGRESS, JSONObject(progress.filterValues { it > 0 }).toString())
+    /**
+     * Saves [day]'s progress. An earlier day taken up again (see [history]) never replaces the
+     * latest day's progress, which the widgets and the floating counter count on.
+     */
+    fun saveProgress(day: String, progress: Map<String, Int>) {
+        val latest = prefs.getString(KEY_PROGRESS_DAY, null)
+        if (latest == null || day >= latest) {
+            prefs.edit {
+                putString(KEY_PROGRESS_DAY, day)
+                putString(KEY_PROGRESS, JSONObject(progress.filterValues { it > 0 }).toString())
+            }
+        }
+        history.saveProgress(day, progress)
     }
 
     // ---- The daily counter's adhkar and the favourites: lists of ids, kept across days. ----
@@ -190,12 +236,30 @@ class ProgramRepository(
 
     fun saveCityAsked() = prefs.edit { putBoolean(KEY_CITY_ASKED, true) }
 
+    /** The day the offer to take up yesterday's program was put aside (it stays aside that day). */
+    fun loadYesterdayDismissed(): String? = prefs.getString(KEY_YESTERDAY_DISMISSED, null)
+
+    fun saveYesterdayDismissed(day: String) = prefs.edit { putString(KEY_YESTERDAY_DISMISSED, day) }
+
     // ---- Reminder sounds ----
 
     /** The sound of the sections' reminders; [ReminderSound.Default] until one is chosen. */
     fun loadSectionSound(): ReminderSound = ReminderSound.fromKey(prefs.getString(KEY_SECTION_SOUND, null))
 
     fun saveSectionSound(sound: ReminderSound) = prefs.edit { putString(KEY_SECTION_SOUND, sound.key) }
+
+    /**
+     * The reminder 30 minutes before a prayer's time ends while a section tied to that prayer is
+     * unfinished: on until turned off.
+     */
+    fun loadPrayerEndReminder(): Boolean = prefs.getBoolean(KEY_PRAYER_END, true)
+
+    fun savePrayerEndReminder(enabled: Boolean) = prefs.edit { putBoolean(KEY_PRAYER_END, enabled) }
+
+    /** The sound of the reminder before a prayer's time ends. */
+    fun loadPrayerEndSound(): ReminderSound = ReminderSound.fromKey(prefs.getString(KEY_PRAYER_END_SOUND, null))
+
+    fun savePrayerEndSound(sound: ReminderSound) = prefs.edit { putString(KEY_PRAYER_END_SOUND, sound.key) }
 
     /** The alert of each of the five prayers (sunrise has none); all off until turned on. */
     fun loadPrayerAlerts(): Map<Prayer, PrayerAlert> =
@@ -246,13 +310,17 @@ class ProgramRepository(
         private const val KEY_OVERLAY_SCALE = "overlay_scale"
         private const val KEY_PRAYER_CITY = "prayer_city"
         private const val KEY_CITY_ASKED = "city_asked"
+        private const val KEY_YESTERDAY_DISMISSED = "yesterday_dismissed"
         private const val KEY_SECTION_SOUND = "section_reminder_sound"
+        private const val KEY_PRAYER_END = "prayer_end_reminder"
+        private const val KEY_PRAYER_END_SOUND = "prayer_end_sound"
         private const val KEY_PRAYER_ALERT_PREFIX = "prayer_alert_"
         private const val KEY_PRAYER_METHOD = "prayer_method"
         private const val KEY_PRAYER_MADHAB = "prayer_madhab"
         private const val KEY_PRAYER_ADJUST_PREFIX = "prayer_adjust_"
         /** [DefaultProgram.VERSION] the stored program was seeded with. */
         private const val KEY_DEFAULTS_VERSION = "defaults_version"
+        private const val KEY_REMINDERS_SEPARATE = "reminders_separate"
 
         /** Comfortable recitation pace used before the app has learned the user's speed. */
         const val DEFAULT_LETTERS_PER_SECOND = 7f
@@ -260,5 +328,15 @@ class ProgramRepository(
         const val MAX_LETTERS_PER_SECOND = 40f
 
         fun today(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+
+        /** The day before [day] (`yyyy-MM-dd`). */
+        fun dayBefore(day: String): String {
+            val format = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            val date = runCatching { format.parse(day) }.getOrNull() ?: Date()
+            return format.format(java.util.Calendar.getInstance().apply {
+                time = date
+                add(java.util.Calendar.DAY_OF_YEAR, -1)
+            }.time)
+        }
     }
 }

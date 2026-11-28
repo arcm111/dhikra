@@ -20,6 +20,15 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Dhikra">
+        <!-- The Hijri calendar widget's months, from a tap on its title. -->
+        <activity
+            android:name=".widget.MonthPickerActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -32,7 +41,40 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Open a shared program file (*.dhikra.json) to import it. -->
+            <!-- Open a Dhikra file (*.dhikra: a program, favourites, reminder texts, texts) to import it:
+                 shared with its own type, or as plain binary by file managers (then by its name). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="content" />
+                <data android:mimeType="application/vnd.dhikra" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <data android:mimeType="application/vnd.dhikra" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:host="*" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:pathPattern=".*\\.dhikra" />
+                <data android:pathPattern=".*\\..*\\.dhikra" />
+                <data android:pathPattern=".*\\..*\\..*\\.dhikra" />
+            </intent-filter>
+
+            <!-- Open a program file of earlier versions (*.dhikra.json) to import it. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
 

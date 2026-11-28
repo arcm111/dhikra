@@ -110,6 +110,10 @@ private val PEARL_TEXT_WIDTH = 140.dp
 internal val NightInk = Color.White.copy(alpha = 0.92f)
 internal val GoldInk = Color(0xFF2A2208)
 
+/** A count reached, on the counter's night: a bright green, and the dark ink on it. */
+internal val DoneGreen = Color(0xFF6FD69B)
+internal val DoneGreenInk = Color(0xFF0E3122)
+
 /** What texts are drawn with on the night background. */
 internal val NightTextColors = ElementColors(
     container = Color.Transparent,
@@ -146,7 +150,8 @@ internal fun CounterDial(
         animationSpec = tween(durationMillis = 450, easing = FastOutSlowInEasing),
         label = "dialProgress",
     )
-    val lit by animateColorAsState(if (complete) MustardLight else ForestLight, tween(600), label = "dialColor")
+    // Reached: a bright green, past the mint of the count on its way.
+    val lit by animateColorAsState(if (complete) DoneGreen else ForestLight, tween(600), label = "dialColor")
     // Under the finger the pearl gives and the dial's glow brightens, so a press is plain to see;
     // let go, it springs back.
     val pearlScale by animateFloatAsState(
@@ -270,7 +275,7 @@ internal fun CounterDial(
                             radius = (if (k % 2 == 0) 9.dp else 6.dp).toPx() * (1f - 0.5f * t),
                         )
                     }
-                    drawPath(sparkles, MustardLight.copy(alpha = 1f - t))
+                    drawPath(sparkles, DoneGreen.copy(alpha = 1f - t))
                 }
             }
             Pearl(
@@ -291,9 +296,10 @@ internal fun CounterDial(
 /** The glowing central bead: green while counting, mustard once the target is reached. */
 @Composable
 private fun Pearl(done: Int, target: Int, complete: Boolean, modifier: Modifier = Modifier) {
-    val light by animateColorAsState(if (complete) Color(0xFFF0DC9A) else Color(0xFF2F7A57), tween(600), label = "pearlLight")
-    val deep by animateColorAsState(if (complete) Color(0xFFA88A2E) else Color(0xFF0F3524), tween(600), label = "pearlDeep")
-    val ink by animateColorAsState(if (complete) GoldInk else Color.White, tween(600), label = "pearlInk")
+    // Reached: a bright green pearl (it was gold), the green of everything done.
+    val light by animateColorAsState(if (complete) Color(0xFFB5EFCB) else Color(0xFF2F7A57), tween(600), label = "pearlLight")
+    val deep by animateColorAsState(if (complete) Color(0xFF3FA36B) else Color(0xFF0F3524), tween(600), label = "pearlDeep")
+    val ink by animateColorAsState(if (complete) DoneGreenInk else Color.White, tween(600), label = "pearlInk")
     BoxWithConstraints(
         modifier = modifier
             .shadow(elevation = 24.dp, shape = CircleShape, ambientColor = light, spotColor = light)

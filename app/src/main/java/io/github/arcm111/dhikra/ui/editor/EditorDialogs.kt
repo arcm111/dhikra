@@ -1,5 +1,10 @@
 package io.github.arcm111.dhikra.ui.editor
 
+import androidx.compose.material.icons.materialIcon
+import androidx.compose.material.icons.materialPath
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.graphics.vector.ImageVector
 import io.github.arcm111.dhikra.ui.components.CompactTextField
 import android.content.Intent
 import android.os.Build
@@ -534,8 +539,10 @@ fun ItemEditorDialog(
     onDismiss: () -> Unit,
     onSave: (ProgramItem) -> Unit,
     saveLabel: String? = null,
+    /** The kind of a new step, chosen before the editor opens ([StepTypePickerDialog]); a step keeps its kind. */
+    newType: ItemType = ItemType.QURAN,
 ) {
-    var type by rememberSaveable { mutableStateOf(initial?.type ?: ItemType.QURAN) }
+    val type = initial?.type ?: newType
     var entryId by rememberSaveable { mutableStateOf(initial?.entryId.orEmpty()) }
     var groupMode by rememberSaveable { mutableStateOf(initial?.isGroup == true) }
     var groupId by rememberSaveable { mutableStateOf(initial?.groupId.orEmpty()) }
@@ -587,7 +594,7 @@ fun ItemEditorDialog(
     val dirty = if (initial == null) {
         entryId.isNotEmpty() || groupId.isNotEmpty() || title.isNotBlank() || text.isNotBlank() || note.isNotBlank()
     } else {
-        type != initial.type || note.trim() != initial.note || when {
+        note.trim() != initial.note || when {
             type == ItemType.NOTICE -> text.trim() != initial.text || kind != initial.kind
             !isContent -> title.trim() != initial.title || text.trim() != initial.text
             groupMode -> groupId != initial.groupId
@@ -619,16 +626,15 @@ fun ItemEditorDialog(
     }
 
     EditorPopup(
-        // The kind of step, in the header: a pill that opens the list of kinds.
+        // The kind of step, in the header (chosen before a new step's editor opens).
         title = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    stringResource(if (initial == null) R.string.new_item else R.string.edit_item),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                StepTypeSelector(selected = type, onSelect = { type = it; showError = false })
-            }
+            EditorPopupTitle(
+                title = stringResource(if (initial == null) R.string.new_item else R.string.edit_item),
+                subtitle = stringResource(type.label),
+                subtitleColor = accent,
+                icon = type.icon,
+                tint = accent,
+            )
         },
         onDismiss = onDismiss,
         onSave = ::save,
@@ -835,47 +841,93 @@ fun ItemEditorDialog(
     }
 }
 
+/** A new step to add, as picked in [StepTypePickerDialog]. */
+internal sealed interface NewStep {
+    /** A step of this kind: its editor opens next. */
+    data class Of(val type: ItemType) : NewStep
+
+    /** A new subsection: a title over steps of its own, which other sections can read too. */
+    data object Subsection : NewStep
+
+    /** One of the library's subsections, read by a new step. */
+    data object ExistingSubsection : NewStep
+}
+
 /**
- * The kind of step, as a selector: a pill in the kind's colour — its icon, its name and a ▾ — that
- * opens the list of kinds (each with its icon, the one chosen checked).
+ * The first move of adding a step: what kind of step — a Quran passage, a hadith, a du'a or a dhikr
+ * (a text or a group of texts, chosen next), a task, a heading, a message — or, in a section, a
+ * subsection (new, or one of the library's when it has any), each with a line saying what it is.
+ * The step's editor then opens on that kind.
  */
 @Composable
-private fun StepTypeSelector(selected: ItemType, onSelect: (ItemType) -> Unit) {
-    val accent = selected.colors().accent
-    var open by remember { mutableStateOf(false) }
-    Box {
-        Surface(
-            onClick = { open = true },
-            shape = MaterialTheme.shapes.medium,
-            color = accent.copy(alpha = 0.12f).compositeOver(MaterialTheme.colorScheme.surfaceContainerLowest),
-            border = BorderStroke(1.5.dp, accent.copy(alpha = 0.6f)),
-        ) {
-            Row(
-                Modifier.padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(selected.icon, null, tint = accent, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    stringResource(selected.label),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = accent,
-                )
-                Spacer(Modifier.width(4.dp))
-                Icon(Icons.Filled.ArrowDropDown, stringResource(R.string.item_type), tint = accent)
+internal fun StepTypePickerDialog(
+    onPick: (NewStep) -> Unit,
+    onDismiss: () -> Unit,
+    /** Whether subsections are offered (not inside a subsection: they do not nest). */
+    allowSubsection: Boolean = false,
+    /** Whether the library has subsections to read. */
+    hasSubsections: Boolean = false,
+) {
+    val scheme = MaterialTheme.colorScheme
+    @Composable
+    fun Row(icon: ImageVector, accent: Color, label: String, detail: String, onClick: () -> Unit) {
+        Surface(onClick = onClick, shape = MaterialTheme.shapes.medium, color = Color.Transparent, modifier = Modifier.fillMaxWidth()) {
+            androidx.compose.foundation.layout.Row(Modifier.padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(38.dp).clip(CircleShape).background(accent.copy(alpha = 0.14f).compositeOver(scheme.surfaceContainerLowest)),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(icon, null, tint = accent, modifier = Modifier.size(20.dp)) }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(label, style = MaterialTheme.typography.titleSmall)
+                    Text(detail, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+                }
             }
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            StepTypes.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(option.label), fontWeight = if (option == selected) FontWeight.SemiBold else null) },
-                    leadingIcon = { Icon(option.icon, null, tint = option.colors().accent) },
-                    trailingIcon = if (option == selected) ({ Icon(Icons.Filled.Check, null, tint = option.colors().accent) }) else null,
-                    onClick = { open = false; onSelect(option) },
-                )
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.add_step_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                StepTypes.forEach { type ->
+                    Row(type.icon, type.colors().accent, stringResource(type.label), stringResource(type.pickDetail)) { onPick(NewStep.Of(type)) }
+                }
+                if (allowSubsection) {
+                    HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                    Row(SubsectionIcon, scheme.primary, stringResource(R.string.type_subsection), stringResource(R.string.pick_subsection_detail)) {
+                        onPick(NewStep.Subsection)
+                    }
+                    if (hasSubsections) {
+                        Row(SubsectionIcon, scheme.secondary, stringResource(R.string.type_existing_subsection), stringResource(R.string.pick_existing_subsection_detail)) {
+                            onPick(NewStep.ExistingSubsection)
+                        }
+                    }
+                }
             }
-        }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** What each kind of step is, in a line, in [StepTypePickerDialog]. */
+private val ItemType.pickDetail: Int
+    get() = when (this) {
+        ItemType.QURAN -> R.string.pick_quran_detail
+        ItemType.DUA -> R.string.pick_dua_detail
+        ItemType.DHIKR -> R.string.pick_dhikr_detail
+        ItemType.TASK -> R.string.pick_task_detail
+        ItemType.HEADING -> R.string.pick_heading_detail
+        ItemType.NOTICE -> R.string.pick_notice_detail
+    }
+
+/** A heading bar over two lines: a subsection, its title over its steps. */
+internal val SubsectionIcon: ImageVector = materialIcon("DhikraSubsection") {
+    materialPath {
+        moveTo(3f, 4f); lineTo(21f, 4f); lineTo(21f, 9f); lineTo(3f, 9f); close()
+        moveTo(6f, 12f); lineTo(21f, 12f); lineTo(21f, 14f); lineTo(6f, 14f); close()
+        moveTo(6f, 17f); lineTo(21f, 17f); lineTo(21f, 19f); lineTo(6f, 19f); close()
     }
 }
 

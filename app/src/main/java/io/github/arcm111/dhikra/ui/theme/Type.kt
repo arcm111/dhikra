@@ -76,7 +76,6 @@ object ReadingStyles {
     fun surahTitle(scale: Float) =
         reading(MushafFont, 18.sp, 1.5f, scale, TextAlign.Center).copy(fontWeight = FontWeight.Bold)
     fun dua(scale: Float) = reading(AppFont, 19.sp, 1.9f, scale, TextAlign.Justify)
-    fun hadith(scale: Float) = reading(AppFont, 18.sp, 1.9f, scale, TextAlign.Justify)
     fun hadithMeta(scale: Float) = reading(AppFont, 13.sp, 1.6f, scale, TextAlign.Start)
     fun dhikr(scale: Float) =
         reading(AppFont, 23.sp, 1.75f, scale, TextAlign.Center).copy(fontWeight = FontWeight.SemiBold)

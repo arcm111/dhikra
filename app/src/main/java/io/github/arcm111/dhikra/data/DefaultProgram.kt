@@ -32,12 +32,19 @@ object DefaultProgram {
 
     private const val RESOURCE = "/default_program.json"
 
-    private val builtIn: ProgramStore by lazy {
-        val json = DefaultProgram::class.java.getResourceAsStream(RESOURCE)
+    private val json: String by lazy {
+        DefaultProgram::class.java.getResourceAsStream(RESOURCE)
             ?.use { it.readBytes().decodeToString() }
             ?: error("Missing $RESOURCE")
-        ProgramJson.decodeStore(json)
     }
+
+    private val builtIn: ProgramStore by lazy { ProgramJson.decodeStore(json) }
+
+    /**
+     * The library texts the random reminders pick from until the user picks their own (with the bell
+     * in the library): Quran passages, listed under "reminders" in the resource.
+     */
+    val reminderIds: List<String> by lazy { builtIn.library.reminders.map { it.id } }
 
     /** The built-in program with its library, followed: what a first launch starts with. */
     fun store(): ProgramStore = builtIn

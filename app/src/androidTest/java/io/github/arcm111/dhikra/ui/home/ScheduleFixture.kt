@@ -30,7 +30,7 @@ object ScheduleFixture {
             LibraryEntry(id = "dua_al_ahd", type = ItemType.DUA, title = "دعاء العهد", text = DUA_AL_AHD),
             LibraryEntry(
                 id = "hadith_nasai_5536",
-                type = ItemType.HADITH,
+                type = ItemType.DUA,
                 title = "الاستعاذة من علم لا ينفع",
                 description = "سنن النسائي (٥٬٥٣٦)",
                 text = "قَالَ رَسُولُ اللَّهِ صلى الله عليه وسلم \" اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنْ عِلْمٍ لاَ يَنْفَعُ وَمِنْ قَلْبٍ لاَ يَخْشَعُ وَمِنْ نَفْسٍ لاَ تَشْبَعُ وَمِنْ دُعَاءٍ لاَ يُسْمَعُ \"",
@@ -108,7 +108,7 @@ object ScheduleFixture {
                     ProgramItem(id = "tasbeeh_heading", type = ItemType.HEADING, title = "تسبيح الغدوّ والآصال"),
                     step("subhanallah_wabihamdihi", ItemType.DHIKR, count = 100),
                     step("dua_al_ahd", ItemType.DUA),
-                    step("hadith_nasai_5536", ItemType.HADITH),
+                    step("hadith_nasai_5536", ItemType.DUA),
                     step("kahf_1_10", ItemType.QURAN),
                     ProgramItem(id = "morning_heading", type = ItemType.HEADING, title = "أذكار الصباح"),
                     step("audhu_billahil_azeem", ItemType.DUA),

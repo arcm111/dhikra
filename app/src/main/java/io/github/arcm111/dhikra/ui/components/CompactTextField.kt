@@ -1,5 +1,8 @@
 package io.github.arcm111.dhikra.ui.components
 
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.material3.TextFieldColors
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
@@ -19,6 +22,29 @@ import androidx.compose.ui.unit.dp
 
 /** The room a text field gives its text: the outlined field's sides, less above and below it. */
 private val CompactPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 10.dp)
+
+/** The app's text fields' shape: the same everywhere (search fields are pills). */
+val FieldShape = RoundedCornerShape(12.dp)
+
+/**
+ * The app's text fields' colours, the same everywhere: filled a shade lighter than what they sit
+ * on (white on the light theme's tinted cards and popups), with a soft border that turns the
+ * primary colour while typing.
+ */
+@Composable
+fun dhikraFieldColors(): TextFieldColors {
+    val scheme = MaterialTheme.colorScheme
+    val dark = scheme.surface.luminance() < 0.5f
+    val fill = if (dark) scheme.surfaceContainerHighest else scheme.surfaceContainerLowest
+    return OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = fill,
+        unfocusedContainerColor = fill,
+        disabledContainerColor = fill,
+        errorContainerColor = fill,
+        unfocusedBorderColor = scheme.outline.copy(alpha = 0.45f),
+        focusedBorderColor = scheme.primary,
+    )
+}
 
 /**
  * An outlined text field like Material's [androidx.compose.material3.OutlinedTextField] — same
@@ -42,10 +68,10 @@ fun CompactTextField(
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
-    shape: Shape = OutlinedTextFieldDefaults.shape,
+    shape: Shape = FieldShape,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val colors = OutlinedTextFieldDefaults.colors()
+    val colors = dhikraFieldColors()
     val scheme = MaterialTheme.colorScheme
     val ink = if (textStyle.color.isSpecified) textStyle.color else scheme.onSurface
     BasicTextField(

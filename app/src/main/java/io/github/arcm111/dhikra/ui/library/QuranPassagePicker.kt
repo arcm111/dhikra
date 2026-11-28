@@ -1,5 +1,16 @@
 package io.github.arcm111.dhikra.ui.library
 
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import io.github.arcm111.dhikra.ui.components.CompactTextField
 import android.content.res.Resources
 import androidx.compose.foundation.layout.Arrangement
@@ -93,6 +104,8 @@ fun QuranPassagePicker(
     loading: Boolean,
     showErrors: Boolean,
     modifier: Modifier = Modifier,
+    /** Drawn in the place of the passage's preview (a reminder's: its start word picked in it). */
+    preview: (@Composable (QuranPassage) -> Unit)? = null,
 ) {
     val selected = surahs.firstOrNull { it.number == sura }
     var expanded by remember { mutableStateOf(false) }
@@ -198,7 +211,7 @@ fun QuranPassagePicker(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                 )
-                else -> PassagePreview(passage)
+                else -> preview?.invoke(passage) ?: PassagePreview(passage)
             }
         }
     }
@@ -246,6 +259,82 @@ private fun AyahField(label: Int, value: String, error: String?, modifier: Modif
         modifier = modifier,
     )
 }
+
+/**
+ * A reminder's passage ([passage], whole) on the Quran's card, its start picked in the text itself:
+ * the words of its first ayah each tappable, the start ([word]) marked by a gold pointer above it
+ * and lit, the words before it faded; then its number and the next ayat. A tap on a word starts
+ * the reminder there (the first word: the whole ayah).
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun StartWordPassage(passage: QuranPassage, word: Int, onWord: (Int) -> Unit) {
+    val colors = ItemType.QURAN.colors()
+    val first = passage.ayat.firstOrNull() ?: return
+    val words = remember(first) { Quran.words(first.text) }
+    val rest = passage.ayat.drop(1).take(PREVIEW_AYAT - 1)
+    val restText = remember(passage) { if (rest.isEmpty()) "" else ArabicText.withAyahMarkers(QuranPassage(passage.ref, rest).text) }
+    val readingStyle = ReadingStyles.quran(0.85f)
+    Surface(shape = MaterialTheme.shapes.large, color = colors.container, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                stringResource(R.string.reminder_start_word_hint),
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.ink.copy(alpha = 0.7f),
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                words.forEachIndexed { index, text ->
+                    val number = index + 1
+                    val start = number == word
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .clip(MaterialTheme.shapes.small)
+                            .background(if (start) colors.accent.copy(alpha = 0.14f) else Color.Transparent)
+                            .clickable(onClickLabel = text) { onWord(number) }
+                            .padding(horizontal = 3.dp),
+                    ) {
+                        // The start's pointer; the others keep its room, so the line stays even.
+                        Icon(
+                            Icons.Filled.ArrowDropDown,
+                            null,
+                            tint = if (start) MustardDeep else Color.Transparent,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text,
+                            style = readingStyle,
+                            color = if (number < word) colors.ink.copy(alpha = 0.28f) else colors.ink,
+                        )
+                    }
+                }
+                // The first ayah's number, in its rosette's colour.
+                Text(
+                    "﴿${uiDigits(first.number)}﴾",
+                    style = readingStyle,
+                    color = colors.accent,
+                    modifier = Modifier.align(Alignment.Bottom).padding(horizontal = 3.dp),
+                )
+            }
+            if (restText.isNotEmpty()) {
+                ReaderText(
+                    text = restText,
+                    style = readingStyle,
+                    colors = colors,
+                    ornamentalAyahMarkers = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+}
+
+/** A deep gold, for a pointer on the Quran's pale card. */
+private val MustardDeep = Color(0xFFA9862C)
 
 /** The passage as the reader will show it (its first ayat only when it is long), on the Quran's card. */
 @Composable

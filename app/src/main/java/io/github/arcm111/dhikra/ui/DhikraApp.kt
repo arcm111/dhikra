@@ -1,5 +1,7 @@
 package io.github.arcm111.dhikra.ui
 
+import io.github.arcm111.dhikra.ui.components.FieldShape
+import io.github.arcm111.dhikra.ui.components.dhikraFieldColors
 import android.Manifest
 import android.content.ClipData
 import android.content.Intent
@@ -55,11 +57,14 @@ import io.github.arcm111.dhikra.R
 import io.github.arcm111.dhikra.data.ArabicText
 import io.github.arcm111.dhikra.data.ItemType
 import io.github.arcm111.dhikra.data.ProgramJson
+import io.github.arcm111.dhikra.data.DhikraFile
 import io.github.arcm111.dhikra.reminder.ReminderScheduler
 import io.github.arcm111.dhikra.ui.editor.EditorScreen
 import io.github.arcm111.dhikra.ui.home.HomeActions
 import io.github.arcm111.dhikra.ui.home.HomeScreen
 import io.github.arcm111.dhikra.ui.library.CollectionScreen
+import io.github.arcm111.dhikra.ui.library.AboutScreen
+import io.github.arcm111.dhikra.ui.library.LibraryItemViewer
 import io.github.arcm111.dhikra.ui.library.SettingsActions
 import io.github.arcm111.dhikra.ui.library.SettingsScreen
 import io.github.arcm111.dhikra.ui.prayer.PrayerTimesScreen
@@ -85,17 +90,23 @@ private object Route {
     const val HOME = "home"
     const val EDITOR = "editor"
     const val SETTINGS = "settings"
+    const val ABOUT = "about"
+    const val CALENDAR = "calendar"
+
+    /** A favourite in the step view, read-only (its reference follows). */
+    const val FAVOURITE = "favourite/"
     const val PRAYER = "prayer"
     const val COLLECTION = "collection/"
 
     /** The daily counter of one dhikr (its library entry id follows). */
     const val COUNTER = "counter/"
 
-    /** The favourites in the reader, opened on one of them (its reference follows). */
-    const val FAVOURITE = "favourite/"
 
     /** The editor on one section only. */
     const val EDITOR_SECTION = "editor-section/"
+
+    /** A library text or group read full screen (its [io.github.arcm111.dhikra.data.Favourites] reference follows). */
+    const val ITEM = "item/"
 
     fun editorSection(sectionId: String) = EDITOR_SECTION + sectionId
 
@@ -135,6 +146,8 @@ fun DhikraApp(viewModel: MainViewModel) {
             }
         }
     }
+    // With a section open, a day that ends does not cut it short.
+    LaunchedEffect(route) { viewModel.setSectionOpen(route == Route.HOME) }
     LifecycleResumeEffect(viewModel) {
         viewModel.refreshDay()
         onPauseOrDispose { }
@@ -157,7 +170,7 @@ fun DhikraApp(viewModel: MainViewModel) {
     }
 
     val exportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument(ProgramJson.MIME_TYPE)
+        ActivityResultContracts.CreateDocument(DhikraFile.MIME_TYPE)
     ) { uri -> uri?.let(viewModel::exportTo) }
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -168,20 +181,34 @@ fun DhikraApp(viewModel: MainViewModel) {
         return
     }
 
+    // Sharing a Dhikra file (a program, the favourites, the reminders' texts, a library text).
+    val shareFile: (uri: android.net.Uri, subject: String) -> Unit = { uri, subject ->
+        val send = Intent(Intent.ACTION_SEND)
+            .setType(DhikraFile.MIME_TYPE)
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .putExtra(Intent.EXTRA_SUBJECT, subject)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        send.clipData = ClipData.newRawUri(subject, uri)
+        context.startActivity(Intent.createChooser(send, resources.getString(R.string.action_share)))
+    }
     // Sharing the program followed: from the settings, and from the program tab.
     val shareProgram: () -> Unit = {
+        scope.launch { viewModel.prepareShareFile()?.let { shareFile(it, state.program.name) } }
+    }
+    val shareFavourites: () -> Unit = {
         scope.launch {
-            val uri = viewModel.prepareShareFile() ?: return@launch
-            val send = Intent(Intent.ACTION_SEND)
-                .setType(ProgramJson.MIME_TYPE)
-                .putExtra(Intent.EXTRA_STREAM, uri)
-                .putExtra(Intent.EXTRA_SUBJECT, state.program.name)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            send.clipData = ClipData.newRawUri(state.program.name, uri)
-            context.startActivity(
-                Intent.createChooser(send, resources.getString(R.string.action_share))
-            )
+            val name = resources.getString(R.string.favourites_title)
+            viewModel.prepareFavouritesFile(name)?.let { shareFile(it, name) }
         }
+    }
+    val shareReminders: () -> Unit = {
+        scope.launch {
+            val name = resources.getString(R.string.inspiration_settings)
+            viewModel.prepareRemindersFile(name)?.let { shareFile(it, name) }
+        }
+    }
+    val shareItem: (String) -> Unit = { ref ->
+        scope.launch { viewModel.prepareItemFile(ref)?.let { shareFile(it, resources.getString(R.string.app_name)) } }
     }
     val homeActions = HomeActions(
         onSelectSection = viewModel::selectSection,
@@ -190,6 +217,7 @@ fun DhikraApp(viewModel: MainViewModel) {
         onEdit = { navigate(Route.EDITOR) },
         onOpenCollection = { navigate(Route.collection(it)) },
         onOpenSettings = { navigate(Route.SETTINGS) },
+        onOpenAbout = { navigate(Route.ABOUT) },
         onTextSize = { dialog = AppDialog.TextSize },
         onResetToday = { dialog = AppDialog.ResetToday },
         onIncrement = viewModel::increment,
@@ -197,11 +225,13 @@ fun DhikraApp(viewModel: MainViewModel) {
         onRepetitionRead = viewModel::onRepetitionRead,
         onSetComplete = viewModel::setComplete,
         onResetItem = viewModel::resetItem,
+        onResetSection = viewModel::resetSection,
         onOpenPrayerTimes = { navigate(Route.PRAYER) },
         onEditSection = { sectionId -> navigate(Route.editorSection(sectionId)) },
         onOpenCounter = { entryId -> navigate(Route.COUNTER + entryId) },
         onAddCounter = viewModel::addCounter,
         onRemoveCounter = viewModel::removeCounter,
+        // A favourite opens alone in the step view, only to read (nothing to check off).
         onOpenFavourite = { ref -> navigate(Route.FAVOURITE + ref) },
         onToggleFavourite = viewModel::toggleFavourite,
         onEditProgram = viewModel::editProgram,
@@ -215,13 +245,24 @@ fun DhikraApp(viewModel: MainViewModel) {
         onShareProgram = shareProgram,
         onExportProgram = { exportLauncher.launch(viewModel.exportFileName()) },
         onDeleteProgram = if (state.programs.size > 1) ({ dialog = AppDialog.DeleteProgram }) else null,
+        onShareFavourites = shareFavourites,
+        onOpenItem = { ref -> navigate(Route.ITEM + ref) },
+        onShareItems = { refs ->
+            scope.launch { viewModel.prepareItemsFile(refs)?.let { shareFile(it, resources.getString(R.string.app_name)) } }
+        },
+        onContinueYesterday = viewModel::continuePreviousDay,
+        onBackToToday = viewModel::backToToday,
+        onDismissYesterday = viewModel::dismissYesterday,
+        onLoadPeriodProgress = viewModel::periodProgress,
+        onOpenCalendar = { navigate(Route.CALENDAR) },
     )
     val settingsActions = SettingsActions(
         onTextSize = { dialog = AppDialog.TextSize },
         onShare = shareProgram,
         onExport = { exportLauncher.launch(viewModel.exportFileName()) },
         onImport = {
-            importLauncher.launch(arrayOf(ProgramJson.MIME_TYPE, "text/plain", "application/octet-stream"))
+            // Dhikra files (often typed as plain binary by file managers), and earlier versions' JSON files.
+            importLauncher.launch(arrayOf(DhikraFile.MIME_TYPE, "application/octet-stream", ProgramJson.MIME_TYPE, "text/plain"))
         },
         onResetToday = { dialog = AppDialog.ResetToday },
         onRestoreDefault = { dialog = AppDialog.RestoreDefault },
@@ -243,7 +284,6 @@ fun DhikraApp(viewModel: MainViewModel) {
         FirstCityDialog(
             source = viewModel.prayerSource,
             onPick = viewModel::chooseFirstCity,
-            onLater = viewModel::dismissCityQuestion,
         )
     }
     // A widget's counter was tapped: show that counter, with the day view to go back to.
@@ -287,6 +327,14 @@ fun DhikraApp(viewModel: MainViewModel) {
                     onOverlayScale = viewModel::setOverlayScale,
                     overlayFade = state.overlayFade,
                     onOverlayFade = viewModel::setOverlayFade,
+                    onShareReminders = shareReminders,
+                    reminderCount = state.library.reminders.size,
+                    onOpenPrayerTimes = { navigate(Route.PRAYER) },
+                )
+                current == Route.ABOUT -> AboutScreen(onBack = back)
+                current == Route.CALENDAR -> io.github.arcm111.dhikra.ui.calendar.CalendarScreen(
+                    onBack = back,
+                    timeZone = state.prayerTimes?.city?.timeZone,
                 )
                 current == Route.PRAYER -> PrayerTimesScreen(
                     timetable = state.prayerTimes,
@@ -297,11 +345,15 @@ fun DhikraApp(viewModel: MainViewModel) {
                     onAlertChange = viewModel::setPrayerAlert,
                     settings = state.prayerSettings,
                     onSettingsChange = viewModel::setPrayerSettings,
+                    prayerEndReminder = state.prayerEndReminder,
+                    onPrayerEndReminder = viewModel::setPrayerEndReminder,
+                    prayerEndSound = state.prayerEndSound,
+                    onPrayerEndSound = viewModel::setPrayerEndSound,
                 )
                 current.startsWith(Route.COLLECTION) -> CollectionScreen(
                     type = ItemType.fromKey(current.removePrefix(Route.COLLECTION)),
                     library = state.library,
-                    programs = state.programs,
+                    programs = state.libraryReaders,
                     onBack = back,
                     onSave = viewModel::saveEntry,
                     onDelete = viewModel::deleteEntry,
@@ -310,6 +362,7 @@ fun DhikraApp(viewModel: MainViewModel) {
                     onSaveGroupCopy = viewModel::saveGroupCopy,
                     favourites = state.favourites,
                     onToggleFavourite = viewModel::toggleFavourite,
+                    onOpenItem = { ref -> navigate(Route.ITEM + ref) },
                 )
                 current == Route.TODAY -> TodayScreen(
                     state = state,
@@ -345,18 +398,34 @@ fun DhikraApp(viewModel: MainViewModel) {
                         )
                     }
                 }
+                current.startsWith(Route.ITEM) -> {
+                    val ref = current.removePrefix(Route.ITEM)
+                    LibraryItemViewer(
+                        ref = ref,
+                        library = state.library,
+                        favourite = ref in state.favourites,
+                        onToggleFavourite = { viewModel.toggleFavourite(ref) },
+                        programs = state.libraryReaders,
+                        onSaveEntry = viewModel::saveEntry,
+                        onDeleteEntry = viewModel::deleteEntry,
+                        onSaveGroup = viewModel::saveGroup,
+                        onDeleteGroup = viewModel::deleteGroup,
+                        onShareFile = { shareItem(ref) },
+                        onDismiss = back,
+                        textScale = state.textScale,
+                    )
+                }
                 current.startsWith(Route.FAVOURITE) -> {
-                    // The favourites read one after the other, like a section's steps.
+                    val ref = current.removePrefix(Route.FAVOURITE)
                     val title = stringResource(R.string.favourites_title)
-                    val section = remember(state.favourites, state.library, title) {
-                        Favourites.section(state.favourites, state.library, title)
-                    }
+                    val section = remember(ref, state.library, title) { Favourites.section(listOf(ref), state.library, title) }
                     StepReader(
                         section = section,
-                        startId = Favourites.STEP_PREFIX + current.removePrefix(Route.FAVOURITE),
+                        startId = Favourites.STEP_PREFIX + ref,
                         state = state,
                         actions = homeActions,
                         onClose = { back() },
+                        readOnly = true,
                     )
                 }
                 else -> HomeScreen(
@@ -369,18 +438,11 @@ fun DhikraApp(viewModel: MainViewModel) {
         }
     }
 
-    state.pendingImport?.let { bundle ->
-        val program = bundle.program
-        ConfirmDialog(
-            title = stringResource(R.string.import_title),
-            message = stringResource(
-                R.string.import_message,
-                program.name.ifBlank { stringResource(R.string.default_program_name) },
-                uiDigits(program.sections.size),
-                uiDigits(program.itemCount),
-            ),
-            confirm = stringResource(R.string.import_confirm),
-            onConfirm = viewModel::confirmImport,
+    // A Dhikra file opened: what it brings, conflicts shown, before anything is imported.
+    state.pendingImport?.let { review ->
+        ImportReviewDialog(
+            review = review,
+            onImport = viewModel::confirmImport,
             onDismiss = viewModel::dismissImport,
         )
     }
@@ -477,6 +539,8 @@ private fun NewProgramDialog(onCreate: (String) -> Unit, onDismiss: () -> Unit) 
         title = { Text(stringResource(R.string.new_program)) },
         text = {
             OutlinedTextField(
+                colors = dhikraFieldColors(),
+                shape = FieldShape,
                 value = name,
                 onValueChange = { name = it },
                 label = { Text(stringResource(R.string.program_name)) },

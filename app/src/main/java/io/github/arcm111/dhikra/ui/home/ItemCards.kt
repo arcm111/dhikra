@@ -143,7 +143,6 @@ fun ItemType.colors(): ElementColors {
     return when (this) {
         ItemType.QURAN -> palette.quran
         ItemType.DUA -> palette.dua
-        ItemType.HADITH -> palette.hadith
         ItemType.DHIKR -> palette.dhikr
         ItemType.TASK, ItemType.HEADING -> palette.task
         ItemType.NOTICE -> palette.slate
@@ -158,7 +157,6 @@ val ItemType.label: Int
         ItemType.DUA -> R.string.type_dua
         ItemType.DHIKR -> R.string.type_dhikr
         ItemType.QURAN -> R.string.type_quran
-        ItemType.HADITH -> R.string.type_hadith
     }
 
 /**
@@ -261,22 +259,34 @@ private fun StepSurface(
 }
 
 /**
- * A step's outline: 2 dp in its colours while to do; a finished step turns golden — 1.5 dp in the
- * "done" amber. A group's stacked sheets take the same colour, each a little thinner than the
- * one in front ([widthScale]), so the stack recedes.
+ * A step's outline, as the program's section tiles: grey while to do, the app's green once done.
+ * A group's stacked sheets take the same colour, each a little thinner than the one in front
+ * ([widthScale]), so the stack recedes.
  */
 @Composable
 private fun stepBorder(colors: ElementColors, complete: Boolean, widthScale: Float = 1f): BorderStroke {
-    val done = LocalDhikraPalette.current.done
-    val color by animateColorAsState(if (complete) done else colors.border, tween(400), label = "stepBorder")
-    return BorderStroke((if (complete) 1.5.dp else 2.dp) * widthScale, color)
+    // Done: the app's green, a little lightened; to do: a dark grey.
+    val color by animateColorAsState(if (complete) doneBorder() else todoBorder(), tween(400), label = "stepBorder")
+    return BorderStroke(1.5.dp * widthScale, color)
 }
+
+/** The outline of what is still to do or partly done (a step, a section tile): a dark grey. */
+@Composable
+internal fun todoBorder(): Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+
+/** The fill of what is done (a step, a section tile): a light shade of the app's green. */
+@Composable
+internal fun doneFill(base: Color): Color = MaterialTheme.colorScheme.primary.copy(alpha = 0.09f).compositeOver(base)
+
+/** The outline of what is done (a step, a section tile): the app's green, a little lightened. */
+@Composable
+internal fun doneBorder(): Color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
 
 /** A step's fill: its own, with a very light warm tint once finished. */
 @Composable
 private fun stepContainer(colors: ElementColors, complete: Boolean): Color {
-    val done = LocalDhikraPalette.current.done
-    return if (complete) done.copy(alpha = 0.035f).compositeOver(colors.container) else colors.container
+    // Done: a very light gold, against the gold of its icon's box (its outline green).
+    return if (complete) LocalDhikraPalette.current.done.copy(alpha = 0.06f).compositeOver(MaterialTheme.colorScheme.surfaceContainerLowest) else colors.container
 }
 
 @Composable
@@ -357,10 +367,11 @@ private fun TaskItem(
  */
 @Composable
 private fun TaskCheck(checked: Boolean, tone: Color, modifier: Modifier = Modifier) {
-    val palette = LocalDhikraPalette.current
+    // Checked: the green of what is done.
+    val green = MaterialTheme.colorScheme.primary
     val shape = RoundedCornerShape(5.dp)
-    val fill by animateColorAsState(if (checked) palette.done else Color.Transparent, label = "taskCheckFill")
-    val edge by animateColorAsState(if (checked) palette.done else tone, label = "taskCheckEdge")
+    val fill by animateColorAsState(if (checked) green else Color.Transparent, label = "taskCheckFill")
+    val edge by animateColorAsState(if (checked) green else tone, label = "taskCheckEdge")
     Box(
         modifier = modifier
             .size(20.dp)
@@ -370,7 +381,7 @@ private fun TaskCheck(checked: Boolean, tone: Color, modifier: Modifier = Modifi
         contentAlignment = Alignment.Center,
     ) {
         AnimatedVisibility(visible = checked, enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
-            Icon(Icons.Filled.Check, null, tint = GoldInk, modifier = Modifier.size(14.dp))
+            Icon(Icons.Filled.Check, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(14.dp))
         }
     }
 }

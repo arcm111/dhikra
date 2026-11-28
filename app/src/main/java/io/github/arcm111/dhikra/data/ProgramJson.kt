@@ -41,6 +41,11 @@ class ProgramFormatException(message: String, cause: Throwable? = null) : Except
  * migrated into library entries; version 2 files simply have no groups; Quran entries of version
  * 3 files, typed in as text, stay text entries.
  * Empty fields are omitted; unknown fields are ignored so the format can evolve.
+ *
+ * There is no hadith collection any more: the hadith texts of older files and stores (type
+ * "hadith", and their groups) are not kept in the library; a step reading one becomes an
+ * information message ([ItemType.NOTICE]) with the hadith's title, text and source, and a group
+ * of another collection just loses them.
  */
 object ProgramJson {
     const val FORMAT = "dhikra.program"
@@ -52,7 +57,8 @@ object ProgramJson {
     /** How far (in minutes) a section's time can be set from its prayer's. */
     const val MAX_OFFSET = 6 * 60
     private const val STORE_FORMAT = "dhikra.store"
-    private const val STORE_VERSION = 1
+    /** 2: each program with its own library; 1: one library for all the programs. */
+    private const val STORE_VERSION = 2
 
     fun encode(bundle: ProgramBundle): String = JSONObject().apply {
         put("format", FORMAT)
@@ -88,75 +94,116 @@ object ProgramJson {
     }
 
     /**
-     * The app's own storage of all the user's programs, with the library they share (not a format
+     * The app's own storage of all the user's programs, each with its own library (not a format
      * for sharing: a program is exported on its own with [encode]):
      *
      * ```json
-     * { "format": "dhikra.store", "version": 1, "active": "<program id>",
-     *   "library": [ ... ], "groups": [ ... ],
-     *   "programs": [ { "id": "...", "name": "...", "sections": [ ... ] } ] }
+     * { "format": "dhikra.store", "version": 2, "active": "<program id>",
+     *   "programs": [ { "id": "...", "name": "...", "library": [ ... ], "groups": [ ... ],
+     *                   "blocks": [ ... ], "sections": [ ... ] } ] }
      * ```
+     * Version 1 stores had one library, at the top, for all the programs.
      */
     fun encodeStore(store: ProgramStore): String = JSONObject().apply {
         put("format", STORE_FORMAT)
         put("version", STORE_VERSION)
         put("active", store.active.id)
-        put("library", JSONArray().apply { store.library.entries.forEach { put(encodeEntry(it)) } })
-        if (store.library.groups.isNotEmpty()) {
-            put("groups", JSONArray().apply { store.library.groups.forEach { put(encodeGroup(it)) } })
-        }
-        if (store.library.blocks.isNotEmpty()) {
-            put("blocks", JSONArray().apply { store.library.blocks.forEach { put(encodeBlock(it)) } })
-        }
         put("programs", JSONArray().apply {
             store.programs.forEach { program ->
                 put(JSONObject().apply {
                     put("id", program.id)
                     put("name", program.name)
+                    putLibrary(store.libraryOf(program.id))
                     put("sections", JSONArray().apply { program.sections.forEach { put(encodeSection(it)) } })
                 })
             }
         })
     }.toString(2)
 
-    /** Reads [encodeStore]'s output; section and step ids stay unique across all the programs. */
+    private fun JSONObject.putLibrary(library: Library) {
+        put("library", JSONArray().apply { library.entries.forEach { put(encodeEntry(it)) } })
+        if (library.groups.isNotEmpty()) put("groups", JSONArray().apply { library.groups.forEach { put(encodeGroup(it)) } })
+        if (library.blocks.isNotEmpty()) put("blocks", JSONArray().apply { library.blocks.forEach { put(encodeBlock(it)) } })
+    }
+
+    /** Whether [json] is a store of one library shared by all its programs (version 1). */
+    fun hasSharedLibrary(json: String): Boolean = runCatching {
+        val programs = JSONObject(json).optJSONArray("programs") ?: return@runCatching false
+        (0 until programs.length()).none { programs.getJSONObject(it).has("library") }
+    }.getOrDefault(false)
+
+    /**
+     * Reads [encodeStore]'s output; section and step ids stay unique across all the programs. In
+     * a version 1 store, every program gets the shared library as its own.
+     */
     fun decodeStore(json: String): ProgramStore {
         try {
             val root = JSONObject(json)
             if (root.optString("format") != STORE_FORMAT) throw ProgramFormatException("Not a program store")
             val programsJson = root.optJSONArray("programs") ?: throw ProgramFormatException("Missing programs")
-            val context = decodeLibrary(root)
+            val usedIds = mutableSetOf<String>()
+            val ownLibraries = (0 until programsJson.length()).any { programsJson.getJSONObject(it).has("library") }
+            val shared = if (ownLibraries) null else decodeLibrary(root, usedIds)
             val programIds = mutableSetOf<String>()
-            val programs = (0 until programsJson.length()).map { i ->
+            val decoded = (0 until programsJson.length()).map { i ->
                 val programJson = programsJson.getJSONObject(i)
+                val context = shared ?: decodeLibrary(programJson, usedIds)
                 decodeProgram(
                     name = programJson.optString("name"),
                     sectionsJson = programJson.optJSONArray("sections") ?: JSONArray(),
                     context = context,
                     id = uniqueId(programJson.optString("id"), programIds),
-                )
+                ) to context
             }
-            if (programs.isEmpty()) throw ProgramFormatException("No program")
-            return ProgramStore(programs, root.optString("active"), context.library)
+            if (decoded.isEmpty()) throw ProgramFormatException("No program")
+            val programs = decoded.map { it.first }
+            // Each library read once its program's steps are (older steps move their texts into it).
+            val libraries = decoded.associate { (program, context) -> program.id to context.library }
+            val active = programs.firstOrNull { it.id == root.optString("active") }?.id ?: programs.first().id
+            val store = ProgramStore(programs, active, libraries.getValue(active), libraries - active)
+            // A store of one library may list its random reminders' texts (the bundled default does).
+            val reminders = root.optJSONArray("reminders")?.takeIf { shared != null }
+                ?.let { array -> (0 until array.length()).mapTo(mutableSetOf()) { array.optString(it) } }
+            return if (reminders.isNullOrEmpty()) store else store.withSeparateReminders(reminders)
         } catch (e: JSONException) {
             throw ProgramFormatException("Invalid JSON", e)
         }
     }
 
-    /** The library entries and groups of a program file or of the store. */
-    private fun decodeLibrary(root: JSONObject): DecodeContext {
+    /**
+     * The library entries and groups of a program file or of a store's program; [usedIds]: the
+     * section and step ids already taken (by the store's other programs).
+     */
+    private fun decodeLibrary(root: JSONObject, usedIds: MutableSet<String> = mutableSetOf()): DecodeContext {
         val entryIds = mutableSetOf<String>()
         val libraryJson = root.optJSONArray("library") ?: JSONArray()
+        // The hadiths of older files, kept aside as the messages that take their steps' places.
+        val hadiths = mutableMapOf<String, String>()
         val entries = (0 until libraryJson.length()).mapNotNull { i ->
-            decodeEntry(libraryJson.getJSONObject(i), entryIds)
+            val json = libraryJson.getJSONObject(i)
+            if (json.optString("type") == LEGACY_HADITH) {
+                hadithNotice(json)?.let { hadiths[json.optString("id").trim()] = it }
+                return@mapNotNull null
+            }
+            decodeEntry(json, entryIds)
         }.toMutableList()
 
         val groupIds = mutableSetOf<String>()
         val groupsJson = root.optJSONArray("groups") ?: JSONArray()
+        val hadithGroups = mutableMapOf<String, String>()
         val groups = (0 until groupsJson.length()).mapNotNull { i ->
-            decodeGroup(groupsJson.getJSONObject(i), groupIds, entryIds)
+            val json = groupsJson.getJSONObject(i)
+            if (json.optString("type") == LEGACY_HADITH) {
+                // A group of hadiths: its texts, one after the other, in one message.
+                val items = json.optJSONArray("items") ?: JSONArray()
+                val texts = (0 until items.length()).mapNotNull { k -> hadiths[items.optJSONObject(k)?.optString("entry")?.trim()] }
+                val text = (listOf(json.optString("title").trim() + ":").filter { it != ":" } + texts).joinToString("\n\n")
+                if (texts.isNotEmpty()) hadithGroups[json.optString("id").trim()] = text
+                return@mapNotNull null
+            }
+            decodeGroup(json, groupIds, entryIds)
         }
-        val context = DecodeContext(mutableSetOf(), entryIds, entries, groups)
+        val context = DecodeContext(usedIds, entryIds, entries, groups, hadiths, hadithGroups)
         // The subsections, read after the texts and groups their steps refer to.
         val blockIds = mutableSetOf<String>()
         val blocksJson = root.optJSONArray("blocks") ?: JSONArray()
@@ -180,7 +227,7 @@ object ProgramJson {
         val title = json.optString("title").trim().ifEmpty { return null }
         val itemsJson = json.optJSONArray("items") ?: JSONArray()
         // Its steps' ids only need to be unique within it: a section's step makes them its own.
-        val own = DecodeContext(mutableSetOf(), context.entryIds, context.entries, context.groupList)
+        val own = DecodeContext(mutableSetOf(), context.entryIds, context.entries, context.groupList, context.hadiths, context.hadithGroups)
         val items = (0 until itemsJson.length()).mapNotNull { i -> decodeItem(itemsJson.getJSONObject(i), own) }
             .filterNot { it.isBlock }
         return LibraryBlock(id = uniqueId(json.optString("id"), blockIds), title = title, items = items)
@@ -210,6 +257,7 @@ object ProgramJson {
         putIfNotBlank("opening", entry.opening)
         val quran = entry.quran
         if (quran != null) put("quran", quran.toString()) else put("text", entry.text)
+        if (entry.reminder) put("reminder", true)
     }
 
     /**
@@ -231,6 +279,7 @@ object ProgramJson {
             description = json.optString("description").trim(),
             opening = json.optString("opening").trim(),
             quran = quran,
+            reminder = json.optBoolean("reminder", false),
         )
     }
 
@@ -321,6 +370,9 @@ object ProgramJson {
         val entryIds: MutableSet<String>,
         val entries: MutableList<LibraryEntry>,
         val groupList: List<LibraryGroup>,
+        /** The hadiths (and groups of them) of an older file, by id: the messages replacing them. */
+        val hadiths: Map<String, String> = emptyMap(),
+        val hadithGroups: Map<String, String> = emptyMap(),
     ) {
         val groups: Map<String, LibraryGroup> = groupList.associateBy { it.id }
         var blocks: List<LibraryBlock> = emptyList()
@@ -359,6 +411,21 @@ object ProgramJson {
     }
 
     private fun decodeItem(json: JSONObject, context: DecodeContext): ProgramItem? {
+        // A step reading a hadith (or a group of them): an information message with its text.
+        val hadith = context.hadiths[json.optString("entry").trim()]
+            ?: context.hadithGroups[json.optString("group").trim()]
+            // Version 1: the hadith embedded in the step.
+            ?: json.takeIf { it.optString("type") == LEGACY_HADITH }?.let(::hadithNotice)
+        if (hadith != null || json.optString("type") == LEGACY_HADITH) {
+            val text = listOfNotNull(hadith, json.optString("note").trim().ifEmpty { null }).joinToString("\n")
+            if (text.isEmpty()) return null
+            return ProgramItem(
+                id = uniqueId(json.optString("id"), context.usedIds),
+                type = ItemType.NOTICE,
+                text = text,
+                kind = NoticeKind.INFO,
+            )
+        }
         val type = ItemType.fromKey(json.optString("type"))
         val id = uniqueId(json.optString("id"), context.usedIds)
         val count = json.optInt("count", 1).coerceIn(1, MAX_COUNT)
@@ -411,6 +478,20 @@ object ProgramJson {
             description = description,
             opening = json.optString("opening").trim(),
         )
+    }
+
+    /** The type of the hadiths of older files (see the class's doc). */
+    private const val LEGACY_HADITH = "hadith"
+
+    /** An older file's hadith as a message: its title, its text, then its source. */
+    private fun hadithNotice(json: JSONObject): String? {
+        val text = json.optString("text").trim().ifEmpty { return null }
+        val title = json.optString("title").trim()
+        val source = listOf("description", "source", "grade", "narrator")
+            .map { json.optString(it).trim() }
+            .filter { it.isNotEmpty() }
+            .joinToString(" • ")
+        return listOfNotNull(title.ifEmpty { null }?.let { "$it:" }, text, source.ifEmpty { null }).joinToString("\n")
     }
 
     /** A short title made of the first words of [text], for entries saved without one. */

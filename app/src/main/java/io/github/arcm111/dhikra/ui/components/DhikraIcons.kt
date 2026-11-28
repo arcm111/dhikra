@@ -349,7 +349,6 @@ val ItemType.icon: ImageVector
     get() = when (this) {
         ItemType.QURAN -> QuranIcon
         ItemType.DUA -> PrayingHandsIcon
-        ItemType.HADITH -> ScrollIcon
         ItemType.DHIKR -> BeadsIcon
         ItemType.TASK -> TaskIcon
         ItemType.HEADING -> StarOrnamentIcon

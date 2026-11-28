@@ -39,10 +39,41 @@ class InspirationPlanTest {
     }
 
     @Test
-    fun duringTheHours_onlyWhatIsLeftOfThemIsUsed() {
+    fun duringTheHours_onlyWhatIsLeftOfThem_andTheirShareOfTheReminders() {
         val now = at(15)
         val times = InspirationReminders.plan(now, settings, Random(3))
         assertTrue(times.all { it > now.timeInMillis && minuteOfDay(it) < 20 * 60 })
+        // Five of the twelve hours left (from 15:05): two of the four reminders.
+        assertEquals(2, times.size)
+    }
+
+    /**
+     * The whole day as the hours, eight a day, days on end: each reminder fires, then the next are
+     * armed as on the phone. Eight a day, one in each three hours — not crowded before midnight
+     * (the plan made after the day's last one used to fill the little left of the day again).
+     */
+    @Test
+    fun daysOfReminders_stayEightADay_spreadOverTheDay() {
+        val wholeDay = InspirationReminders.Settings(perDay = 8, fromMinutes = 0, toMinutes = 24 * 60)
+        val random = Random(11)
+        val start = at(6)
+        var planned = InspirationReminders.upcoming(start.timeInMillis, null, wholeDay, replan = false, random = random)
+        val fired = mutableListOf<Long>()
+        while (fired.size < 40) {
+            val now = planned.first()
+            fired += now
+            planned = InspirationReminders.upcoming(now + 1, planned, wholeDay, replan = false, random = random)
+        }
+        val firstDay = dayOf(start.timeInMillis)
+        val byDay = fired.groupBy { dayOf(it) }
+        // The first day from 06:00: its share (six of eight); every later day all eight.
+        assertEquals(6, byDay.getValue(firstDay).size)
+        byDay.filterKeys { it in (firstDay + 1)..(firstDay + 3) }.values.forEach { day ->
+            assertEquals(8, day.size)
+            day.map(::minuteOfDay).forEachIndexed { i, minute -> assertTrue(minute in (3 * i) * 60 until (3 * (i + 1)) * 60) }
+        }
+        // At most one in the last hour before midnight.
+        byDay.values.forEach { day -> assertTrue(day.count { minuteOfDay(it) >= 23 * 60 } <= 1) }
     }
 
     @Test

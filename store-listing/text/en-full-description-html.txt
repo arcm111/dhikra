@@ -1,0 +1,45 @@
+Dhikra turns your daily remembrance into a simple program, organised around the prayer times. Morning and evening adhkar, the awrad after each prayer, your Quran portion and night prayer each have their own time, and Dhikra shows you what comes next and how far you've got today.<br>
+<br>
+<b>YOUR DAILY PROGRAM</b><br>
+• Sections tied to a prayer or a fixed time: morning adhkar, after-prayer awrad, before sleep, night prayer and more<br>
+• See today's progress and a timeline of every section<br>
+• Start a section and go through its steps one by one<br>
+<br>
+<b>READ AND COUNT</b><br>
+• Read each step full screen: the Quran in page layout, du'a and dhikr with their notes<br>
+• Tap anywhere on the screen to count, with undo and reset<br>
+• A daily counter for any dhikr you like<br>
+<br>
+<b>FLOATING COUNTER</b><br>
+• Keep a small counter on top of any app and tap it to count<br>
+• Drag it anywhere, resize it, and let it fade when you're not using it<br>
+<br>
+<b>LIBRARY</b><br>
+• Quran, hadith, du'a and dhikr, as single texts or groups<br>
+• Search, and keep your favourites in one place<br>
+• Includes the morning and evening adhkar<br>
+<br>
+<b>MAKE IT YOURS</b><br>
+• Edit any section: add, reorder, group and repeat steps<br>
+• Keep several programs and switch between them<br>
+• Share your program with family and friends, or export and import it as a file<br>
+<br>
+<b>PRAYER TIMES</b><br>
+• Calculated on your device for the city you choose, from a built-in list of cities worldwide<br>
+• Each country's usual calculation method and Asr school, with adjustments for each prayer<br>
+• Prayer alerts with the azan or a sound of your choice<br>
+• Home-screen widgets for the next prayer and the Hijri month<br>
+<br>
+<b>REMINDERS</b><br>
+• A reminder for each section, at its prayer or time<br>
+• Optional gentle reminders through the day, with texts you pick<br>
+<br>
+<b>PRIVATE BY DESIGN</b><br>
+• Works fully offline, with no internet permission<br>
+• No location access: you pick your city<br>
+• No ads, no analytics, no account<br>
+• Everything you create stays on your phone<br>
+<br>
+Available in Arabic and English, with a full right-to-left interface.<br>
+<br>
+Dhikra is free and open source (GPL-3.0).
