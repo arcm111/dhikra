@@ -1,5 +1,6 @@
 package io.github.arcm111.dhikra.ui.home
 
+import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -238,6 +239,14 @@ fun StepReader(
      * held back until done.
      */
     readOnly: Boolean = false,
+    /** The page of the opening text to start on (a long text cut into pages), e.g. where reading stopped. */
+    startPage: Int = 0,
+    /** Told the page shown of the text read, and how many it has (once its starting page is reached). */
+    onPageShown: (page: Int, count: Int) -> Unit = { _, _ -> },
+    /** Read only: buttons of its own on the top bar (e.g. the Quran reader's bookmarks). */
+    readOnlyActions: (@Composable RowScope.() -> Unit)? = null,
+    /** Told the step shown (its id), as the reader moves from step to step. */
+    onStepShown: (String) -> Unit = {},
 ) {
     val pages = remember(section) { readerPages(section) }
     if (pages.isEmpty()) {
@@ -267,6 +276,8 @@ fun StepReader(
     val shownText = remember { mutableStateMapOf<String, Int>() }
 
     val shown = pagerState.currentPage.coerceIn(pages.indices)
+    val latestStepShown by rememberUpdatedState(onStepShown)
+    LaunchedEffect(shown) { latestStepShown(pages[shown].step.id) }
     val close = { onClose(pages[shown].step.id) }
     // The step being edited in place (its page id): swiping between steps waits until it is saved or cancelled.
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -358,6 +369,8 @@ fun StepReader(
                     },
                     nudge = { if (index == pagerState.currentPage) shake.value else 0f },
                     readOnly = readOnly,
+                    startPage = if (index == initialPage) startPage else 0,
+                    onPageShown = onPageShown,
                     modifier = Modifier.graphicsLayer {
                         // The screens leaving or entering dim and shrink a little, like cards of a stack.
                         // A page past the pager's end — kept composed a moment after the step shown is
@@ -409,6 +422,7 @@ fun StepReader(
                     onClose = { if (editingId != null) editingId = null else close() },
                     editing = editingId == page.id,
                     readOnly = readOnly,
+                    readOnlyActions = readOnlyActions,
                     menu = {
                         val text = page.texts.getOrNull(shownText[page.id] ?: 0) ?: page.step
                         // Something of its own to edit: a library text, or a task's words.
@@ -474,6 +488,9 @@ private fun ReaderStepScreen(
     modifier: Modifier = Modifier,
     /** Only to read: no counter and no buttons to mark it done (see [StepReader]). */
     readOnly: Boolean = false,
+    /** The page of the text opened on to start at (see [StepReader]). */
+    startPage: Int = 0,
+    onPageShown: (page: Int, count: Int) -> Unit = { _, _ -> },
 ) {
     val step = page.step
     val texts = page.texts
@@ -494,6 +511,24 @@ private fun ReaderStepScreen(
     LaunchedEffect(textPager) {
         snapshotFlow { textPager.settledPage.let { it to pageStates[it].settledPage } }
             .collect { (text, pageRead) -> if (pageRead > readTo[text]) readTo[text] = pageRead }
+    }
+
+    // The starting page, once the text opened on is cut into pages (or as near as it now has);
+    // until then, no page is reported (it would be the first, not where reading stopped).
+    val openedOn = startText.coerceIn(texts.indices)
+    var startReached by remember { mutableStateOf(startPage <= 0) }
+    LaunchedEffect(Unit) {
+        if (startReached) return@LaunchedEffect
+        // Its pages counted (or, not that many now — a larger text size — as near as there are).
+        kotlinx.coroutines.withTimeoutOrNull(1_500) { snapshotFlow { pageCounts[openedOn] }.first { it > startPage } }
+        pageStates[openedOn].scrollToPage(startPage.coerceAtMost(pageCounts[openedOn] - 1).coerceAtLeast(0))
+        startReached = true
+    }
+    val latestPageShown by rememberUpdatedState(onPageShown)
+    LaunchedEffect(textPager, startReached) {
+        if (!startReached) return@LaunchedEffect
+        snapshotFlow { textPager.currentPage.coerceIn(texts.indices).let { pageStates[it].settledPage to pageCounts[it] } }
+            .collect { (shownPage, count) -> latestPageShown(shownPage, count) }
     }
 
     val current = textPager.currentPage.coerceIn(texts.indices)
@@ -1226,6 +1261,8 @@ private fun ReaderTopBar(
     editing: Boolean = false,
     /** Only to read: no check boxes and no menu, only the way out. */
     readOnly: Boolean = false,
+    /** Read only: buttons of its own, at the far end. */
+    readOnlyActions: (@Composable RowScope.() -> Unit)? = null,
     /** The step's menu, at the far end (top left in Arabic). */
     menu: @Composable () -> Unit = {},
 ) {
@@ -1251,7 +1288,12 @@ private fun ReaderTopBar(
                 modifier = Modifier.weight(1f),
             )
         }
-        Box(Modifier.width(ActionSize), contentAlignment = Alignment.CenterEnd) { if (!editing && !readOnly) menu() }
+        if (readOnly && readOnlyActions != null) {
+            // Its own buttons, at the far end (flush left in Arabic), as the close button is at the start.
+            Row(verticalAlignment = Alignment.CenterVertically, content = readOnlyActions)
+        } else {
+            Box(Modifier.width(ActionSize), contentAlignment = Alignment.CenterEnd) { if (!editing && !readOnly) menu() }
+        }
     }
 }
 

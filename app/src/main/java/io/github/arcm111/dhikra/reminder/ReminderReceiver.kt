@@ -78,10 +78,24 @@ class ReminderReceiver : BroadcastReceiver() {
                         // When the prayer's time ends, for the countdown (in the city's clock).
                         val endsAt = todaysTimetable(appContext, repository)?.let { timetable ->
                             timetable.endOf(prayer)?.let { end -> endMillis(appContext, repository, end) }
+                        }?.let { end ->
+                            // After midnight العشاء ends this morning, not the next one.
+                            if (end - System.currentTimeMillis() > 12 * 3_600_000L) end - 24 * 3_600_000L else end
                         }
                         ReminderScheduler.showPrayerEndNotification(appContext, prayer, unprayed, repository.loadPrayerEndSound(), endsAt)
                     }
                     ReminderScheduler.schedulePrayerEnds(appContext, bundle.program)
+                }
+            }
+
+            // One of the reminders dismissed: the group's summary looked at again.
+            AppNotifications.ACTION_REFRESH -> AppNotifications.refreshSummary(context)
+
+            // An occasion tomorrow (its eve, at Maghrib): told, then the next one's alarm set.
+            EventReminders.ACTION -> {
+                goAsyncOnIo(context) { appContext ->
+                    EventReminders.eventOf(intent)?.takeIf { EventReminders.stillTomorrow(appContext, it) }?.let { EventReminders.show(appContext, it) }
+                    EventReminders.schedule(appContext)
                 }
             }
 
@@ -97,7 +111,7 @@ class ReminderReceiver : BroadcastReceiver() {
             // Cancelling the notification stops the sound it is playing.
             ReminderScheduler.ACTION_STOP_SOUND -> {
                 val id = intent.getIntExtra(ReminderScheduler.EXTRA_NOTIFICATION_ID, -1)
-                if (id != -1) NotificationManagerCompat.from(context).cancel(id)
+                if (id != -1) AppNotifications.cancel(context, listOf(id))
             }
         }
     }
@@ -134,6 +148,7 @@ class RescheduleReceiver : BroadcastReceiver() {
             ReminderScheduler.scheduleAll(appContext, ProgramRepository(appContext).load().active)
             ReminderScheduler.schedulePrayers(appContext)
             InspirationReminders.schedule(appContext)
+            EventReminders.schedule(appContext)
             runCatching { Widgets.updateAll(appContext) }
         }
     }

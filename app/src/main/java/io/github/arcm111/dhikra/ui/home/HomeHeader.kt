@@ -250,6 +250,8 @@ internal fun SectionPlayButton(section: ProgramSection, state: UiState, onPlay: 
     val started = state.completedIn(section) > 0
     val description = stringResource(if (started) R.string.continue_now_section else R.string.start_now_section, section.title)
     ExtendedFloatingActionButton(
+        containerColor = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
         onClick = { onPlay(nextStep.id) },
         icon = { Icon(Icons.Filled.PlayArrow, null) },
         text = { Text(stringResource(if (started) R.string.play_continue else R.string.play_start)) },
@@ -360,6 +362,8 @@ internal fun OverflowMenu(
             }
             dayToggle?.let { (label, onClick) -> entry(label, { Icon(TodayIcon, null) }, onClick) }
             entry(R.string.prayer_times, { Icon(PrayerIcon, null) }, actions.onOpenPrayerTimes)
+            entry(R.string.quran_title, { Icon(io.github.arcm111.dhikra.ui.components.QuranIcon, null) }, actions.onOpenQuran)
+            entry(R.string.adhkar_title, { Icon(io.github.arcm111.dhikra.ui.components.BeadsIcon, null) }, actions.onOpenAdhkar)
             entry(R.string.calendar_title, { Icon(TodayIcon, null) }, actions.onOpenCalendar)
             // The program followed, as a Dhikra file for another phone.
             entry(R.string.share_program, { Icon(Icons.Outlined.Share, null) }, actions.onShareProgram)

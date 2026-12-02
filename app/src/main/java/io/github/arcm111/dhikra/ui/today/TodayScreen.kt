@@ -300,11 +300,18 @@ private fun DayView(
     val zone = state.prayerTimes?.city?.timeZone
     // The program's day: before الفجر still the day before (see ProgramDay), or yesterday's followed.
     val daysBack = remember(zone, state.day, clockMinutes) { daysSince(state.day, zone) }
-    val dateLine = remember(zone, state.day, daysBack) { todayDates(zone, daysBack).toList().filter { it.isNotEmpty() }.joinToString("  ·  ") }
+    val hijriOffset = io.github.arcm111.dhikra.data.HijriDate.offsetDays(androidx.compose.ui.platform.LocalContext.current)
+    val dateLine = remember(zone, state.day, daysBack, hijriOffset) { todayDates(zone, daysBack, hijriOffset).toList().filter { it.isNotEmpty() }.joinToString("  ·  ") }
     // The day view's three tabs, also swiped between: the day, the program's sections, the library.
     val pager = rememberPagerState { DayTab.entries.size }
     // The program's tab: the program (to see, or to edit), or the day as one timeline.
     var planEditing by rememberSaveable { mutableStateOf(false) }
+    // The program and its library as they were when editing began: put back if it is cancelled.
+    var beforeEditing by remember { mutableStateOf<io.github.arcm111.dhikra.data.ProgramBundle?>(null) }
+    val startEditing = {
+        beforeEditing = state.store.bundle
+        planEditing = true
+    }
     val scope = rememberCoroutineScope()
     // Each tab's list (its scroll position kept while another tab is shown).
     val listStates = DayTab.entries.associateWith { rememberLazyListState() }
@@ -343,7 +350,7 @@ private fun DayView(
                         OverflowMenu(
                             actions,
                             editProgram = {
-                                planEditing = true
+                                startEditing()
                                 scope.launch { pager.animateScrollToPage(DayTab.Calendar.ordinal) }
                             },
                         )
@@ -582,17 +589,26 @@ private fun DayView(
                         readOnly = !planEditing,
                         onOpenSection = onOpenSection,
                     )
-                    // Into editing and out of it, at hand in a lower corner.
-                    ExtendedFloatingActionButton(
-                        onClick = { planEditing = !planEditing },
-                        icon = { Icon(if (planEditing) Icons.Filled.Check else Icons.Outlined.Edit, null) },
-                        text = { Text(stringResource(if (planEditing) R.string.done else R.string.action_edit_short)) },
-                        containerColor = if (planEditing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = if (planEditing) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(end = 16.dp, bottom = padding.calculateBottomPadding() + 16.dp),
-                    )
+                    // Into editing, at hand in a lower corner; out of it, saved or cancelled (all put back).
+                    val corner = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 16.dp, bottom = padding.calculateBottomPadding() + 16.dp)
+                    if (planEditing) {
+                        SaveCancelButtons(
+                            onCancel = {
+                                beforeEditing?.takeIf { it != state.store.bundle }?.let(actions.onRestoreBundle)
+                                beforeEditing = null
+                                planEditing = false
+                            },
+                            onSave = {
+                                beforeEditing = null
+                                planEditing = false
+                            },
+                            modifier = corner,
+                        )
+                    } else {
+                        MainActionButton(Icons.Outlined.Edit, stringResource(R.string.action_edit_short), onClick = startEditing, modifier = corner)
+                    }
                 }
             }
         }
@@ -960,7 +976,8 @@ private fun DayStrip(
                         drawLine(Color.White.copy(alpha = 0.6f), Offset(positions[currentIndex], y), Offset(nowX, y), line, StrokeCap.Round)
                     }
                     NightPhase.Evening -> drawLine(Color.White.copy(alpha = 0.6f), Offset(ishaX, y), Offset(nowX, y), line, StrokeCap.Round)
-                    NightPhase.Dawn -> Unit
+                    // After midnight: still Isha's time — from its start round to now, at the line's start.
+                    NightPhase.Dawn -> drawLine(Color.White.copy(alpha = 0.6f), Offset(ishaX, y), Offset(endX, y), line, StrokeCap.Round)
                 }
                 // The time left until the next prayer, from now: what the dial counts down.
                 val nextIndex = prayers.indexOf(next)
@@ -1131,7 +1148,7 @@ private fun UnfinishedRow(section: ProgramSection, state: UiState, onClick: () -
             CircularProgressIndicator(
                 progress = { if (total == 0) 0f else done.toFloat() / total },
                 modifier = Modifier.fillMaxSize(),
-                color = scheme.primary,
+                color = LocalDhikraPalette.current.done,
                 trackColor = scheme.onSurface.copy(alpha = 0.08f),
                 strokeWidth = 3.dp,
                 strokeCap = StrokeCap.Round,
@@ -1174,7 +1191,8 @@ private fun NowSection(section: ProgramSection, state: UiState, onOpen: () -> Un
                 CircularProgressIndicator(
                     progress = { if (total == 0) 0f else done.toFloat() / total },
                     modifier = Modifier.fillMaxSize(),
-                    color = tone,
+                    // Progress in gold, as everything done.
+                    color = palette.done,
                     trackColor = scheme.primary.copy(alpha = 0.14f),
                     strokeWidth = 4.dp,
                     strokeCap = StrokeCap.Round,
@@ -1987,13 +2005,58 @@ private fun DayTabBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier
     }
 }
 
+/**
+ * Editing's way out, floating in the bottom corner as the main action's dark green: one pill split
+ * in two, cancel (everything put back) and save.
+ */
+@Composable
+private fun SaveCancelButtons(onCancel: () -> Unit, onSave: () -> Unit, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = scheme.primary,
+        contentColor = scheme.onPrimary,
+        shadowElevation = 6.dp,
+        modifier = modifier.height(56.dp),
+    ) {
+        Row(Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier
+                    .fillMaxHeight()
+                    .clickable(onClick = onCancel)
+                    .padding(start = 16.dp, end = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.Close, null, tint = scheme.onPrimary.copy(alpha = 0.8f), modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.cancel), style = MaterialTheme.typography.labelLarge, color = scheme.onPrimary.copy(alpha = 0.85f))
+            }
+            Box(Modifier.width(1.dp).fillMaxHeight().padding(vertical = 14.dp).background(scheme.onPrimary.copy(alpha = 0.3f)))
+            Row(
+                Modifier
+                    .fillMaxHeight()
+                    .clickable(onClick = onSave)
+                    .padding(start = 18.dp, end = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.Check, null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.save), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
 /** A screen's main action, floating in the bottom corner (the end side: the left in Arabic). */
 @Composable
-internal fun MainActionButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+internal fun MainActionButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     ExtendedFloatingActionButton(
         onClick = onClick,
         icon = { Icon(icon, null) },
         text = { Text(label) },
+        containerColor = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+        modifier = modifier,
     )
 }
 
@@ -2007,13 +2070,15 @@ private fun daysSince(day: String, timeZone: String?): Int = runCatching {
     Math.round((today - then) / (24.0 * 3600_000.0)).toInt().coerceAtLeast(0)
 }.getOrDefault(0)
 
-private fun todayDates(timeZone: String?, daysBack: Int = 0): Pair<String, String> {
+private fun todayDates(timeZone: String?, daysBack: Int = 0, hijriOffset: Int = 0): Pair<String, String> {
     val zone = android.icu.util.TimeZone.getTimeZone(timeZone ?: java.util.TimeZone.getDefault().id)
     val now = java.util.Date(System.currentTimeMillis() - daysBack * 24L * 3600_000L)
+    // The Hijri date with the user's adjustment (moon sighting where they live).
+    val hijriNow = java.util.Date(now.time + io.github.arcm111.dhikra.data.HijriDate.shift(hijriOffset))
     fun format(style: Int, locale: String) =
         android.icu.text.DateFormat.getDateInstance(style, android.icu.util.ULocale(locale))
             .apply { this.timeZone = zone }
-            .format(now)
+            .format(hijriNow)
     // The weekday, day and month: the year is the Hijri date's.
     fun dayAndMonth(locale: String) =
         android.icu.text.DateFormat.getInstanceForSkeleton("EEEEdMMMM", android.icu.util.ULocale(locale))

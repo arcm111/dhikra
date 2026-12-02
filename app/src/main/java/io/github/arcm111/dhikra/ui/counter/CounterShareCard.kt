@@ -124,7 +124,7 @@ object CounterShareCard {
         val hijri = android.icu.text.DateFormat.getDateInstance(
             android.icu.text.DateFormat.LONG,
             android.icu.util.ULocale(if (arabic) "ar@calendar=islamic-umalqura;numbers=arab" else "en@calendar=islamic-umalqura"),
-        ).format(now)
+        ).format(Date(now.time + io.github.arcm111.dhikra.data.HijriDate.shift(io.github.arcm111.dhikra.data.HijriDate.offsetDays())))
         "$gregorian  ·  $hijri"
     }.getOrDefault("")
 }

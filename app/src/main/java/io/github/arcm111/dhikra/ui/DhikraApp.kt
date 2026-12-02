@@ -92,6 +92,8 @@ private object Route {
     const val SETTINGS = "settings"
     const val ABOUT = "about"
     const val CALENDAR = "calendar"
+    const val QURAN = "quran"
+    const val ADHKAR = "adhkar"
 
     /** A favourite in the step view, read-only (its reference follows). */
     const val FAVOURITE = "favourite/"
@@ -241,6 +243,7 @@ fun DhikraApp(viewModel: MainViewModel) {
         onDeleteGroup = viewModel::deleteGroup,
         onSaveGroupCopy = viewModel::saveGroupCopy,
         onSaveSectionEdit = viewModel::saveSectionEdit,
+        onRestoreBundle = viewModel::restoreBundle,
         onDuplicateProgram = { viewModel.duplicateProgram(resources.getString(R.string.section_copy, state.program.name)) },
         onShareProgram = shareProgram,
         onExportProgram = { exportLauncher.launch(viewModel.exportFileName()) },
@@ -255,6 +258,8 @@ fun DhikraApp(viewModel: MainViewModel) {
         onDismissYesterday = viewModel::dismissYesterday,
         onLoadPeriodProgress = viewModel::periodProgress,
         onOpenCalendar = { navigate(Route.CALENDAR) },
+        onOpenQuran = { navigate(Route.QURAN) },
+        onOpenAdhkar = { navigate(Route.ADHKAR) },
     )
     val settingsActions = SettingsActions(
         onTextSize = { dialog = AppDialog.TextSize },
@@ -332,6 +337,8 @@ fun DhikraApp(viewModel: MainViewModel) {
                     onOpenPrayerTimes = { navigate(Route.PRAYER) },
                 )
                 current == Route.ABOUT -> AboutScreen(onBack = back)
+                current == Route.QURAN -> io.github.arcm111.dhikra.ui.quran.QuranScreen(state = state, actions = homeActions, onBack = back)
+                current == Route.ADHKAR -> io.github.arcm111.dhikra.ui.hisn.AdhkarScreen(state = state, actions = homeActions, onBack = back)
                 current == Route.CALENDAR -> io.github.arcm111.dhikra.ui.calendar.CalendarScreen(
                     onBack = back,
                     timeZone = state.prayerTimes?.city?.timeZone,

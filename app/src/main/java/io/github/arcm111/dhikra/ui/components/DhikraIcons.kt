@@ -86,7 +86,7 @@ val MosqueIcon: ImageVector = lineIcon(
     "M10,21v-4.2a2,2 0 0 1 4,0V21",
 )
 
-/** Kaaba silhouette: the pilgrimage section. */
+/** Kaaba silhouette: the pilgrimage section, and the qibla. */
 val KaabaIcon: ImageVector = lineIcon(
     "DhikraKaaba",
     "M4.6,8.6L12,5l7.4,3.6v9.8L12,22l-7.4,-3.6z",
@@ -116,6 +116,89 @@ val StarOrnamentIcon: ImageVector = materialIcon("DhikraStar") {
         close()
     }
 }
+
+/** A drop of water: purity (wudu). */
+val DropIcon: ImageVector = lineIcon("DhikraDrop", "M12,3.5c3,4 6,7.4 6,10.8a6,6 0 0 1 -12,0c0,-3.4 3,-6.8 6,-10.8z")
+
+/** A bowl with steam: food. */
+val BowlIcon: ImageVector = lineIcon("DhikraBowl", "M4,12.5h16a8,8 0 0 1 -16,0z", "M9.5,4.5v4", "M14.5,4.5v4", "M12,3.5v4")
+
+/** A shield: protection. */
+val ShieldIcon: ImageVector = lineIcon("DhikraShield", "M12,3.2l7.5,3v5.6c0,4.6 -3.2,7.9 -7.5,9.6c-4.3,-1.7 -7.5,-5 -7.5,-9.6v-5.6z")
+
+/** A cloud with rain: rain and nature. */
+val RainIcon: ImageVector = lineIcon(
+    "DhikraRain",
+    "M7,15a4,4 0 1 1 0.9,-7.9a5,5 0 0 1 9.6,1.4a3.3,3.3 0 1 1 -0.5,6.5z",
+    "M8.5,18l-1,2.5", "M12.5,18l-1,2.5", "M16.5,18l-1,2.5",
+)
+
+/** A cross of care: illness. */
+val CareIcon: ImageVector = lineIcon("DhikraCare", "M9.5,4h5v5.5h5.5v5h-5.5v5.5h-5v-5.5h-5.5v-5h5.5z")
+
+/** Two people: company and dealings. */
+val PeopleIcon: ImageVector = lineIcon(
+    "DhikraPeople",
+    "M9,5.5a3,3 0 1 1 0,6a3,3 0 1 1 0,-6z",
+    "M3.5,19.5c0.6,-3.4 2.8,-5.5 5.5,-5.5s4.9,2.1 5.5,5.5",
+    "M16,6.5a2.5,2.5 0 1 1 0,5",
+    "M17,14.3c2,0.6 3.2,2.5 3.5,5.2",
+)
+
+/** A road into the distance: travel. */
+val RoadIcon: ImageVector = lineIcon("DhikraRoad", "M9,3.5l-4.5,17", "M15,3.5l4.5,17", "M12,5v2.5", "M12,10.5v3", "M12,16.5v3.5")
+
+/** A house: the home. */
+val HouseIcon: ImageVector = lineIcon("DhikraHouse", "M4,11l8,-6.5 8,6.5", "M6,9.5v10h12v-10", "M10.5,19.5v-5h3v5")
+
+/** A family (a larger and a smaller figure, a heart above): family and occasions. */
+val FamilyIcon: ImageVector = lineIcon(
+    "DhikraFamily",
+    "M8,8.5a2.5,2.5 0 1 1 0,5a2.5,2.5 0 1 1 0,-5z",
+    "M3.5,20c0.5,-2.9 2.3,-4.6 4.5,-4.6s4,1.7 4.5,4.6",
+    "M16.5,11.5a2,2 0 1 1 0,4a2,2 0 1 1 0,-4z",
+    "M13.8,20c0.4,-1.9 1.5,-3 2.7,-3s2.3,1.1 2.7,3",
+    "M16.5,8.8c-1.6,-1.2 -2.6,-2.1 -2.6,-3.2a1.3,1.3 0 0 1 2.6,-0.4a1.3,1.3 0 0 1 2.6,0.4c0,1.1 -1,2 -2.6,3.2z",
+)
+
+/** A bookmark ribbon, outlined: bookmark this page. */
+val BookmarkIcon: ImageVector = lineIcon(
+    "DhikraBookmark",
+    "M7,3.5h10a1.2,1.2 0 0 1 1.2,1.2v15.8l-6.2,-4.2 -6.2,4.2v-15.8a1.2,1.2 0 0 1 1.2,-1.2z",
+)
+
+/** A bookmark ribbon, filled: this page is bookmarked. */
+val BookmarkFilledIcon: ImageVector = materialIcon("DhikraBookmarkFilled") {
+    materialPath {
+        moveTo(7f, 3.5f)
+        lineTo(17f, 3.5f)
+        lineTo(18.2f, 4.7f)
+        lineTo(18.2f, 20.5f)
+        lineTo(12f, 16.3f)
+        lineTo(5.8f, 20.5f)
+        lineTo(5.8f, 4.7f)
+        close()
+    }
+}
+
+/** Ribbons stacked: the bookmarks. */
+val BookmarksIcon: ImageVector = lineIcon(
+    "DhikraBookmarks",
+    "M8.5,6.5h9a1,1 0 0 1 1,1v13l-5.5,-3.7 -5.5,3.7v-13a1,1 0 0 1 1,-1z",
+    "M5.5,16.5v-12a1,1 0 0 1 1,-1h8.5",
+)
+
+/** An index's lines: the surahs' list. */
+val IndexIcon: ImageVector = lineIcon(
+    "DhikraIndex",
+    "M9,6.5h11",
+    "M9,12h11",
+    "M9,17.5h11",
+    "M4.5,6.5h0.5",
+    "M4.5,12h0.5",
+    "M4.5,17.5h0.5",
+    autoMirror = true,
+)
 
 /** Filled rounded square: stops a sound being played. */
 val StopIcon: ImageVector = materialIcon("DhikraStop") {

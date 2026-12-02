@@ -494,6 +494,25 @@ data class Program(
     fun removeSection(sectionId: String): Program =
         copy(sections = sections.filterNot { it.id == sectionId })
 
+    /**
+     * The sections [before] (in the order shown: by time) put in the order [after] (the same ids): each
+     * takes the time of the place it moved to (its prayer and offset, or fixed time and clock), so the
+     * order shown is the new one; the program's own order follows (for sections of the same minute).
+     */
+    fun reorderSections(before: List<String>, after: List<String>): Program {
+        if (before.size != after.size || before.toSet() != after.toSet()) return this
+        val byId = sections.associateBy { it.id }
+        val slots = before.map { byId[it] ?: return this }
+        val moved = after.mapIndexed { i, id ->
+            byId.getValue(id).copy(anchor = slots[i].anchor, reminderMinutes = slots[i].reminderMinutes, zone = slots[i].zone)
+        }
+        val ids = before.toSet()
+        val positions = sections.indices.filter { sections[it].id in ids }
+        val out = sections.toMutableList()
+        positions.forEachIndexed { k, position -> out[position] = moved[k] }
+        return copy(sections = out)
+    }
+
     fun moveSection(sectionId: String, delta: Int): Program =
         copy(sections = sections.move(sections.indexOfFirst { it.id == sectionId }, delta))
 

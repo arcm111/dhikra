@@ -275,6 +275,8 @@ fun EditorScreen(
         floatingActionButton = {
             if (!single) {
                 ExtendedFloatingActionButton(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
                     onClick = { dialog = EditorDialog.Section(null) },
                     icon = { Icon(Icons.Filled.Add, null) },
                     text = { Text(stringResource(R.string.add_section)) },

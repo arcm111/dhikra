@@ -106,6 +106,7 @@ different name and with a different icon, so that people aren't misled into thin
 | Quran text (Uthmani) | [Tanzil Project](https://tanzil.net) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), used verbatim |
 | Cities, coordinates and time zones | [GeoNames](https://www.geonames.org) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Morning and evening adhkar | [Seen-Arabic/Morning-And-Evening-Adhkar-DB](https://github.com/Seen-Arabic/Morning-And-Evening-Adhkar-DB) | [MIT](scripts/starter/adhkar-db/LICENSE) |
+| Adhkar and du'a by occasion: *Hisn al-Muslim* by Sa'id ibn Wahf al-Qahtani | data from [muslimpack/HisnElmoslem_App](https://github.com/muslimpack/HisnElmoslem_App) | [GPL-3.0](scripts/hisn/LICENSE-HisnElmoslem) |
 | Azan recording ("Beautiful adhan") | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Beautiful_adhan.ogg) | Public domain (CC0) |
 | Prayer time calculation | [Adhan](https://github.com/batoulapps/adhan-kotlin) by Batoul Apps | MIT |
 | Android Jetpack and Compose | Google / AOSP | Apache 2.0 |

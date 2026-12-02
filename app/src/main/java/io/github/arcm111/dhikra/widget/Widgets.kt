@@ -309,7 +309,8 @@ object Widgets {
         when (night) {
             NightPhase.Day, NightPhase.None -> canvas.drawLine(positions[currentIndex], y, nowX, y, line)
             NightPhase.Evening -> canvas.drawLine(ishaX, y, nowX, y, line)
-            NightPhase.Dawn -> Unit
+            // After midnight: still Isha's time — from its start round to now, at the line's start.
+            NightPhase.Dawn -> canvas.drawLine(ishaX, y, endX, y, line)
         }
         // The time left until the next prayer, from now.
         val nextX = positions[prayers.indexOf(next)]
@@ -390,20 +391,23 @@ object Widgets {
         val arabic = AppLanguage.current == AppLanguage.AR
         val rtl = AppLanguage.current.isRtl
         val icuZone = android.icu.util.TimeZone.getTimeZone(zone.id)
+        // The user's adjustment: a moment's Hijri date is Umm al-Qura's for it shifted so many days.
+        val shift = io.github.arcm111.dhikra.data.HijriDate.shift(io.github.arcm111.dhikra.data.HijriDate.offsetDays(context))
         val hijri = android.icu.util.IslamicCalendar(icuZone, android.icu.util.ULocale("ar")).apply {
             calculationType = android.icu.util.IslamicCalendar.CalculationType.ISLAMIC_UMALQURA
-            timeInMillis = now
+            timeInMillis = now + shift
         }
         val today = hijri.get(android.icu.util.Calendar.DAY_OF_MONTH)
         val days = hijri.getActualMaximum(android.icu.util.Calendar.DAY_OF_MONTH)
         hijri.set(android.icu.util.Calendar.DAY_OF_MONTH, 1)
         hijri.set(android.icu.util.Calendar.HOUR_OF_DAY, 12)
-        val firstWeekday = hijri.get(android.icu.util.Calendar.DAY_OF_WEEK)
+        // Each Hijri day's own date: its Umm al-Qura moment less the adjustment.
         val dates = (1..days).map { day ->
             hijri.set(android.icu.util.Calendar.DAY_OF_MONTH, day)
-            hijri.timeInMillis
+            hijri.timeInMillis - shift
         }
         val gregorian = Calendar.getInstance(zone)
+        val firstWeekday = gregorian.apply { timeInMillis = dates.first() }.get(Calendar.DAY_OF_WEEK)
         fun gregorianDay(millis: Long) = gregorian.apply { timeInMillis = millis }.get(Calendar.DAY_OF_MONTH)
 
         val numbers = if (arabic) "ar@numbers=arab" else "en"
@@ -411,7 +415,7 @@ object Widgets {
             android.icu.text.DateFormat.getInstanceForSkeleton(skeleton, android.icu.util.ULocale(locale))
                 .apply { timeZone = icuZone }
                 .format(Date(millis))
-        val monthTitle = format("yMMMM", if (arabic) "ar@calendar=islamic-umalqura;numbers=arab" else "en@calendar=islamic-umalqura", now)
+        val monthTitle = format("yMMMM", if (arabic) "ar@calendar=islamic-umalqura;numbers=arab" else "en@calendar=islamic-umalqura", now + shift)
         val first = dates.first()
         val last = dates.last()
         val span = if (format("yM", "en", first) == format("yM", "en", last)) format("yMMMM", numbers, first)

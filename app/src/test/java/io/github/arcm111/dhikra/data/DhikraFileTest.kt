@@ -150,7 +150,7 @@ class DhikraFileTest {
         val makkah = MockPrayerTimes.timetable("makkah", "2026-11-06")!!
         assertEquals(6 * 60 + 30, makkah.endOf(Prayer.FAJR))
         assertEquals(15 * 60 + 16, makkah.endOf(Prayer.DHUHR))
-        assertEquals(24 * 60, makkah.endOf(Prayer.ISHA)) // midnight, the day's end
+        assertEquals(5 * 60 + 12 + 24 * 60, makkah.endOf(Prayer.ISHA)) // the next Fajr
         assertNull(makkah.endOf(Prayer.SUNRISE))
     }
 }

@@ -68,6 +68,8 @@ class DevicePrayerTimes(
         nameEn = record.nameEn,
         countryEn = record.countryEn,
         regionEn = record.regionEn,
+        latitude = record.latitude,
+        longitude = record.longitude,
     )
 
     companion object {

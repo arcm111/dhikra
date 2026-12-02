@@ -189,6 +189,7 @@ object InspirationReminders {
             .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
             .setContentIntent(open)
             .setAutoCancel(true)
+            .setGroup(AppNotifications.GROUP)
         if (io.github.arcm111.dhikra.ui.AppLanguage.current.isRtl) {
             // In Arabic: the text right to left and aligned right, in a layout of the app's own (the
             // system's aligns it as the phone's language does), under the system's header.
@@ -202,7 +203,7 @@ object InspirationReminders {
                 .setCustomContentView(views(1))
                 .setCustomBigContentView(views(Int.MAX_VALUE))
         }
-        NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, builder.build())
+        AppNotifications.post(context, NOTIFICATION_ID, builder.build())
     }
 
     /** The collection's colour, for the notification's icon and app name. */

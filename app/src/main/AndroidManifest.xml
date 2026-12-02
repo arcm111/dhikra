@@ -3,6 +3,13 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- The qibla compass: used when there, the phone listed without one too. -->
+    <uses-feature android:name="android.hardware.sensor.compass" android:required="false" />
+    <!-- Only while setting a place for the indoor qibla: finding the building (OpenStreetMap or
+         Google Maps), and, if allowed, where the phone is (removable after, from the compass). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- The floating counter: shown over other apps, from a foreground service. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -20,6 +27,8 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Dhikra">
+        <!-- Google Maps (the satellite map for a place's wall); empty without a key. -->
+        <meta-data android:name="com.google.android.geo.API_KEY" android:value="${mapsApiKey}" />
         <!-- The Hijri calendar widget's months, from a tap on its title. -->
         <activity
             android:name=".widget.MonthPickerActivity"

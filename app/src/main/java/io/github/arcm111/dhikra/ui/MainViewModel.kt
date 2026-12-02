@@ -225,6 +225,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 ReminderScheduler.scheduleAll(application, loaded.program)
                 ReminderScheduler.schedulePrayers(application)
                 io.github.arcm111.dhikra.reminder.InspirationReminders.schedule(application)
+                // The occasions' eves; the Hijri adjustment read for the screens that show dates.
+                io.github.arcm111.dhikra.data.HijriDate.offsetDays(application)
+                io.github.arcm111.dhikra.reminder.EventReminders.schedule(application)
             }
         }
     }
@@ -522,6 +525,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(progress = progress) }
         val summary = ProgramSummary.of(current.program.id, current.schedule, progress)
         viewModelScope.launch(Dispatchers.IO) {
+            // What is now done needs no reminder left in the notifications.
+            ReminderScheduler.clearDone(getApplication(), current.schedule.sections, progress)
             repository.saveProgress(current.day, progress)
             // The day's record, for the overall progress.
             repository.history.saveSummary(current.day, summary, counterCounts(progress))
@@ -589,6 +594,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     it
                 }
             }
+            // Counted outside the app (the floating counter, a widget): what is now done needs no reminder.
+            withContext(Dispatchers.IO) { ReminderScheduler.clearDone(getApplication(), _state.value.schedule.sections, progress) }
         }
     }
 
@@ -708,6 +715,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      * groups changed with it — all at once.
      */
     fun saveSectionEdit(change: SectionEdit) = edit { change.applyTo(it) }
+
+    /** Puts the followed program and its library back as they were ([bundle]): editing cancelled. */
+    fun restoreBundle(bundle: io.github.arcm111.dhikra.data.ProgramBundle) = edit { bundle }
 
     /** Adds or updates an entry of the library collections. */
     fun saveEntry(entry: LibraryEntry) = edit { it.copy(library = it.library.upsert(entry)) }

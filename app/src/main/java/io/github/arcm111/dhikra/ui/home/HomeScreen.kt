@@ -155,6 +155,8 @@ class HomeActions(
     val onSaveGroupCopy: (io.github.arcm111.dhikra.data.LibraryGroup, String) -> Unit = { copy, _ -> onSaveGroup(copy) },
     /** Saves a section edited in the program tab: the section and the library texts and groups it changed, at once. */
     val onSaveSectionEdit: (io.github.arcm111.dhikra.data.SectionEdit) -> Unit = {},
+    /** Puts the followed program and its library back as they were: the program's editing cancelled. */
+    val onRestoreBundle: (io.github.arcm111.dhikra.data.ProgramBundle) -> Unit = {},
     /** Shares the favourites, or a library text or group ([io.github.arcm111.dhikra.data.Favourites] reference), as a Dhikra file. */
     val onShareFavourites: () -> Unit = {},
     /** Opens a library text or group ([io.github.arcm111.dhikra.data.Favourites] reference) full screen, to read. */
@@ -167,6 +169,10 @@ class HomeActions(
     val onDismissYesterday: () -> Unit = {},
     /** Opens the calendar (Hijri months, with the Gregorian dates). */
     val onOpenCalendar: () -> Unit = {},
+    /** Opens the Quran reader. */
+    val onOpenQuran: () -> Unit = {},
+    /** Opens the adhkar and du'a library (Hisn al-Muslim, by occasion). */
+    val onOpenAdhkar: () -> Unit = {},
     /** The progress over a week, month or year (from the days' records), for the progress card. */
     val onLoadPeriodProgress: suspend (io.github.arcm111.dhikra.data.ProgressPeriod) -> io.github.arcm111.dhikra.data.PeriodProgress? = { null },
 )

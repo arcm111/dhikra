@@ -1,5 +1,6 @@
 package io.github.arcm111.dhikra.reminder
 
+import io.github.arcm111.dhikra.data.isCompleteIn
 import io.github.arcm111.dhikra.data.PrayerTask
 import kotlin.math.sin
 import android.graphics.Paint
@@ -66,6 +67,9 @@ object ReminderScheduler {
     private const val PREFS = "dhikra_reminders"
     private const val KEY_SCHEDULED = "scheduled_sections"
     private const val PRAYER_NOTIFICATION_BASE = 0x5A1A0
+    /** The section reminder shown (one at a time), and which section it is for. */
+    private const val SECTION_NOTIFICATION_ID = 0x5A1B0
+    private const val KEY_SHOWN_SECTION = "shown_section"
 
     fun scheduleAll(context: Context, program: Program) {
         val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
@@ -187,9 +191,12 @@ object ReminderScheduler {
      */
     fun nextPrayerTrigger(now: Calendar, minutesOn: (day: String) -> Int?): Long? {
         val dayFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = now.timeZone }
-        for (offset in 0..1) {
+        // From yesterday: a time past its day's midnight (العشاء's end, at the next الفجر) may be
+        // still to come this morning.
+        for (offset in -1..1) {
             val day = (now.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, offset) }
-            val minutes = minutesOn(dayFormat.format(day.time)) ?: return null
+            // (Yesterday's times are only a bonus: none, and today's and tomorrow's still count.)
+            val minutes = minutesOn(dayFormat.format(day.time)) ?: if (offset < 0) continue else return null
             day.set(Calendar.HOUR_OF_DAY, minutes / 60)
             day.set(Calendar.MINUTE, minutes % 60)
             day.set(Calendar.SECOND, 0)
@@ -258,6 +265,10 @@ object ReminderScheduler {
         is ReminderSound.Device -> "${base}_sound_" + Integer.toHexString(sound.uri.hashCode())
     }
 
+    /** The notifications of the prayers other than [prayer] (each prayer's alert and end reminder share one). */
+    private fun otherPrayers(prayer: Prayer): List<Int> =
+        Prayer.entries.filter { it.isPrayer && it != prayer }.map { PRAYER_NOTIFICATION_BASE + it.ordinal }
+
     /** Creates (if needed) the channel of [sound] for [base] and returns its id. */
     fun ensureChannel(
         context: Context,
@@ -271,6 +282,7 @@ object ReminderScheduler {
             PRAYER_CHANNEL_ID -> R.string.prayer_channel to R.string.prayer_channel_desc
             PRAYER_END_CHANNEL_ID -> R.string.prayer_end_channel to R.string.prayer_end_channel_desc
             InspirationReminders.CHANNEL_ID -> R.string.inspiration_channel to R.string.inspiration_channel_desc
+            EventReminders.CHANNEL_ID -> R.string.event_reminders to R.string.event_reminders_note
             else -> R.string.reminder_channel to R.string.reminder_channel_desc
         }
         val soundName = when (sound) {
@@ -338,6 +350,30 @@ object ReminderScheduler {
 
     // Permission is verified by hasNotificationPermission() (POST_NOTIFICATIONS only exists on 33+).
     @SuppressLint("MissingPermission")
+    /**
+     * Takes away the reminders of what is now done ([sections] resolved, with [progress]): a
+     * finished section's, and a prayer's (its alert or its end reminder) once its own step is
+     * checked off.
+     */
+    fun clearDone(context: Context, sections: List<ProgramSection>, progress: Map<String, Int>) {
+        val shownSection = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_SHOWN_SECTION, null)
+        val done = buildList {
+            sections.forEach { section ->
+                val steps = section.trackableItems
+                if (steps.isNotEmpty() && steps.all { it.isCompleteIn(progress) }) {
+                    if (section.id == shownSection) add(SECTION_NOTIFICATION_ID)
+                    // (A reminder of an earlier version, one per section.)
+                    add(section.id.hashCode())
+                }
+            }
+            Prayer.entries.filter { it.isPrayer }.forEach { prayer ->
+                val tasks = io.github.arcm111.dhikra.data.prayerTasks(sections, prayer)
+                if (tasks.isNotEmpty() && tasks.all { it.step.isCompleteIn(progress) }) add(PRAYER_NOTIFICATION_BASE + prayer.ordinal)
+            }
+        }
+        AppNotifications.cancel(context, done)
+    }
+
     fun showNotification(context: Context, section: ProgramSection, sound: ReminderSound = ReminderSound.Default) {
         @Suppress("NAME_SHADOWING") val context = context.localized() // in the app's language
         if (!hasNotificationPermission(context)) return
@@ -355,6 +391,9 @@ object ReminderScheduler {
             .setContentIntent(open)
             .addAction(0, context.getString(R.string.reminder_start), open)
             .setAutoCancel(true)
+            // A group of its own: the system then does not bundle the app's notifications under an
+            // automatic summary, which showed as a second, smaller copy of the reminder.
+            .setGroup(AppNotifications.GROUP)
         // In Arabic: right to left and aligned right, whatever the phone's own language (the
         // system's layout follows the phone's), as the random reminders.
         if (io.github.arcm111.dhikra.ui.AppLanguage.current.isRtl) {
@@ -367,7 +406,9 @@ object ReminderScheduler {
                 .setCustomHeadsUpContentView(views)
         }
         val notification = builder.build()
-        NotificationManagerCompat.from(context).notify(section.id.hashCode(), notification)
+        // One section reminder at a time: the latest (the ones before are in the app's unfinished card).
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString(KEY_SHOWN_SECTION, section.id) }
+        AppNotifications.post(context, SECTION_NOTIFICATION_ID, notification)
     }
 
     /**
@@ -397,6 +438,7 @@ object ReminderScheduler {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(openAppIntent(context, null, id))
             .setAutoCancel(true)
+            .setGroup(AppNotifications.GROUP)
         if (sound == ReminderSound.Azan) {
             val stop = PendingIntent.getBroadcast(
                 context,
@@ -408,7 +450,8 @@ object ReminderScheduler {
             )
             builder.addAction(0, context.getString(R.string.stop_azan), stop)
         }
-        NotificationManagerCompat.from(context).notify(id, builder.build())
+        // One prayer's at a time: the one before's alert (or end reminder) taken away.
+        AppNotifications.post(context, id, builder.build(), replacing = otherPrayers(prayer))
     }
 
     /**
@@ -431,8 +474,11 @@ object ReminderScheduler {
         // About the prayer itself. It takes the place of the prayer's own alert (the same
         // notification) and of the reminder of the section holding the prayer.
         val id = PRAYER_NOTIFICATION_BASE + prayer.ordinal
-        val manager = NotificationManagerCompat.from(context)
-        unprayed.forEach { manager.cancel(it.section.id.hashCode()) }
+        // The reminders of the sections this one stands for, and the other prayers', give way to it.
+        val shownSection = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_SHOWN_SECTION, null)
+        val replacing = otherPrayers(prayer) + unprayed.flatMap {
+            listOfNotNull(SECTION_NOTIFICATION_ID.takeIf { _ -> it.section.id == shownSection }, it.section.id.hashCode())
+        }
         val name = context.getString(prayer.label)
         val text = context.getString(R.string.prayer_end_text, name)
         // Opens the section holding the prayer, to check it off.
@@ -448,6 +494,7 @@ object ReminderScheduler {
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setContentIntent(open)
             .setAutoCancel(true)
+            .setGroup(AppNotifications.GROUP)
         if (endsAt != null && endsAt > System.currentTimeMillis()) {
             // A live countdown to the end of the prayer's time, gone once it has ended.
             builder.setWhen(endsAt)
@@ -456,7 +503,7 @@ object ReminderScheduler {
                 .setChronometerCountDown(true)
                 .setTimeoutAfter(endsAt - System.currentTimeMillis())
         }
-        manager.notify(id, builder.build())
+        AppNotifications.post(context, id, builder.build(), replacing = replacing)
     }
 
     /** The prayer alerts' large icon: the crescent in white on a gold disc. */

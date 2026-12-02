@@ -38,6 +38,8 @@ class DevicePrayerTimesTest {
                 "104515", "مكة المكرمة", "السعودية", "SA", "مكة المكرمة", "Asia/Riyadh",
                 // The English names, for the English interface.
                 nameEn = "Makkah", countryEn = "Saudi Arabia", regionEn = "Makkah Region",
+                // Where it is, for the qibla.
+                latitude = 21.42664, longitude = 39.82563,
             ),
             city,
         )

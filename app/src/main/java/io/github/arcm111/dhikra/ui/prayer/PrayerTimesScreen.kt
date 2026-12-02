@@ -1,5 +1,8 @@
 package io.github.arcm111.dhikra.ui.prayer
 
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.animateContentSize
 import io.github.arcm111.dhikra.ui.components.PageHeader
 import io.github.arcm111.dhikra.ui.components.dhikraFieldColors
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -223,22 +226,50 @@ fun PrayerTimesScreen(
 
 private val MaxWidth = 560.dp
 
-/** The next prayer, large, on the brand's dark green with the countdown and the city. */
+/**
+ * The next prayer, large, on the brand's dark green with the countdown and the city; the Kaaba in
+ * its corner turns it into the qibla compass (and back, or with the back button).
+ */
 @Composable
 private fun NextPrayerCard(timetable: PrayerTimetable, next: UpcomingPrayer, onChangeCity: () -> Unit, onSettings: () -> Unit) {
     val palette = LocalDhikraPalette.current
+    val latitude = timetable.city.latitude
+    val longitude = timetable.city.longitude
+    var compass by rememberSaveable { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = compass) { compass = false }
     Surface(
         shape = MaterialTheme.shapes.extraLarge,
         color = Color.Transparent,
         shadowElevation = 4.dp,
         modifier = Modifier.widthIn(max = MaxWidth).fillMaxWidth(),
     ) {
-      Box {
+      Box(
+          Modifier
+              .background(Brush.linearGradient(listOf(palette.headerStart, palette.headerEnd)))
+              .starLattice(Color.White.copy(alpha = 0.05f))
+              .animateContentSize(),
+      ) {
+        androidx.compose.animation.AnimatedContent(
+            targetState = compass && latitude != null && longitude != null,
+            transitionSpec = {
+                (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(250)) togetherWith
+                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150)))
+                    .using(androidx.compose.animation.SizeTransform(clip = false))
+            },
+            label = "qiblaFlip",
+        ) { showCompass ->
+          if (showCompass) {
+            io.github.arcm111.dhikra.ui.qibla.QiblaCompass(
+                latitude = latitude!!,
+                longitude = longitude!!,
+                timeZone = timetable.city.timeZone,
+                countryCode = timetable.city.countryCode,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 18.dp),
+            )
+          } else {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Brush.linearGradient(listOf(palette.headerStart, palette.headerEnd)))
-                .starLattice(Color.White.copy(alpha = 0.05f))
                 .padding(horizontal = 20.dp, vertical = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -282,9 +313,23 @@ private fun NextPrayerCard(timetable: PrayerTimetable, next: UpcomingPrayer, onC
                 )
             }
         }
+          }
+        }
         // The settings: the prayers' alerts and how the times are calculated.
-        IconButton(onClick = onSettings, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)) {
-            Icon(Icons.Outlined.Settings, stringResource(R.string.prayer_settings), tint = Color.White.copy(alpha = 0.9f))
+        if (!compass) {
+            IconButton(onClick = onSettings, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)) {
+                Icon(Icons.Outlined.Settings, stringResource(R.string.prayer_settings), tint = Color.White.copy(alpha = 0.9f))
+            }
+        }
+        // The qibla: the Kaaba turns the card into the compass, ✕ turns it back.
+        if (latitude != null && longitude != null) {
+            IconButton(onClick = { compass = !compass }, modifier = Modifier.align(Alignment.TopStart).padding(6.dp)) {
+                if (compass) {
+                    Icon(Icons.Filled.Close, stringResource(R.string.qibla_close), tint = Color.White.copy(alpha = 0.9f))
+                } else {
+                    Icon(io.github.arcm111.dhikra.ui.components.KaabaIcon, stringResource(R.string.qibla_title), tint = Color.White.copy(alpha = 0.9f))
+                }
+            }
         }
       }
     }

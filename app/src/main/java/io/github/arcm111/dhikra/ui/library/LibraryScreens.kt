@@ -418,6 +418,8 @@ fun SettingsScreen(
                     InspirationSettings(onShare = onShareReminders, picked = reminderCount)
                 }
             }
+            // The occasions of the Hijri year: reminded the evening before; the Hijri date adjusted.
+            item { SettingsGroup { OccasionSettings() } }
                 }
                 SettingsPage.Data -> {
                     item { PageHint(R.string.settings_data_hint) }
@@ -588,6 +590,14 @@ fun AboutScreen(onBack: () -> Unit) {
                         subtitle = stringResource(R.string.adhkar_source_details),
                         leading = { RowIcon(BeadsIcon) },
                         onClick = { uriHandler.openUri(adhkarUrl) },
+                    )
+                    // Hisn al-Muslim: its author, and the HisnElmoslem app's data (GPL-3.0).
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    SettingsRow(
+                        title = stringResource(R.string.hisn_source),
+                        subtitle = stringResource(R.string.hisn_source_details),
+                        leading = { RowIcon(BeadsIcon) },
+                        onClick = { uriHandler.openUri("https://github.com/muslimpack/HisnElmoslem_App") },
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     val azanUrl = stringResource(R.string.azan_source_url)
@@ -894,6 +904,47 @@ private fun InspirationSettings(onShare: () -> Unit, picked: Int) {
     }
 }
 
+/**
+ * The occasions' settings: their reminder the evening before (on or off), and the Hijri date moved
+ * a day or two (moon sighting where the user lives), for the whole app.
+ */
+@Composable
+private fun OccasionSettings() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var on by remember { mutableStateOf(io.github.arcm111.dhikra.data.HijriDate.remindersOn(context)) }
+    var offset by remember { mutableIntStateOf(io.github.arcm111.dhikra.data.HijriDate.offsetDays(context)) }
+    SwitchRow(
+        title = stringResource(R.string.event_reminders),
+        subtitle = stringResource(R.string.event_reminders_note),
+        icon = { RowIcon(io.github.arcm111.dhikra.ui.components.TodayIcon) },
+        checked = on,
+        onCheckedChange = {
+            on = it
+            io.github.arcm111.dhikra.data.HijriDate.setRemindersOn(context, it)
+            io.github.arcm111.dhikra.reminder.EventReminders.schedule(context)
+        },
+    )
+    val max = io.github.arcm111.dhikra.data.HijriDate.MAX_OFFSET
+    fun set(days: Int) {
+        offset = days
+        io.github.arcm111.dhikra.data.HijriDate.setOffsetDays(context, days)
+        runCatching { io.github.arcm111.dhikra.widget.Widgets.updateAll(context) }
+        io.github.arcm111.dhikra.reminder.EventReminders.schedule(context)
+    }
+    StepperRow(
+        label = stringResource(R.string.hijri_adjust),
+        value = (if (offset > 0) "+" else if (offset < 0) "−" else "") + uiDigits(kotlin.math.abs(offset)),
+        onMinus = if (offset > -max) ({ set(offset - 1) }) else null,
+        onPlus = if (offset < max) ({ set(offset + 1) }) else null,
+    )
+    Text(
+        stringResource(R.string.hijri_adjust_note),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 56.dp, end = 16.dp, bottom = 12.dp),
+    )
+}
+
 /** A setting's value between − and + (each null when it cannot go further that way). */
 @Composable
 private fun StepperRow(label: String, value: String, onMinus: (() -> Unit)?, onPlus: (() -> Unit)?) {
@@ -1033,6 +1084,8 @@ fun CollectionScreen(
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
                 onClick = { adding = true },
                 icon = { Icon(Icons.Filled.Add, null) },
                 text = { Text(stringResource(if (groupsTab) R.string.add_group else R.string.add_entry)) },

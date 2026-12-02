@@ -25,6 +25,9 @@ data class PrayerCity(
     val nameEn: String = "",
     val countryEn: String = "",
     val regionEn: String = "",
+    /** Where it is (degrees), for the qibla; null when unknown. */
+    val latitude: Double? = null,
+    val longitude: Double? = null,
 )
 
 /**
@@ -36,13 +39,14 @@ data class PrayerTimetable(val city: PrayerCity, val times: Map<Prayer, Int>) {
     fun at(prayer: Prayer): Int = times.getValue(prayer)
 
     /**
-     * When [prayer]'s time ends, as the app's day counts it (minutes after midnight): الفجر at
-     * sunrise, the others at the next prayer, العشاء at midnight (the day's end). Null for sunrise,
-     * and for العشاء when it only comes after midnight.
+     * When [prayer]'s time ends (minutes after this day's midnight): الفجر at sunrise, the others at
+     * the next prayer, العشاء at the next الفجر — past midnight, so more than a day's minutes
+     * (today's الفجر standing for tomorrow's: they are a minute or two apart). Null for sunrise.
      */
     fun endOf(prayer: Prayer): Int? = when (prayer) {
         Prayer.SUNRISE -> null
-        Prayer.ISHA -> MINUTES_PER_DAY.takeIf { at(Prayer.ISHA) < MINUTES_PER_DAY && at(Prayer.ISHA) > at(Prayer.FAJR) }
+        // العشاء after midnight (far north in summer): the الفجر of the same morning.
+        Prayer.ISHA -> if (at(Prayer.ISHA) > at(Prayer.FAJR)) at(Prayer.FAJR) + MINUTES_PER_DAY else at(Prayer.FAJR).takeIf { it > at(Prayer.ISHA) }
         else -> at(Prayer.entries[prayer.ordinal + 1])
     }
 

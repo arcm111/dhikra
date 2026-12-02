@@ -1,5 +1,13 @@
 package io.github.arcm111.dhikra.ui.today
 
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.ui.zIndex
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import kotlin.math.roundToInt
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.graphicsLayer
@@ -252,74 +260,94 @@ internal fun ProgramTab(
     val start = contentPadding.calculateStartPadding(layoutDirection)
     val end = contentPadding.calculateEndPadding(layoutDirection)
     // A prayer time's tiles, row by row (editing: a last tile to add a section).
+    val tile: @Composable (ProgramSection, Modifier) -> Unit = { section, cell ->
+        // Done (gold), to do (grey), or its time come (lit).
+        val scheduled = state.schedule.section(section.id)
+        val total = scheduled?.trackableItems?.size ?: 0
+        val finished = scheduled != null && total > 0 && state.completedIn(scheduled) >= total
+        SectionTile(
+            section = section,
+            finished = finished,
+            due = !finished && section.id == state.nowSectionId,
+            onOpen = { if (readOnly) onOpenSection(section.id) else editing = EditTarget(section.id, null) },
+            withMenu = !readOnly,
+            onDuplicate = {
+                onEditProgram { program ->
+                    program.duplicateSection(section.id) { title -> resources.getString(R.string.section_copy, title) }
+                }
+            },
+            onDelete = { deleting = section },
+            onReset = state.schedule.section(section.id)?.takeIf(state::hasProgress)?.let { shown -> { resetting = shown } },
+            modifier = cell,
+        )
+    }
     val groupTiles: androidx.compose.foundation.lazy.LazyListScope.(SectionGroup) -> Unit = { group ->
-                // Editing: a last tile to add a section.
-        val cells: List<ProgramSection?> = group.sections + if (readOnly) emptyList() else listOf(null)
-        cells.chunked(TILES_PER_ROW).forEachIndexed { row, pair ->
-            item(key = "tiles/${group.key}/$row") {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.padding(start = 8.dp, bottom = 10.dp),
-                ) {
-                    pair.forEach { section ->
-                        val cell = Modifier.weight(1f).aspectRatio(TILE_ASPECT)
-                        if (section == null) {
-                            AddSectionTile(onClick = { editing = EditTarget(null, group.prayer) }, modifier = cell)
-                        } else {
-                            // Done (green), to do (grey), or its time come (lit).
-                            val scheduled = state.schedule.section(section.id)
-                            val total = scheduled?.trackableItems?.size ?: 0
-                            val finished = scheduled != null && total > 0 && state.completedIn(scheduled) >= total
-                            SectionTile(
-                                section = section,
-                                finished = finished,
-                                due = !finished && section.id == state.nowSectionId,
-                                onOpen = { if (readOnly) onOpenSection(section.id) else editing = EditTarget(section.id, null) },
-                                withMenu = !readOnly,
-                                onDuplicate = {
-                                    onEditProgram { program ->
-                                        program.duplicateSection(section.id) { title -> resources.getString(R.string.section_copy, title) }
-                                    }
-                                },
-                                onDelete = { deleting = section },
-                                onReset = state.schedule.section(section.id)?.takeIf(state::hasProgress)?.let { shown -> { resetting = shown } },
-                                modifier = cell,
-                            )
+        if (!readOnly) {
+            // Editing: one grid, its tiles moved by a long press and a drag (each taking the time of
+            // the place it is put in), a last tile to add a section.
+            item(key = "grid/${group.key}") {
+                ReorderGrid(
+                    sections = group.sections,
+                    onReorder = { before, after -> onEditProgram { it.reorderSections(before, after) } },
+                    onAdd = { editing = EditTarget(null, group.prayer) },
+                    tile = tile,
+                )
+            }
+        } else {
+            val cells: List<ProgramSection?> = group.sections
+            cells.chunked(TILES_PER_ROW).forEachIndexed { row, pair ->
+                item(key = "tiles/${group.key}/$row") {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.padding(start = 8.dp, bottom = 10.dp),
+                    ) {
+                        pair.forEach { section ->
+                            val cell = Modifier.weight(1f).aspectRatio(TILE_ASPECT)
+                            if (section == null) {
+                                AddSectionTile(onClick = { editing = EditTarget(null, group.prayer) }, modifier = cell)
+                            } else {
+                                tile(section, cell)
+                            }
                         }
+                        repeat(TILES_PER_ROW - pair.size) { Spacer(Modifier.weight(1f)) }
                     }
-                    repeat(TILES_PER_ROW - pair.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
     }
-    val programCard: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
+    // Editing: the program's own card, held still over the sections (they scroll and swipe under it).
+    val programCard: @Composable (Modifier) -> Unit = { modifier ->
         if (!readOnly) {
-            item(key = "programCard") {
-                ProgramCard(
-                    program = state.program,
-                    onRename = { renaming = true },
-                    actions = actions,
-                    modifier = Modifier.padding(start = 8.dp, top = 4.dp, bottom = 8.dp),
-                )
-            }
+            ProgramCard(
+                program = state.program,
+                onRename = { renaming = true },
+                actions = actions,
+                modifier = modifier.padding(start = start + 8.dp, end = end),
+            )
         }
     }
     val listPadding = PaddingValues(
         start = start,
         end = end,
-        top = if (timed) 4.dp else contentPadding.calculateTopPadding(),
+        top = if (timed) 18.dp else contentPadding.calculateTopPadding(),
         // Room under the last row for the edit button.
         bottom = bottomInset + 96.dp,
     )
     if (!timed) {
         // No prayer times: every group in one list, each under its heading.
-        LazyColumn(state = listState, contentPadding = listPadding, modifier = Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+        programCard(Modifier.padding(top = contentPadding.calculateTopPadding() + 4.dp, bottom = 4.dp))
+        LazyColumn(
+            state = listState,
+            contentPadding = if (readOnly) listPadding else PaddingValues(start = start, end = end, top = 4.dp, bottom = bottomInset + 96.dp),
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+        ) {
             topItems()
-            programCard()
             groups.forEach { group ->
                 stickyHeader(key = "group/${group.key}") { GroupHeader(group) }
                 groupTiles(group)
             }
+        }
         }
         return
     }
@@ -329,6 +357,30 @@ internal fun ProgramTab(
     val pager = rememberPagerState(initialPage = groups.indexOf(selected).coerceAtLeast(0)) { groups.size }
     LaunchedEffect(pager, groups) {
         snapshotFlow { pager.settledPage }.collect { page -> groups.getOrNull(page)?.let { picked = it.key } }
+    }
+    // The swipe hint, until the prayer times have been swiped between (by a drag) a couple of times.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val hintPrefs = remember { context.getSharedPreferences(HINT_PREFS, android.content.Context.MODE_PRIVATE) }
+    var swipes by remember { androidx.compose.runtime.mutableIntStateOf(hintPrefs.getInt(KEY_PRAYER_SWIPES, 0)) }
+    val swipeHint = swipes < SWIPES_TO_LEARN
+    if (swipeHint) {
+        LaunchedEffect(pager) {
+            var dragged = false
+            launch {
+                pager.interactionSource.interactions.collect {
+                    if (it is androidx.compose.foundation.interaction.DragInteraction.Start) dragged = true
+                }
+            }
+            var last = pager.settledPage
+            snapshotFlow { pager.settledPage }.collect { page ->
+                if (page != last && dragged) {
+                    swipes += 1
+                    hintPrefs.edit().putInt(KEY_PRAYER_SWIPES, swipes).apply()
+                }
+                last = page
+                dragged = false
+            }
+        }
     }
     Column(Modifier.fillMaxSize()) {
         GroupBar(
@@ -345,6 +397,7 @@ internal fun ProgramTab(
             },
             modifier = Modifier.padding(start = start + 8.dp, end = end, top = contentPadding.calculateTopPadding() + 6.dp, bottom = 22.dp),
         )
+        programCard(Modifier.padding(bottom = 8.dp))
         VerticalPager(
             state = pager,
             modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -368,16 +421,192 @@ internal fun ProgramTab(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 topItems()
-                programCard()
                 groupTiles(group)
+                // Swiped up for the next prayer time: named under the tiles, a chevron nodding the way
+                // (a tap goes there too) — until the swipe has been made a couple of times.
+                if (swipeHint) groups.getOrNull(page + 1)?.let { after ->
+                    item(key = "hint/down") { SwipeHint(after, up = false) { scope.launch { pager.animateScrollToPage(page + 1) } } }
+                }
             }
         }
     }
 }
 
-/** The due tile's light greens: a hint of the app's green (its hue, softly), from palest to fullest. */
-private val DueMintPale = Color(0xFFF0F7F4)
-private val DueMintFull = Color(0xFFE2F0E9)
+/**
+ * A cue that the prayer times are swiped between: the one before ([up], over the tiles) or after
+ * (under them), named beside a chevron that nods its way.
+ */
+@Composable
+private fun SwipeHint(group: SectionGroup, up: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val nod by rememberInfiniteTransition(label = "swipeHint").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "nod",
+    )
+    val name = group.prayer?.let { stringResource(it.label) } ?: stringResource(R.string.untimed_group)
+    val ink = scheme.onSurfaceVariant.copy(alpha = 0.75f)
+    Box(Modifier.fillMaxWidth().padding(start = 8.dp), contentAlignment = Alignment.Center) {
+        Row(
+            Modifier
+                .clip(CircleShape)
+                .clickable(onClick = onClick)
+                .padding(horizontal = 14.dp, vertical = if (up) 2.dp else 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                if (up) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                null,
+                tint = ink,
+                modifier = Modifier
+                    .size(20.dp)
+                    .graphicsLayer { translationY = (if (up) -1f else 1f) * 3.dp.toPx() * nod },
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(name, style = MaterialTheme.typography.labelMedium, color = ink)
+        }
+    }
+}
+
+/**
+ * The editing grid of a prayer time's [sections] ([TILES_PER_ROW] a row, then a tile to add one):
+ * a tile held a moment lifts, follows the finger, and the others make room; let go, it settles
+ * into its place and [onReorder] is told the order before and after.
+ */
+@Composable
+private fun ReorderGrid(
+    sections: List<ProgramSection>,
+    onReorder: (before: List<String>, after: List<String>) -> Unit,
+    onAdd: () -> Unit,
+    tile: @Composable (ProgramSection, Modifier) -> Unit,
+) {
+    val ids = sections.map { it.id }
+    val byId = sections.associateBy { it.id }
+    // The order while one is moved: the program's own, until it changes (saved, or edited).
+    var order by remember(ids) { mutableStateOf(ids) }
+    var dragged by remember { mutableStateOf<String?>(null) }
+    // Where the moved tile is (its top-left), following the finger.
+    var dragAt by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    val rtl = LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val pad = with(density) { 8.dp.toPx() }
+        val gap = with(density) { 10.dp.toPx() }
+        val width = constraints.maxWidth.toFloat()
+        val cell = (width - pad - gap * (TILES_PER_ROW - 1)) / TILES_PER_ROW
+        val cellHeight = cell / TILE_ASPECT
+        val cells = order.size + 1
+        val rows = (cells + TILES_PER_ROW - 1) / TILES_PER_ROW
+        // A place's top-left, the first on the start side (the right in Arabic).
+        fun slot(index: Int): androidx.compose.ui.geometry.Offset {
+            val column = index % TILES_PER_ROW
+            val x = pad + column * (cell + gap)
+            return androidx.compose.ui.geometry.Offset(if (rtl) width - x - cell else x, (index / TILES_PER_ROW) * (cellHeight + gap))
+        }
+        val cellDp = with(density) { cell.toDp() }
+        val cellHeightDp = with(density) { cellHeight.toDp() }
+        val latestOrder by androidx.compose.runtime.rememberUpdatedState(order)
+        val latestIds by androidx.compose.runtime.rememberUpdatedState(ids)
+        val latestReorder by androidx.compose.runtime.rememberUpdatedState(onReorder)
+        val tileShape = MaterialTheme.shapes.medium
+        // Placed from the left edge, whatever the language (the places are worked out so).
+        Box(
+            Modifier.fillMaxWidth().height(with(density) { (rows * (cellHeight + gap)).toDp() }),
+            contentAlignment = androidx.compose.ui.AbsoluteAlignment.TopLeft,
+        ) {
+            order.forEachIndexed { index, id ->
+                val section = byId[id] ?: return@forEachIndexed
+                androidx.compose.runtime.key(id) {
+                    val moving = dragged == id
+                    val target = slot(index)
+                    val place = remember { Animatable(target, androidx.compose.ui.geometry.Offset.VectorConverter) }
+                    LaunchedEffect(target, moving) {
+                        if (!moving) place.animateTo(target, spring(stiffness = 500f))
+                    }
+                    val at = if (moving) dragAt else place.value
+                    val lift by androidx.compose.animation.core.animateFloatAsState(if (moving) 1f else 0f, label = "lift")
+                    tile(
+                        section,
+                        Modifier
+                            .size(cellDp, cellHeightDp)
+                            .absoluteOffset { androidx.compose.ui.unit.IntOffset(at.x.roundToInt(), at.y.roundToInt()) }
+                            .zIndex(if (moving || place.isRunning) 1f else 0f)
+                            .graphicsLayer {
+                                scaleX = 1f + 0.06f * lift
+                                scaleY = 1f + 0.06f * lift
+                                shadowElevation = 10.dp.toPx() * lift
+                                shape = tileShape
+                                clip = false
+                            }
+                            .pointerInput(id) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = {
+                                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                        dragAt = slot(latestOrder.indexOf(id))
+                                        dragged = id
+                                    },
+                                    onDrag = { change, amount ->
+                                        change.consume()
+                                        dragAt += amount
+                                        // The place nearest the tile's middle: the others move aside.
+                                        val middle = dragAt + androidx.compose.ui.geometry.Offset(cell / 2, cellHeight / 2)
+                                        val now = latestOrder
+                                        val nearest = now.indices.minByOrNull { (slot(it) + androidx.compose.ui.geometry.Offset(cell / 2, cellHeight / 2) - middle).getDistanceSquared() } ?: return@detectDragGesturesAfterLongPress
+                                        val from = now.indexOf(id)
+                                        if (nearest != from && from >= 0) {
+                                            order = now.toMutableList().apply { add(nearest, removeAt(from)) }
+                                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                        }
+                                    },
+                                    onDragEnd = {
+                                        // Settles from where it was let go.
+                                        val final = latestOrder
+                                        if (final != latestIds) latestReorder(latestIds, final)
+                                        dragged = null
+                                    },
+                                    onDragCancel = { dragged = null },
+                                )
+                            },
+                    )
+                    // Kept with the finger: let go, it settles from there.
+                    if (moving) LaunchedEffect(dragAt) { place.snapTo(dragAt) }
+                }
+            }
+            AddSectionTile(
+                onClick = onAdd,
+                modifier = Modifier
+                    .size(cellDp, cellHeightDp)
+                    .absoluteOffset { slot(order.size).let { androidx.compose.ui.unit.IntOffset(it.x.roundToInt(), it.y.roundToInt()) } },
+            )
+        }
+    }
+}
+
+/** The due tile's glow: a fresh green round it (a lighter one on the dark theme). */
+private val DueGlow = Color(0xFF3FA36B)
+private val DueGlowDark = Color(0xFF6FD69B)
+
+/**
+ * A soft glow round a tile, breathing with [pulse] (0 to 1): rings of [color] fading outwards,
+ * the tile's [corner] rounding growing with them (drawn on any Android version, no blur needed).
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDueGlow(color: Color, pulse: Float, corner: Float) {
+    val step = 1.5.dp.toPx()
+    val rings = 8 + (4 * pulse).toInt()
+    for (i in 0 until rings) {
+        val grow = step * (i + 0.5f)
+        val fade = 1f - i / rings.toFloat()
+        drawRoundRect(
+            color = color.copy(alpha = (0.30f + 0.18f * pulse) * fade * fade),
+            topLeft = androidx.compose.ui.geometry.Offset(-grow, -grow),
+            size = androidx.compose.ui.geometry.Size(size.width + 2 * grow, size.height + 2 * grow),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner + grow),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(step),
+        )
+    }
+}
 
 /** Sections side by side in a prayer time's grid. */
 private const val TILES_PER_ROW = 3
@@ -501,11 +730,10 @@ private fun GroupBar(groups: List<SectionGroup>, position: Float, onSelect: (Sec
     val gold = LocalDhikraPalette.current.done
     val goldInk = LocalDhikraPalette.current.doneText
     val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    // As the progress card's period tabs: a light tint of the app's green, the chosen one filled.
     Surface(
         shape = MaterialTheme.shapes.large,
-        color = scheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.8f)),
-        shadowElevation = 2.dp,
+        color = scheme.primary.copy(alpha = if (scheme.surface.luminance() < 0.5f) 0.2f else 0.07f),
         modifier = modifier.fillMaxWidth(),
     ) {
         BoxWithConstraints(Modifier.padding(4.dp)) {
@@ -540,7 +768,7 @@ private fun GroupBar(groups: List<SectionGroup>, position: Float, onSelect: (Sec
                                 if (index < groups.lastIndex && cover == 0f && kotlin.math.abs(index + 1 - position) >= 1f) {
                                     val lineX = if (rtl) 0f else size.width
                                     drawLine(
-                                        scheme.outlineVariant.copy(alpha = 0.6f),
+                                        scheme.primary.copy(alpha = 0.2f),
                                         androidx.compose.ui.geometry.Offset(lineX, size.height * 0.28f),
                                         androidx.compose.ui.geometry.Offset(lineX, size.height * 0.72f),
                                         strokeWidth = 1.dp.toPx(),
@@ -578,6 +806,13 @@ private fun GroupBar(groups: List<SectionGroup>, position: Float, onSelect: (Sec
         }
     }
 }
+
+/** Where the program tab's swipe hint keeps how many times the prayer times were swiped between. */
+private const val HINT_PREFS = "ui_hints"
+private const val KEY_PRAYER_SWIPES = "prayer_swipes"
+
+/** Swipes between the prayer times after which their hint is no longer shown. */
+private const val SWIPES_TO_LEARN = 2
 
 /** How much of a page's height a drag needs to move on to the next prayer time (else a flick). */
 private const val PAGE_THRESHOLD = 0.3f
@@ -652,12 +887,12 @@ private fun SectionTile(
         ).value
     } else 0f
     val dark = scheme.surface.luminance() < 0.5f
-    val dueFill = if (dark) lerp(Color(0xFF173A28), Color(0xFF225A3C), glow) else lerp(DueMintPale, DueMintFull, glow)
+    val glowColor = if (dark) DueGlowDark else DueGlow
+    val corner = with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.toPx() }
     Surface(
         onClick = onOpen,
         shape = MaterialTheme.shapes.medium,
         color = when {
-            due -> dueFill
             // Done: as a done step's card, a very light gold, flat (its outline green).
             finished -> gold.copy(alpha = 0.06f).compositeOver(scheme.surfaceContainerLowest)
             else -> scheme.surfaceContainerLowest
@@ -669,9 +904,9 @@ private fun SectionTile(
                 else -> io.github.arcm111.dhikra.ui.home.todoBorder()
             },
         ),
-        // Done lies flat; what is still to do stands out a little.
-        shadowElevation = if (finished) 0.dp else 3.dp,
-        modifier = modifier,
+        // Done lies flat; what is still to do stands out a little; its time come, it glows instead.
+        shadowElevation = if (finished || due) 0.dp else 3.dp,
+        modifier = if (due) modifier.drawBehind { drawDueGlow(glowColor, glow, corner) } else modifier,
     ) {
         Column {
             Box(

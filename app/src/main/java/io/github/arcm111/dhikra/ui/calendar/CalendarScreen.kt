@@ -1,5 +1,15 @@
 package io.github.arcm111.dhikra.ui.calendar
 
+import androidx.compose.animation.togetherWith
+import io.github.arcm111.dhikra.data.EventKind
+import io.github.arcm111.dhikra.data.HijriDate
+import io.github.arcm111.dhikra.data.IslamicEvent
+import io.github.arcm111.dhikra.data.IslamicEvents
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import io.github.arcm111.dhikra.ui.components.PageHeader
 import io.github.arcm111.dhikra.ui.theme.MustardLight
 import io.github.arcm111.dhikra.ui.components.starLattice
@@ -70,26 +80,52 @@ import java.util.Date
 import java.util.TimeZone
 
 /**
- * The calendar: a Hijri month (Umm al-Qura) at a time, each day with its Gregorian date under it,
- * today in gold. Swiped or stepped from month to month, and back to today's in one tap.
+ * The calendar: a Hijri month (Umm al-Qura, moved by the user's adjustment) at a time in one fixed
+ * card — its name, the year's twelve months as a strip (where the month shown is; the sacred four in
+ * gold), the weekdays — whose days alone slide from month to month. The occasions are marked (major
+ * ones filled gold, those not all observe dashed, a month not begun yet's with a crescent: expected,
+ * by the moon's sighting), recommended fasts as a green dot; under the card, what each mark means
+ * and the month's own occasions. A day tapped says what it holds. The adjustment and the optional
+ * occasions from the ⋮ menu.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalendarScreen(onBack: () -> Unit, timeZone: String?) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val zone = remember(timeZone) { TimeZone.getTimeZone(timeZone ?: TimeZone.getDefault().id) }
     val pager = rememberPagerState(initialPage = TODAY_PAGE) { PAGES }
     val scope = rememberCoroutineScope()
+    var offsetDays by remember { mutableIntStateOf(HijriDate.offsetDays(context)) }
+    var showOptional by remember { mutableStateOf(HijriDate.showOptional(context)) }
+    var menu by remember { mutableStateOf(false) }
+    var adjusting by remember { mutableStateOf(false) }
+    // The day whose occasions are shown: its page and Hijri day.
+    var opened by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     // The month picker, from the month's title: the page of the month shown when it opened.
     var picking by rememberSaveable { mutableStateOf<Int?>(null) }
     picking?.let { page ->
         MonthPickerDialog(
             offset = page - TODAY_PAGE,
             zone = zone,
+            offsetDays = offsetDays,
             onPick = { offset ->
                 picking = null
                 scope.launch { pager.scrollToPage((TODAY_PAGE + offset).coerceIn(0, PAGES - 1)) }
             },
             onDismiss = { picking = null },
+        )
+    }
+    if (adjusting) {
+        HijriAdjustDialog(
+            days = offsetDays,
+            onChange = { days ->
+                offsetDays = days
+                HijriDate.setOffsetDays(context, days)
+                // The widgets and the reminders follow the new dates.
+                runCatching { io.github.arcm111.dhikra.widget.Widgets.updateAll(context) }
+                io.github.arcm111.dhikra.reminder.EventReminders.schedule(context)
+            },
+            onDismiss = { adjusting = false },
         )
     }
     Scaffold(
@@ -103,73 +139,168 @@ fun CalendarScreen(onBack: () -> Unit, timeZone: String?) {
                             Text(stringResource(R.string.calendar_today))
                         }
                     }
+                    Box {
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.action_more)) }
+                        androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(stringResource(R.string.hijri_adjust)) },
+                                onClick = { menu = false; adjusting = true },
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(stringResource(R.string.events_show_optional)) },
+                                trailingIcon = { androidx.compose.material3.Checkbox(checked = showOptional, onCheckedChange = null) },
+                                onClick = {
+                                    showOptional = !showOptional
+                                    HijriDate.setShowOptional(context, showOptional)
+                                    io.github.arcm111.dhikra.reminder.EventReminders.schedule(context)
+                                },
+                            )
+                        }
+                    }
                 },
             )
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
-        HorizontalPager(state = pager, modifier = Modifier.fillMaxSize().padding(padding), beyondViewportPageCount = 1) { page ->
-            val month = remember(page, zone) { hijriMonth(page - TODAY_PAGE, zone) }
-            Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                MonthCard(
-                    month = month,
-                    onPickMonth = { picking = page },
-                    onPrevious = { scope.launch { pager.animateScrollToPage((page - 1).coerceAtLeast(0)) } },
-                    onNext = { scope.launch { pager.animateScrollToPage((page + 1).coerceAtMost(PAGES - 1)) } },
-                    modifier = Modifier.widthIn(max = 560.dp),
-                )
+        // The month shown: the page the pager is on (it turns half way through a swipe).
+        val shown = pager.currentPage
+        val month = remember(shown, zone, offsetDays, showOptional) { hijriMonth(shown - TODAY_PAGE, zone, offsetDays, showOptional) }
+        Column(
+            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            MonthFrame(
+                month = month,
+                page = shown,
+                onPickMonth = { picking = shown },
+                onStep = { by -> scope.launch { pager.animateScrollToPage((shown + by).coerceIn(0, PAGES - 1)) } },
+                modifier = Modifier.widthIn(max = 560.dp),
+            ) { gridHeight ->
+                HorizontalPager(
+                    state = pager,
+                    modifier = Modifier.fillMaxWidth().height(gridHeight),
+                    beyondViewportPageCount = 1,
+                ) { page ->
+                    val pageMonth = remember(page, zone, offsetDays, showOptional) { hijriMonth(page - TODAY_PAGE, zone, offsetDays, showOptional) }
+                    MonthGrid(pageMonth, onDay = { day -> opened = page to day.hijri })
+                }
             }
+            Spacer(Modifier.height(12.dp))
+            Legend(Modifier.widthIn(max = 560.dp))
+            Spacer(Modifier.height(12.dp))
+            MonthOccasions(month, onOpen = { day -> opened = shown to day }, modifier = Modifier.widthIn(max = 560.dp))
         }
+    }
+    opened?.let { (page, hijriDay) ->
+        val month = remember(page, zone, offsetDays, showOptional) { hijriMonth(page - TODAY_PAGE, zone, offsetDays, showOptional) }
+        month.days.firstOrNull { it?.hijri == hijriDay }?.let { day -> DaySheet(day, onDismiss = { opened = null }) }
     }
 }
 
+/** The sacred months (الأشهر الحرم): Muharram, Rajab, Dhu al-Qa'dah and Dhu al-Hijjah. */
+private val SACRED_MONTHS = setOf(1, 7, 11, 12)
+
 /**
- * A month of the calendar, as the app's cards: its name and Gregorian span on the header's dark
- * green with the lattice of stars (the name in gold, tapped to pick another month) between the
- * steps to the month before and after; then on white the weekdays (Friday in gold) and its days.
+ * The month's card, fixed while its days slide: on the header's dark green its name (sliding in the
+ * way the month changed, a badge when sacred, tapped to pick another), its Gregorian span and the
+ * year's twelve months as a strip (the one shown white, the sacred ones gold; tapped to go to one),
+ * between the steps to the month before and after; the weekdays; then the days ([days], given the
+ * height they take). A sacred month's card has a gold edge.
  */
 @Composable
-private fun MonthCard(month: HijriMonth, onPickMonth: () -> Unit, onPrevious: () -> Unit, onNext: () -> Unit, modifier: Modifier = Modifier) {
+private fun MonthFrame(
+    month: HijriMonth,
+    page: Int,
+    onPickMonth: () -> Unit,
+    onStep: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    days: @Composable (androidx.compose.ui.unit.Dp) -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     val palette = LocalDhikraPalette.current
     Surface(
         shape = MaterialTheme.shapes.large,
         color = scheme.surfaceContainerLowest,
-        border = androidx.compose.foundation.BorderStroke(1.5.dp, scheme.primary.copy(alpha = 0.55f)),
+        border = androidx.compose.foundation.BorderStroke(if (month.sacred) 2.dp else 1.5.dp, if (month.sacred) palette.done else scheme.primary.copy(alpha = 0.55f)),
         shadowElevation = 2.dp,
         modifier = modifier.fillMaxWidth(),
     ) {
         Column {
-            Row(
+            Column(
                 Modifier
                     .fillMaxWidth()
                     .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(palette.headerStart, palette.headerEnd)))
                     .starLattice(Color.White.copy(alpha = 0.05f), spacing = 46.dp, starRadius = 12.dp)
                     .padding(horizontal = 4.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onPrevious) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.calendar_previous), tint = Color.White)
-                }
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .clip(MaterialTheme.shapes.medium)
-                        .clickable(onClickLabel = stringResource(R.string.widget_pick_month), onClick = onPickMonth)
-                        .padding(vertical = 4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(month.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = MustardLight)
-                        Icon(Icons.Filled.ArrowDropDown, null, tint = MustardLight)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { onStep(-1) }) {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.calendar_previous), tint = Color.White)
                     }
-                    Text(month.span, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // The name, sliding in the way the month changed.
+                    androidx.compose.animation.AnimatedContent(
+                        targetState = page to month,
+                        transitionSpec = {
+                            val forward = targetState.first > initialState.first
+                            val rtl = AppLanguage.current.isRtl
+                            val sign = if (forward != rtl) 1 else -1
+                            (androidx.compose.animation.slideInHorizontally { it / 3 * sign } + androidx.compose.animation.fadeIn()) togetherWith
+                                (androidx.compose.animation.slideOutHorizontally { -it / 3 * sign } + androidx.compose.animation.fadeOut())
+                        },
+                        contentKey = { it.first },
+                        label = "monthTitle",
+                        modifier = Modifier.weight(1f),
+                    ) { (_, shownMonth) ->
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(MaterialTheme.shapes.medium)
+                                .clickable(onClickLabel = stringResource(R.string.widget_pick_month), onClick = onPickMonth)
+                                .padding(vertical = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(shownMonth.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = MustardLight)
+                                Icon(Icons.Filled.ArrowDropDown, null, tint = MustardLight)
+                            }
+                            Text(shownMonth.span, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (shownMonth.sacred) {
+                                Spacer(Modifier.height(4.dp))
+                                Row(
+                                    Modifier.clip(androidx.compose.foundation.shape.CircleShape).background(MustardLight.copy(alpha = 0.2f)).padding(horizontal = 10.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(io.github.arcm111.dhikra.ui.components.StarOrnamentIcon, null, tint = MustardLight, modifier = Modifier.size(11.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(stringResource(R.string.sacred_month), style = MaterialTheme.typography.labelSmall, color = MustardLight)
+                                }
+                            }
+                        }
+                    }
+                    IconButton(onClick = { onStep(1) }) {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.calendar_next), tint = Color.White)
+                    }
                 }
-                IconButton(onClick = onNext) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.calendar_next), tint = Color.White)
+                // The year's months: where this one is among them.
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    (1..12).forEach { m ->
+                        val current = m == month.monthNumber
+                        val sacred = m in SACRED_MONTHS
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .height(if (current) 6.dp else 4.dp)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(
+                                    when {
+                                        current -> Color.White
+                                        sacred -> MustardLight.copy(alpha = 0.75f)
+                                        else -> Color.White.copy(alpha = 0.22f)
+                                    },
+                                )
+                                .clickable { onStep(m - month.monthNumber) },
+                        )
+                    }
                 }
             }
             Row(Modifier.fillMaxWidth().background(scheme.primary.copy(alpha = 0.07f)).padding(horizontal = 8.dp, vertical = 8.dp)) {
@@ -186,13 +317,237 @@ private fun MonthCard(month: HijriMonth, onPickMonth: () -> Unit, onPrevious: ()
                     )
                 }
             }
-            Column(Modifier.padding(8.dp)) {
-                month.days.chunked(7).forEach { week ->
-                    Row {
-                        week.forEach { day ->
-                            Box(Modifier.weight(1f).aspectRatio(0.9f).padding(2.dp), contentAlignment = Alignment.Center) {
-                                if (day != null) DayCell(day)
+            // The days: six weeks' room, whatever the month (so nothing moves as they slide).
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val cell = (maxWidth - 16.dp) / 7
+                days(cell / CELL_ASPECT * 6 + 16.dp)
+            }
+        }
+    }
+}
+
+/** A day cell's width to its height. */
+private const val CELL_ASPECT = 0.9f
+
+/** A month's days, week by week (six weeks' room). */
+@Composable
+private fun MonthGrid(month: HijriMonth, onDay: (CalendarDay) -> Unit) {
+    Column(Modifier.fillMaxSize().padding(8.dp)) {
+        val weeks = month.days.chunked(7)
+        (0 until 6).forEach { w ->
+            val week = weeks.getOrNull(w)
+            Row {
+                (0 until 7).forEach { d ->
+                    val day = week?.getOrNull(d)
+                    Box(Modifier.weight(1f).aspectRatio(CELL_ASPECT).padding(2.dp), contentAlignment = Alignment.Center) {
+                        if (day != null) DayCell(day, onClick = { onDay(day) })
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** What the marks mean: an occasion, one not all observe, an expected date, a recommended fast. */
+@Composable
+private fun Legend(modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val palette = LocalDhikraPalette.current
+    @Composable
+    fun item(label: String, mark: @Composable () -> Unit) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) { mark() }
+            Spacer(Modifier.width(6.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+        }
+    }
+    androidx.compose.foundation.layout.FlowRow(
+        modifier.fillMaxWidth().padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        item(stringResource(R.string.legend_occasion)) {
+            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(4.dp)).background(palette.done.copy(alpha = MAJOR_FILL)).drawBehind {
+                drawRoundRect(palette.done, cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+            })
+        }
+        item(stringResource(R.string.legend_optional)) {
+            Box(Modifier.fillMaxSize().drawBehind {
+                drawRoundRect(
+                    palette.done,
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 2.dp.toPx()))),
+                )
+            })
+        }
+        item(stringResource(R.string.legend_expected)) {
+            Icon(io.github.arcm111.dhikra.ui.components.CrescentIcon, null, tint = palette.doneText, modifier = Modifier.size(14.dp))
+        }
+        item(stringResource(R.string.events_fasting)) {
+            Box(Modifier.size(7.dp).clip(androidx.compose.foundation.shape.CircleShape).background(FastGreen))
+        }
+    }
+}
+
+/** An occasion of a month: [event] from Hijri day [from] to [to] (one or several days running). */
+private data class MonthOccasion(val event: IslamicEvent, val from: CalendarDay, val to: CalendarDay)
+
+/**
+ * The month's own occasions, in order: each with its day (or days), how far away (or past), and —
+ * in a month not begun yet — marked expected, with what that means under them.
+ */
+@Composable
+private fun MonthOccasions(month: HijriMonth, onOpen: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val palette = LocalDhikraPalette.current
+    val occasions = remember(month) {
+        val out = mutableListOf<MonthOccasion>()
+        month.days.filterNotNull().forEach { day ->
+            IslamicEvents.occasions(day.events).forEach { event ->
+                val last = out.lastOrNull { it.event == event }
+                if (last != null && last.to.hijri == day.hijri - 1) out[out.indexOf(last)] = last.copy(to = day) else out += MonthOccasion(event, day, day)
+            }
+        }
+        out.sortedBy { it.from.hijri }
+    }
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = scheme.surfaceContainerLowest,
+        border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(vertical = 8.dp)) {
+            Text(
+                stringResource(R.string.events_this_month),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = scheme.primary,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+            )
+            if (occasions.isEmpty()) {
+                Text(
+                    stringResource(R.string.events_none_month),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+            occasions.forEach { o ->
+                val past = o.to.daysAway < 0
+                val ink = if (past) scheme.onSurfaceVariant.copy(alpha = 0.6f) else scheme.onSurface
+                Row(
+                    Modifier.fillMaxWidth().clickable { onOpen(o.from.hijri) }.padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    // Its day (or days), as on the calendar.
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (o.event.kind == EventKind.MAJOR) palette.done.copy(alpha = if (past) 0.12f else MAJOR_FILL) else Color.Transparent)
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            if (o.from.hijri == o.to.hijri) uiDigits(o.from.hijri) else uiDigits(o.from.hijri) + "–" + uiDigits(o.to.hijri),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = if (past) ink else palette.doneText,
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(o.event.title), style = MaterialTheme.typography.bodyLarge, color = ink)
+                        if (o.from.expected && !past) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(io.github.arcm111.dhikra.ui.components.CrescentIcon, null, tint = palette.doneText, modifier = Modifier.size(12.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(stringResource(R.string.events_expected), style = MaterialTheme.typography.labelSmall, color = palette.doneText)
                             }
+                        }
+                    }
+                    Text(
+                        when {
+                            o.from.daysAway <= 0 && o.to.daysAway >= 0 -> stringResource(R.string.events_today)
+                            past -> stringResource(R.string.events_past)
+                            o.from.daysAway == 1 -> stringResource(R.string.events_tomorrow)
+                            else -> stringResource(R.string.events_in_days, uiDigits(o.from.daysAway))
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (o.from.daysAway in 0..1 || (o.from.daysAway <= 0 && o.to.daysAway >= 0)) palette.doneText else scheme.onSurfaceVariant,
+                    )
+                }
+            }
+            // Expected dates: what that means.
+            if (occasions.any { it.from.expected && it.to.daysAway >= 0 }) {
+                HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.6f), modifier = Modifier.padding(top = 4.dp))
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.Top) {
+                    Icon(io.github.arcm111.dhikra.ui.components.CrescentIcon, null, tint = palette.doneText, modifier = Modifier.padding(top = 2.dp).size(14.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.events_expected_note), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+/** How strongly a major occasion's day is tinted gold. */
+private const val MAJOR_FILL = 0.3f
+
+/** A day's occasions: its dates, then each occasion and its note; the fasts under their heading. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DaySheet(day: CalendarDay, onDismiss: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val palette = LocalDhikraPalette.current
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, containerColor = scheme.surface) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(day.hijriText, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = scheme.primary)
+            Text(day.gregorianText, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+            val occasions = IslamicEvents.occasions(day.events)
+            val fasts = day.events.filter { it.kind == EventKind.FAST }
+            if (day.expected && occasions.isNotEmpty()) {
+                Row(
+                    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(palette.done.copy(alpha = 0.12f)).padding(12.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Icon(io.github.arcm111.dhikra.ui.components.CrescentIcon, null, tint = palette.doneText, modifier = Modifier.padding(top = 2.dp).size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.events_expected_note), style = MaterialTheme.typography.bodyMedium, color = palette.doneText)
+                }
+            }
+            if (occasions.isEmpty() && fasts.isEmpty()) {
+                Text(stringResource(R.string.events_none), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+            }
+            occasions.forEach { event ->
+                HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.6f))
+                Row(verticalAlignment = Alignment.Top) {
+                    Box(
+                        Modifier
+                            .padding(top = 6.dp)
+                            .size(12.dp)
+                            .clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(if (event.kind == EventKind.MAJOR) palette.done else palette.done.copy(alpha = 0.45f)),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text(stringResource(event.title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(event.note), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                        if (event.kind == EventKind.OBSERVED_BY_SOME) {
+                            Text(stringResource(R.string.events_observed_by_some), style = MaterialTheme.typography.bodySmall, color = palette.doneText)
+                        }
+                    }
+                }
+            }
+            if (fasts.isNotEmpty()) {
+                HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.6f))
+                Text(stringResource(R.string.events_fasting), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = FastGreen)
+                fasts.forEach { event ->
+                    Row(verticalAlignment = Alignment.Top) {
+                        Box(Modifier.padding(top = 7.dp).size(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(FastGreen))
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(stringResource(event.title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                            Text(stringResource(event.note), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -201,16 +556,62 @@ private fun MonthCard(month: HijriMonth, onPickMonth: () -> Unit, onPrevious: ()
     }
 }
 
+/** The recommended fasts' green, a soft one. */
+private val FastGreen = Color(0xFF3C9A6B)
+
+/** The Hijri date moved by up to two days either way (moon sighting where the user lives). */
+@Composable
+private fun HijriAdjustDialog(days: Int, onChange: (Int) -> Unit, onDismiss: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.hijri_adjust)) },
+        text = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.hijri_adjust_note), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.OutlinedButton(onClick = { onChange(days - 1) }, enabled = days > -HijriDate.MAX_OFFSET) { Text("−") }
+                    Text(
+                        stringResource(R.string.hijri_adjust_value, (if (days > 0) "+" else if (days < 0) "−" else "") + uiDigits(kotlin.math.abs(days))),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.primary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.widthIn(min = 96.dp),
+                    )
+                    androidx.compose.material3.OutlinedButton(onClick = { onChange(days + 1) }, enabled = days < HijriDate.MAX_OFFSET) { Text("+") }
+                }
+                Text(
+                    hijriToday(days),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = scheme.onSurface,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
+    )
+}
+
+/** Today's Hijri date with [offsetDays] applied, in the app's language. */
+private fun hijriToday(offsetDays: Int): String = runCatching {
+    val arabic = AppLanguage.current == AppLanguage.AR
+    android.icu.text.DateFormat.getDateInstance(
+        android.icu.text.DateFormat.LONG,
+        android.icu.util.ULocale(if (arabic) "ar@calendar=islamic-umalqura;numbers=arab" else "en@calendar=islamic-umalqura"),
+    ).format(Date(System.currentTimeMillis() + HijriDate.shift(offsetDays)))
+}.getOrDefault("")
+
 /**
  * The months to go to: a Hijri year's twelve (stepped from year to year), the one shown and
  * today's marked. Picks the chosen month's [offset] from today's.
  */
 @Composable
-private fun MonthPickerDialog(offset: Int, zone: TimeZone, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+private fun MonthPickerDialog(offset: Int, zone: TimeZone, offsetDays: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val palette = LocalDhikraPalette.current
-    val today = remember(zone) { hijriYearMonth(0, zone) }
-    val shown = remember(offset, zone) { hijriYearMonth(offset, zone) }
+    val today = remember(zone, offsetDays) { hijriYearMonth(0, zone, offsetDays) }
+    val shown = remember(offset, zone, offsetDays) { hijriYearMonth(offset, zone, offsetDays) }
     var year by rememberSaveable { mutableIntStateOf(shown.first) }
     val names = remember(year, zone) { hijriMonthNames(year, zone) }
     androidx.compose.material3.AlertDialog(
@@ -242,10 +643,10 @@ private fun MonthPickerDialog(offset: Int, zone: TimeZone, onPick: (Int) -> Unit
                                 shape = MaterialTheme.shapes.medium,
                                 color = when {
                                     isShown -> scheme.primary
-                                    isToday -> scheme.primary.copy(alpha = 0.14f)
+                                    isToday -> palette.done.copy(alpha = 0.25f)
                                     else -> scheme.surfaceContainerLowest
                                 },
-                                border = androidx.compose.foundation.BorderStroke(if (isToday) 1.5.dp else 1.dp, if (isToday) scheme.primary else scheme.primary.copy(alpha = 0.3f)),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, if (isToday) palette.done else scheme.primary.copy(alpha = 0.3f)),
                                 modifier = Modifier.weight(1f).height(48.dp),
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -270,17 +671,53 @@ private fun MonthPickerDialog(offset: Int, zone: TimeZone, onPick: (Int) -> Unit
     )
 }
 
-/** A day: its Hijri date large, its Gregorian date small under it (a Gregorian month's first in gold); today on gold. */
+/**
+ * A day: its Hijri date large, its Gregorian date small under it (a Gregorian month's first in
+ * gold); today on gold. A major occasion is tinted gold with a gold edge, one not all observe has a
+ * dashed gold edge, and a recommended fast a small green dot. Tapped, it says what it holds.
+ */
 @Composable
-private fun DayCell(day: CalendarDay) {
+private fun DayCell(day: CalendarDay, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val palette = LocalDhikraPalette.current
     val spoken = day.description
+    val major = day.events.any { it.kind == EventKind.MAJOR }
+    val optional = !major && day.events.any { it.kind == EventKind.OBSERVED_BY_SOME }
+    val fast = day.events.any { it.kind == EventKind.FAST }
+    // An occasion in a month not begun yet: its date expected (the month's moon not sighted yet).
+    val expected = day.expected && (major || optional)
+    val gold = palette.done
+    Box(Modifier.fillMaxSize()) {
     Column(
         Modifier
             .fillMaxSize()
             .clip(RoundedCornerShape(10.dp))
-            .background(if (day.today) scheme.primary else Color.Transparent)
+            .background(
+                when {
+                    day.today -> gold
+                    major -> gold.copy(alpha = MAJOR_FILL)
+                    optional -> gold.copy(alpha = 0.08f)
+                    else -> Color.Transparent
+                },
+            )
+            .drawBehind {
+                if (day.today) return@drawBehind
+                val radius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx())
+                val inset = 0.75.dp.toPx()
+                if (major || optional) {
+                    drawRoundRect(
+                        color = if (major) gold else gold.copy(alpha = 0.8f),
+                        topLeft = Offset(inset, inset),
+                        size = androidx.compose.ui.geometry.Size(size.width - 2 * inset, size.height - 2 * inset),
+                        cornerRadius = radius,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(
+                            width = 1.5.dp.toPx(),
+                            pathEffect = if (optional) androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())) else null,
+                        ),
+                    )
+                }
+            }
+            .clickable(onClick = onClick)
             .semantics { contentDescription = spoken },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -288,22 +725,56 @@ private fun DayCell(day: CalendarDay) {
         Text(
             uiDigits(day.hijri),
             style = MaterialTheme.typography.titleMedium,
-            fontWeight = if (day.today) FontWeight.Bold else FontWeight.Medium,
-            color = if (day.today) scheme.onPrimary else scheme.onSurface,
+            fontWeight = if (day.today || major) FontWeight.Bold else FontWeight.Medium,
+            color = when {
+                day.today -> GoldInk
+                major -> palette.doneText
+                else -> scheme.onSurface
+            },
         )
         Text(
             uiDigits(day.gregorian),
             style = MaterialTheme.typography.labelSmall,
             color = when {
-                day.today -> scheme.onPrimary.copy(alpha = 0.85f)
+                day.today -> GoldInk.copy(alpha = 0.8f)
                 day.gregorian == 1 -> palette.doneText
                 else -> scheme.onSurfaceVariant
             },
         )
+        // A recommended fast: a small green dot (its room kept, so the numbers do not move).
+        Box(
+            Modifier
+                .padding(top = 2.dp)
+                .size(5.dp)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .background(if (fast) (if (day.today) GoldInk else FastGreen) else Color.Transparent),
+        )
+    }
+    // Expected: a small crescent in the top corner.
+    if (expected) {
+        Icon(
+            io.github.arcm111.dhikra.ui.components.CrescentIcon,
+            null,
+            tint = if (day.today) GoldInk else palette.doneText,
+            modifier = Modifier.align(Alignment.TopEnd).padding(3.dp).size(10.dp),
+        )
+    }
     }
 }
 
-private data class CalendarDay(val hijri: Int, val gregorian: Int, val today: Boolean, val description: String)
+private data class CalendarDay(
+    val hijri: Int,
+    val gregorian: Int,
+    val today: Boolean,
+    val description: String,
+    val hijriText: String = "",
+    val gregorianText: String = "",
+    val events: List<IslamicEvent> = emptyList(),
+    /** In a month not begun yet: its date expected, set by that month's moon sighting. */
+    val expected: Boolean = false,
+    /** Days from today (negative: past). */
+    val daysAway: Int = 0,
+)
 
 /** A Hijri month laid out by weeks: [days] has a null for each empty cell before its first day. */
 private data class HijriMonth(
@@ -312,6 +783,9 @@ private data class HijriMonth(
     val weekdays: List<String>,
     val fridayColumn: Int,
     val days: List<CalendarDay?>,
+    /** Its number in the year (1 to 12), and whether it is one of the sacred four. */
+    val monthNumber: Int = 1,
+    val sacred: Boolean = false,
 )
 
 private fun islamicCalendar(zone: TimeZone) =
@@ -319,10 +793,10 @@ private fun islamicCalendar(zone: TimeZone) =
         calculationType = android.icu.util.IslamicCalendar.CalculationType.ISLAMIC_UMALQURA
     }
 
-/** The Hijri year and month (0 to 11) [offset] months from today's, in [zone]. */
-private fun hijriYearMonth(offset: Int, zone: TimeZone): Pair<Int, Int> {
+/** The Hijri year and month (0 to 11) [offset] months from today's, in [zone] (dates moved by [offsetDays]). */
+private fun hijriYearMonth(offset: Int, zone: TimeZone, offsetDays: Int): Pair<Int, Int> {
     val calendar = islamicCalendar(zone).apply {
-        timeInMillis = System.currentTimeMillis()
+        timeInMillis = System.currentTimeMillis() + HijriDate.shift(offsetDays)
         set(android.icu.util.Calendar.DAY_OF_MONTH, 1)
         add(android.icu.util.Calendar.MONTH, offset)
     }
@@ -349,35 +823,43 @@ private fun hijriMonthNames(year: Int, zone: TimeZone): List<String> {
 private const val PAGES = 2401
 private const val TODAY_PAGE = 1200
 
-/** The Hijri month [offset] months from today's (Umm al-Qura), in [zone]. */
-private fun hijriMonth(offset: Int, zone: TimeZone): HijriMonth {
+/**
+ * The Hijri month [offset] months from today's (Umm al-Qura, moved by [offsetDays]: a Hijri day's
+ * own date is its Umm al-Qura moment less the adjustment), in [zone], with each day's occasions.
+ */
+private fun hijriMonth(offset: Int, zone: TimeZone, offsetDays: Int, withOptional: Boolean): HijriMonth {
+    val shift = HijriDate.shift(offsetDays)
     val arabic = AppLanguage.current == AppLanguage.AR
     val icuZone = android.icu.util.TimeZone.getTimeZone(zone.id)
     fun islamic() = android.icu.util.IslamicCalendar(icuZone, android.icu.util.ULocale("ar")).apply {
         calculationType = android.icu.util.IslamicCalendar.CalculationType.ISLAMIC_UMALQURA
     }
-    val now = islamic().apply { timeInMillis = System.currentTimeMillis() }
+    val now = islamic().apply { timeInMillis = System.currentTimeMillis() + shift }
     val todayKey = now.get(android.icu.util.Calendar.EXTENDED_YEAR) * 100 + now.get(android.icu.util.Calendar.MONTH)
     val todayDay = now.get(android.icu.util.Calendar.DAY_OF_MONTH)
     val calendar = islamic().apply {
-        timeInMillis = System.currentTimeMillis()
+        timeInMillis = System.currentTimeMillis() + shift
         set(android.icu.util.Calendar.DAY_OF_MONTH, 1)
         set(android.icu.util.Calendar.HOUR_OF_DAY, 12)
         add(android.icu.util.Calendar.MONTH, offset)
     }
+    val hijriMonthNumber = calendar.get(android.icu.util.Calendar.MONTH) + 1
     val isTodayMonth = calendar.get(android.icu.util.Calendar.EXTENDED_YEAR) * 100 + calendar.get(android.icu.util.Calendar.MONTH) == todayKey
     val count = calendar.getActualMaximum(android.icu.util.Calendar.DAY_OF_MONTH)
-    val firstWeekday = calendar.get(android.icu.util.Calendar.DAY_OF_WEEK)
-    val dates = (1..count).map { day ->
+    // Each Hijri day's moment in Umm al-Qura, and its own date (the adjustment taken off).
+    val hijriMoments = (1..count).map { day ->
         calendar.set(android.icu.util.Calendar.DAY_OF_MONTH, day)
         calendar.timeInMillis
     }
+    val dates = hijriMoments.map { it - shift }
+    val firstWeekday = Calendar.getInstance(zone).apply { timeInMillis = dates.first() }.get(Calendar.DAY_OF_WEEK)
     val locale = if (arabic) "ar@numbers=arab" else "en"
     val islamicLocale = if (arabic) "ar@calendar=islamic-umalqura;numbers=arab" else "en@calendar=islamic-umalqura"
     fun format(skeleton: String, loc: String, millis: Long) =
         android.icu.text.DateFormat.getInstanceForSkeleton(skeleton, android.icu.util.ULocale(loc)).apply { timeZone = icuZone }.format(Date(millis))
     val first = dates.first()
     val last = dates.last()
+    val hijriFirst = hijriMoments.first()
     val span = when {
         format("yM", "en", first) == format("yM", "en", last) -> format("yMMMM", locale, first)
         format("y", "en", first) == format("y", "en", last) -> format("MMMM", locale, first) + " – " + format("yMMMM", locale, last)
@@ -391,22 +873,36 @@ private fun hijriMonth(offset: Int, zone: TimeZone): HijriMonth {
     val weekdays = (0 until 7).map { names[(weekStart - 1 + it) % 7 + 1] }
     val fridayColumn = Math.floorMod(Calendar.FRIDAY - weekStart, 7)
     val gregorian = Calendar.getInstance(zone)
+    // Days from today: by the local date (whole days, whatever the hour).
+    fun epochDay(millis: Long) = Math.floorDiv(millis + zone.getOffset(millis), HijriDate.DAY_MS)
+    val todayEpoch = epochDay(System.currentTimeMillis())
     val days = dates.mapIndexed { index, millis ->
         val day = index + 1
+        val hijriText = format("yMMMMd", islamicLocale, hijriMoments[index])
+        val gregorianText = format("EEEEyMMMMd", locale, millis)
+        gregorian.timeInMillis = millis
         CalendarDay(
             hijri = day,
-            gregorian = gregorian.apply { timeInMillis = millis }.get(Calendar.DAY_OF_MONTH),
+            gregorian = gregorian.get(Calendar.DAY_OF_MONTH),
             today = isTodayMonth && day == todayDay,
-            description = format("yMMMMd", islamicLocale, millis) + " · " + format("yMMMMd", locale, millis),
+            description = "$hijriText · $gregorianText",
+            hijriText = hijriText,
+            gregorianText = gregorianText,
+            events = IslamicEvents.on(hijriMonthNumber, day, gregorian.get(Calendar.DAY_OF_WEEK), withOptional),
+            // A month after today's has not begun: its dates wait on its moon.
+            expected = offset > 0,
+            daysAway = (epochDay(millis) - todayEpoch).toInt(),
         )
     }
     val blanks = Math.floorMod(firstWeekday - weekStart, 7)
     val cells: List<CalendarDay?> = List(blanks) { null } + days
     return HijriMonth(
-        title = format("yMMMM", islamicLocale, first),
+        title = format("yMMMM", islamicLocale, hijriFirst),
         span = span,
         weekdays = weekdays,
         fridayColumn = fridayColumn,
         days = cells + List((7 - cells.size % 7) % 7) { null },
+        monthNumber = hijriMonthNumber,
+        sacred = hijriMonthNumber in SACRED_MONTHS,
     )
 }

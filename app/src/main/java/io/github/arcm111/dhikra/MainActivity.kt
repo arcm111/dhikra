@@ -26,6 +26,12 @@ class MainActivity : ComponentActivity() {
     /** The app's own language (Arabic or English), whatever the device's, see [AppLanguage]. */
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(newBase.localized())
 
+    override fun onResume() {
+        super.onResume()
+        // Reminders tapped or cleared meanwhile: the group's summary only while two or more show.
+        runCatching { io.github.arcm111.dhikra.reminder.AppNotifications.refreshSummary(this) }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Every screen starts with the dark green header (or the dark counter), so the status

@@ -306,14 +306,18 @@ def add_quran_reminders(store: dict) -> list:
     ids = []
     for item in json.loads(QURAN_REMINDERS.read_text(encoding="utf-8")):
         ref = item["quran"]
+        # "2:255", "3:190-200", or from a word inside the first ayah: "2:255@5", "2:255@5-257".
         sura, ayat = ref.split(":")
         first, _, last = ayat.partition("-")
-        sura, first, last = int(sura), int(first), int(last or first)
-        if not (sura in counts and 1 <= first <= last <= counts[sura]):
+        first, _, word = first.partition("@")
+        sura, first, last, word = int(sura), int(first), int(last or first), int(word or 1)
+        if not (sura in counts and 1 <= first <= last <= counts[sura] and word >= 1):
             sys.exit(f"bad Quran reference: {ref}")
         entry_id = by_ref.get(ref)
         if entry_id is None:
             entry_id = QURAN_PREFIX + "_".join(str(n) for n in ([sura, first] if first == last else [sura, first, last]))
+            if word > 1:
+                entry_id += f"_w{word}"
             span = arabic_digits(first) if first == last else f"{arabic_digits(first)} - {arabic_digits(last)}"
             store["library"].append({
                 "id": entry_id,

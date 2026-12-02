@@ -43,7 +43,7 @@ class MonthPickerActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val now = intent.getLongExtra(EXTRA_TIME, System.currentTimeMillis())
         val zone = intent.getStringExtra(EXTRA_ZONE) ?: TimeZone.getDefault().id
-        val (year, months, current) = hijriYear(now, zone)
+        val (year, months, current) = hijriYear(now + io.github.arcm111.dhikra.data.HijriDate.shift(io.github.arcm111.dhikra.data.HijriDate.offsetDays(this)), zone)
         setContent {
             DhikraTheme {
                 MonthPicker(
