@@ -142,6 +142,8 @@ fun PrayerTimesScreen(
     onPrayerEndReminder: (Boolean) -> Unit = {},
     prayerEndSound: ReminderSound = ReminderSound.Default,
     onPrayerEndSound: (ReminderSound) -> Unit = {},
+    /** Open with the next prayer's card already turned into the qibla compass (from the guide). */
+    startWithCompass: Boolean = false,
 ) {
     var picking by rememberSaveable { mutableStateOf(false) }
     // The settings — the alerts and how the times are calculated — open from the gear.
@@ -178,7 +180,7 @@ fun PrayerTimesScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 val next = timetable.next(nowMinutes)
-                item { NextPrayerCard(timetable, next, onChangeCity = { picking = true }, onSettings = { settingsOpen = true }) }
+                item { NextPrayerCard(timetable, next, onChangeCity = { picking = true }, onSettings = { settingsOpen = true }, startWithCompass = startWithCompass) }
                 item {
                     Text(
                         text = stringResource(R.string.prayer_today),
@@ -231,12 +233,19 @@ private val MaxWidth = 560.dp
  * its corner turns it into the qibla compass (and back, or with the back button).
  */
 @Composable
-private fun NextPrayerCard(timetable: PrayerTimetable, next: UpcomingPrayer, onChangeCity: () -> Unit, onSettings: () -> Unit) {
+private fun NextPrayerCard(
+    timetable: PrayerTimetable,
+    next: UpcomingPrayer,
+    onChangeCity: () -> Unit,
+    onSettings: () -> Unit,
+    startWithCompass: Boolean = false,
+) {
     val palette = LocalDhikraPalette.current
     val latitude = timetable.city.latitude
     val longitude = timetable.city.longitude
-    var compass by rememberSaveable { mutableStateOf(false) }
-    androidx.activity.compose.BackHandler(enabled = compass) { compass = false }
+    var compass by rememberSaveable { mutableStateOf(startWithCompass) }
+    // Opened for the compass (from the guide): back leaves the screen, not just the compass.
+    androidx.activity.compose.BackHandler(enabled = compass && !startWithCompass) { compass = false }
     Surface(
         shape = MaterialTheme.shapes.extraLarge,
         color = Color.Transparent,

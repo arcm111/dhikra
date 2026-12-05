@@ -1,0 +1,145 @@
+{
+  "id": "salah_conditions",
+  "title_ar": "شروط الصلاة",
+  "intro_ar": "ما لا تصح الصلاة إلا به، ويكون قبلها.",
+  "steps": [
+    {
+      "id": "salah_conditions.01",
+      "order": 1,
+      "text_ar": "الطهارة من الحدث.",
+      "ruling": "shart",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "135",
+          "sunnah_ref": "bukhari:135",
+          "excerpt_ar": "لا تقبل صلاة من أحدث حتى يتوضأ"
+        },
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "muslim",
+          "dataset_id": "535",
+          "sunnah_ref": "muslim:224a",
+          "excerpt_ar": "لا تقبل صلاة بغير طهور"
+        }
+      ]
+    },
+    {
+      "id": "salah_conditions.02",
+      "order": 2,
+      "text_ar": "دخول الوقت.",
+      "ruling": "shart",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "quran",
+          "verse_key": "4:103",
+          "excerpt_ar": "ان الصلوه كانت علي المومنين كتبا موقوتا"
+        }
+      ]
+    },
+    {
+      "id": "salah_conditions.03",
+      "order": 3,
+      "text_ar": "ستر العورة.",
+      "ruling": "shart",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "quran",
+          "verse_key": "7:31",
+          "excerpt_ar": "خذوا زينتكم عند كل مسجد"
+        },
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "abudawud",
+          "dataset_id": "641",
+          "sunnah_ref": "abudawud:641",
+          "excerpt_ar": "لا يقبل الله صلاة حائض إلا بخمار"
+        }
+      ]
+    },
+    {
+      "id": "salah_conditions.04",
+      "order": 4,
+      "text_ar": "طهارة البدن والثوب والمكان من النجاسة.",
+      "ruling": "shart",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "quran",
+          "verse_key": "74:4",
+          "excerpt_ar": "وثيابك فطهر"
+        },
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "220",
+          "sunnah_ref": "bukhari:220",
+          "excerpt_ar": "وهريقوا على بوله سجلا من ماء"
+        }
+      ]
+    },
+    {
+      "id": "salah_conditions.05",
+      "order": 5,
+      "text_ar": "استقبال القبلة.",
+      "ruling": "shart",
+      "status": "reviewed",
+      "link": "qibla",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "quran",
+          "verse_key": "2:144",
+          "excerpt_ar": "فول وجهك شطر المسجد الحرام"
+        },
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "6251",
+          "sunnah_ref": "bukhari:6251",
+          "excerpt_ar": "ثم استقبل القبلة فكبر"
+        }
+      ]
+    },
+    {
+      "id": "salah_conditions.06",
+      "order": 6,
+      "text_ar": "النية.",
+      "ruling": "shart",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "1",
+          "sunnah_ref": "bukhari:1",
+          "excerpt_ar": "إنما الأعمال بالنيات"
+        }
+      ]
+    },
+    {
+      "id": "salah_conditions.07",
+      "order": 7,
+      "text_ar": "الإسلام والعقل والتمييز.",
+      "ruling": "shart",
+      "status": "needs_evidence",
+      "variants": [],
+      "evidence": []
+    }
+  ]
+}

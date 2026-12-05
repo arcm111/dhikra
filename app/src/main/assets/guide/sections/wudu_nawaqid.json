@@ -1,0 +1,73 @@
+{
+  "id": "wudu_nawaqid",
+  "title_ar": "نواقض الوضوء",
+  "intro_ar": "ما يبطل الوضوء فيلزم الوضوء بعده للصلاة.",
+  "steps": [
+    {
+      "id": "wudu_nawaqid.01", "order": 1, "text_ar": "ما خرج من السبيلين: البول والغائط والريح.",
+      "ruling": "mubtil", "status": "reviewed", "variants": [],
+      "evidence": [
+        { "type": "quran", "verse_key": "5:6", "excerpt_ar": "او جاء احد منكم من الغايط" },
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "135", "sunnah_ref": "bukhari:135",
+          "excerpt_ar": "ما الحدث يا أبا هريرة قال فساء أو ضراط" },
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "nasai", "dataset_id": "127", "sunnah_ref": "nasai:127",
+          "excerpt_ar": "من غائط وبول ونوم" }
+      ]
+    },
+    {
+      "id": "wudu_nawaqid.02", "order": 2, "text_ar": "المذي: يغسل ذكره ويتوضأ.",
+      "ruling": "mubtil", "status": "reviewed", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "269", "sunnah_ref": "bukhari:269",
+          "excerpt_ar": "كنت رجلا مذاء فأمرت رجلا أن يسأل النبي صلى الله عليه وسلم لمكان ابنته فسأل فقال توضأ واغسل ذكرك" },
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "muslim", "dataset_id": "695", "sunnah_ref": "muslim:303a",
+          "excerpt_ar": "فقال يغسل ذكره ويتوضأ" }
+      ]
+    },
+    {
+      "id": "wudu_nawaqid.03", "order": 3, "text_ar": "النوم.",
+      "ruling": "mubtil", "status": "reviewed", "variants": [],
+      "notes_ar": "اختلف أهل العلم في النوم اليسير وفي هيئة النائم.",
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "abudawud", "dataset_id": "203", "sunnah_ref": "abudawud:203",
+          "excerpt_ar": "وكاء السه العينان فمن نام فليتوضأ" },
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "nasai", "dataset_id": "127", "sunnah_ref": "nasai:127",
+          "excerpt_ar": "من غائط وبول ونوم" }
+      ]
+    },
+    {
+      "id": "wudu_nawaqid.04", "order": 4, "text_ar": "أكل لحم الإبل.",
+      "ruling": null, "status": "reviewed", "variants": [],
+      "notes_ar": "اختلف أهل العلم في نقض الوضوء به.",
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "muslim", "dataset_id": "802", "sunnah_ref": "muslim:360a",
+          "excerpt_ar": "قال أتوضأ من لحوم الإبل قال نعم فتوضأ من لحوم الإبل" }
+      ]
+    },
+    {
+      "id": "wudu_nawaqid.05", "order": 5, "text_ar": "مسّ الذكر.",
+      "ruling": null, "status": "reviewed", "variants": [],
+      "notes_ar": "ورد فيه حديثان، واختلف أهل العلم في الجمع بينهما.",
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "abudawud", "dataset_id": "181", "sunnah_ref": "abudawud:181",
+          "excerpt_ar": "من مس ذكره فليتوضأ" },
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "abudawud", "dataset_id": "182", "sunnah_ref": "abudawud:182",
+          "excerpt_ar": "ما ترى في مس الرجل ذكره بعد ما يتوضأ فقال هل هو إلا مضغة منه أو قال بضعة منه" }
+      ]
+    },
+    {
+      "id": "wudu_nawaqid.06", "order": 6, "text_ar": "زوال العقل بجنون أو إغماء أو سُكر.",
+      "ruling": "mubtil", "status": "needs_evidence", "variants": [], "evidence": []
+    },
+    {
+      "id": "wudu_nawaqid.07", "order": 7, "text_ar": "من تيقّن الطهارة ثم شكّ في الحدث فهو على طهارته، حتى يسمع صوتًا أو يجد ريحًا.",
+      "ruling": null, "status": "reviewed", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "137", "sunnah_ref": "bukhari:137",
+          "excerpt_ar": "لا ينفتل أو لا ينصرف حتى يسمع صوتا أو يجد ريحا" },
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "muslim", "dataset_id": "805", "sunnah_ref": "muslim:362",
+          "excerpt_ar": "إذا وجد أحدكم في بطنه شيئا فأشكل عليه أخرج منه شيء أم لا فلا يخرجن من المسجد حتى يسمع صوتا أو يجد ريحا" }
+      ]
+    }
+  ]
+}

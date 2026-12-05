@@ -1,0 +1,101 @@
+{
+  "id": "sahw_when",
+  "title_ar": "متى يُسجد للسهو",
+  "intro_ar": "سجدتان يجبر بهما المصلي ما وقع في صلاته من زيادة أو نقص أو شك.",
+  "steps": [
+    {
+      "id": "sahw_when.01",
+      "order": 1,
+      "text_ar": "إذا زاد في صلاته سهوًا، كأن صلّى خمسًا.",
+      "ruling": "wajib",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "1226",
+          "sunnah_ref": "bukhari:1226",
+          "excerpt_ar": "صلى الظهر خمسا فقيل له أزيد في الصلاة"
+        }
+      ],
+      "notes_ar": "اختلف أهل العلم في حكمه."
+    },
+    {
+      "id": "sahw_when.02",
+      "order": 2,
+      "text_ar": "إذا ترك التشهد الأول سهوًا.",
+      "ruling": "wajib",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "1225",
+          "sunnah_ref": "bukhari:1225",
+          "excerpt_ar": "قام من اثنتين من الظهر لم يجلس بينهما"
+        }
+      ],
+      "notes_ar": "اختلف أهل العلم في حكمه."
+    },
+    {
+      "id": "sahw_when.03",
+      "order": 3,
+      "text_ar": "إذا سلّم قبل تمام صلاته: يُتمّها ثم يسجد للسهو.",
+      "ruling": "wajib",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "482",
+          "sunnah_ref": "bukhari:482",
+          "excerpt_ar": "فصلى ما ترك ثم سلم ثم كبر وسجد مثل سجوده أو أطول"
+        }
+      ],
+      "notes_ar": "اختلف أهل العلم في حكمه."
+    },
+    {
+      "id": "sahw_when.04",
+      "order": 4,
+      "text_ar": "إذا شكّ فلم يدرِ كم صلّى: يطرح الشك ويبني على ما استيقن.",
+      "ruling": "wajib",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "muslim",
+          "dataset_id": "1272",
+          "sunnah_ref": "muslim:571a",
+          "excerpt_ar": "إذا شك أحدكم في صلاته فلم يدر كم صلى ثلاثا أم أربعا فليطرح الشك وليبن على ما استيقن ثم يسجد سجدتين قبل أن يسلم"
+        }
+      ]
+    },
+    {
+      "id": "sahw_when.05",
+      "order": 5,
+      "text_ar": "وإن غلب على ظنه أحد الأمرين: يتحرّى الصواب ويتم عليه.",
+      "ruling": null,
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "muslim",
+          "dataset_id": "1274",
+          "sunnah_ref": "muslim:572a",
+          "excerpt_ar": "وإذا شك أحدكم في صلاته فليتحر الصواب فليتم عليه ثم ليسجد سجدتين"
+        }
+      ],
+      "notes_ar": "اختلف أهل العلم في حكمه."
+    }
+  ]
+}

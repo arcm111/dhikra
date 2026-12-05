@@ -1,0 +1,109 @@
+{
+  "id": "tayammum_steps",
+  "title_ar": "صفة التيمم",
+  "intro_ar": "كما علّمه النبي ﷺ عمار بن ياسر رضي الله عنه.",
+  "walkthrough": true,
+  "steps": [
+    {
+      "id": "tayammum_steps.01",
+      "order": 1,
+      "text_ar": "ينوي التيمم بقلبه.",
+      "ruling": "shart",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "1",
+          "sunnah_ref": "bukhari:1",
+          "excerpt_ar": "إنما الأعمال بالنيات"
+        }
+      ]
+    },
+    {
+      "id": "tayammum_steps.02",
+      "order": 2,
+      "text_ar": "يضرب بكفيه الأرض ضربة واحدة.",
+      "ruling": null,
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "338",
+          "sunnah_ref": "bukhari:338",
+          "excerpt_ar": "فضرب النبي صلى الله عليه وسلم بكفيه الأرض"
+        }
+      ],
+      "notes_ar": "اختلف أهل العلم في عدد الضربات."
+    },
+    {
+      "id": "tayammum_steps.03",
+      "order": 3,
+      "text_ar": "ينفخ فيهما.",
+      "ruling": "sunnah",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "338",
+          "sunnah_ref": "bukhari:338",
+          "excerpt_ar": "ونفخ فيهما"
+        }
+      ]
+    },
+    {
+      "id": "tayammum_steps.04",
+      "order": 4,
+      "text_ar": "يمسح بهما وجهه.",
+      "ruling": "fard",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "338",
+          "sunnah_ref": "bukhari:338",
+          "excerpt_ar": "ثم مسح بهما وجهه وكفيه"
+        },
+        {
+          "type": "quran",
+          "verse_key": "5:6",
+          "excerpt_ar": "فامسحوا بوجوهكم"
+        }
+      ]
+    },
+    {
+      "id": "tayammum_steps.05",
+      "order": 5,
+      "text_ar": "يمسح كفيه.",
+      "ruling": "fard",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "338",
+          "sunnah_ref": "bukhari:338",
+          "excerpt_ar": "ثم مسح بهما وجهه وكفيه"
+        },
+        {
+          "type": "quran",
+          "verse_key": "5:6",
+          "excerpt_ar": "وايديكم منه"
+        }
+      ]
+    }
+  ]
+}

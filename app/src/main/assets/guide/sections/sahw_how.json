@@ -1,0 +1,81 @@
+{
+  "id": "sahw_how",
+  "title_ar": "صفة سجود السهو",
+  "intro_ar": "سجدتان كسجود الصلاة، قبل السلام أو بعده.",
+  "steps": [
+    {
+      "id": "sahw_how.01",
+      "order": 1,
+      "text_ar": "يكبّر ويسجد سجدتين كسجود الصلاة.",
+      "ruling": "wajib",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "482",
+          "sunnah_ref": "bukhari:482",
+          "excerpt_ar": "ثم كبر وسجد مثل سجوده أو أطول"
+        }
+      ]
+    },
+    {
+      "id": "sahw_how.02",
+      "order": 2,
+      "text_ar": "يسجدهما قبل السلام أو بعده؛ وردت السنة بالأمرين.",
+      "ruling": null,
+      "status": "reviewed",
+      "variants": [
+        {
+          "id": "sahw_how.02.a",
+          "text_ar": "قبل السلام",
+          "evidence": [
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "bukhari",
+              "dataset_id": "1225",
+              "sunnah_ref": "bukhari:1225",
+              "excerpt_ar": "فلما قضى صلاته سجد سجدتين ثم سلم بعد ذلك"
+            }
+          ]
+        },
+        {
+          "id": "sahw_how.02.b",
+          "text_ar": "بعد السلام",
+          "evidence": [
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "bukhari",
+              "dataset_id": "1226",
+              "sunnah_ref": "bukhari:1226",
+              "excerpt_ar": "فسجد سجدتين بعد ما سلم"
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "1225",
+          "sunnah_ref": "bukhari:1225",
+          "excerpt_ar": "فلما قضى صلاته سجد سجدتين ثم سلم بعد ذلك"
+        },
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "1226",
+          "sunnah_ref": "bukhari:1226",
+          "excerpt_ar": "فسجد سجدتين بعد ما سلم"
+        }
+      ],
+      "notes_ar": "اختلف أهل العلم في موضع سجود السهو."
+    }
+  ]
+}

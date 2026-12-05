@@ -1,0 +1,54 @@
+{
+  "id": "wudu_conditions",
+  "title_ar": "شروط الوضوء",
+  "intro_ar": "ما لا يصح الوضوء إلا به.",
+  "steps": [
+    {
+      "id": "wudu_conditions.01", "order": 1,
+      "text_ar": "الوضوء شرط لصحة الصلاة لمن أحدث، فلا تُقبل صلاته حتى يتوضأ.",
+      "ruling": "shart", "status": "reviewed", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "135", "sunnah_ref": "bukhari:135",
+          "excerpt_ar": "لا تقبل صلاة من أحدث حتى يتوضأ" },
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "muslim", "dataset_id": "535", "sunnah_ref": "muslim:224a",
+          "excerpt_ar": "لا تقبل صلاة بغير طهور" },
+        { "type": "quran", "verse_key": "5:6", "excerpt_ar": "اذا قمتم الي الصلوه فاغسلوا وجوهكم" }
+      ]
+    },
+    {
+      "id": "wudu_conditions.02", "order": 2,
+      "text_ar": "النية: أن يقصد بقلبه الوضوء.",
+      "ruling": "shart", "status": "reviewed", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "1", "sunnah_ref": "bukhari:1",
+          "excerpt_ar": "إنما الأعمال بالنيات وإنما لكل امرئ ما نوى" }
+      ]
+    },
+    {
+      "id": "wudu_conditions.03", "order": 3,
+      "text_ar": "أن يكون الماء طهورًا، فإن لم يجد ماءً تيمّم.",
+      "ruling": "shart", "status": "reviewed", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "abudawud", "dataset_id": "67", "sunnah_ref": "abudawud:67",
+          "excerpt_ar": "إن الماء طهور لا ينجسه شيء" },
+        { "type": "quran", "verse_key": "5:6", "excerpt_ar": "فلم تجدوا ماء فتيمموا صعيدا طيبا" }
+      ]
+    },
+    {
+      "id": "wudu_conditions.04", "order": 4,
+      "text_ar": "أن يصل الماء إلى جميع العضو المغسول، فلا يبقى منه موضع لم يصبه الماء.",
+      "ruling": "shart", "status": "reviewed", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "muslim", "dataset_id": "576", "sunnah_ref": "muslim:243",
+          "excerpt_ar": "فترك موضع ظفر على قدمه فأبصره النبي صلى الله عليه وسلم فقال ارجع فأحسن وضوءك" },
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "abudawud", "dataset_id": "175", "sunnah_ref": "abudawud:175",
+          "excerpt_ar": "وفي ظهر قدمه لمعة قدر الدرهم لم يصبها الماء فأمره النبي صلى الله عليه وسلم أن يعيد الوضوء والصلاة" }
+      ]
+    },
+    {
+      "id": "wudu_conditions.05", "order": 5,
+      "text_ar": "الإسلام والعقل والتمييز.",
+      "ruling": "shart", "status": "needs_evidence", "variants": [], "evidence": []
+    }
+  ]
+}

@@ -1,0 +1,153 @@
+{
+  "id": "rawatib_list",
+  "title_ar": "السنن الرواتب",
+  "intro_ar": "السنن التي كان النبي ﷺ يحافظ عليها مع الفرائض.",
+  "table": "rawatib",
+  "steps": [
+    {
+      "id": "rawatib_list.01",
+      "order": 1,
+      "text_ar": "من صلّى اثنتي عشرة ركعة في يوم وليلة بُني له بهن بيت في الجنة.",
+      "ruling": "sunnah",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "muslim",
+          "dataset_id": "1694",
+          "sunnah_ref": "muslim:728a",
+          "excerpt_ar": "من صلى اثنتي عشرة ركعة في يوم وليلة بني له بهن بيت في الجنة"
+        }
+      ]
+    },
+    {
+      "id": "rawatib_list.02",
+      "order": 2,
+      "text_ar": "هي: أربع قبل الظهر، وركعتان بعدها، وركعتان بعد المغرب، وركعتان بعد العشاء، وركعتان قبل الفجر.",
+      "ruling": "sunnah",
+      "status": "reviewed",
+      "variants": [
+        {
+          "id": "rawatib_list.02.a",
+          "text_ar": "أربع ركعات قبل الظهر",
+          "evidence": [
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "bukhari",
+              "dataset_id": "1182",
+              "sunnah_ref": "bukhari:1182",
+              "excerpt_ar": "كان لا يدع أربعا قبل الظهر"
+            }
+          ]
+        },
+        {
+          "id": "rawatib_list.02.b",
+          "text_ar": "ركعتان قبل الظهر (عشر ركعات في اليوم)",
+          "evidence": [
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "bukhari",
+              "dataset_id": "1180",
+              "sunnah_ref": "bukhari:1180",
+              "excerpt_ar": "حفظت من النبي صلى الله عليه وسلم عشر ركعات ركعتين قبل الظهر وركعتين بعدها وركعتين بعد المغرب في بيته وركعتين بعد العشاء في بيته وركعتين قبل صلاة الصبح"
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "tirmidhi",
+          "dataset_id": "415",
+          "sunnah_ref": "tirmidhi:415",
+          "excerpt_ar": "أربعا قبل الظهر وركعتين بعدها وركعتين بعد المغرب وركعتين بعد العشاء وركعتين قبل صلاة الفجر"
+        }
+      ]
+    },
+    {
+      "id": "rawatib_list.03",
+      "order": 3,
+      "text_ar": "آكدها ركعتا الفجر.",
+      "ruling": "sunnah",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "1163",
+          "sunnah_ref": "bukhari:1163",
+          "excerpt_ar": "لم يكن النبي صلى الله عليه وسلم على شيء من النوافل أشد منه تعاهدا على ركعتي الفجر"
+        },
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "muslim",
+          "dataset_id": "1688",
+          "sunnah_ref": "muslim:725a",
+          "excerpt_ar": "ركعتا الفجر خير من الدنيا وما فيها"
+        }
+      ]
+    },
+    {
+      "id": "rawatib_list.04",
+      "order": 4,
+      "text_ar": "صلاتها في البيت أفضل.",
+      "ruling": "mustahab",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "731",
+          "sunnah_ref": "bukhari:731",
+          "excerpt_ar": "فإن أفضل الصلاة صلاة المرء في بيته إلا المكتوبة"
+        }
+      ]
+    },
+    {
+      "id": "rawatib_list.05",
+      "order": 5,
+      "text_ar": "ويُستحب أربع ركعات قبل العصر.",
+      "ruling": "mustahab",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "abudawud",
+          "dataset_id": "1271",
+          "sunnah_ref": "abudawud:1271",
+          "excerpt_ar": "رحم الله امرأ صلى قبل العصر أربعا"
+        }
+      ]
+    },
+    {
+      "id": "rawatib_list.06",
+      "order": 6,
+      "text_ar": "وبين كل أذان وإقامة صلاة.",
+      "ruling": "mustahab",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "624",
+          "sunnah_ref": "bukhari:624",
+          "excerpt_ar": "بين كل أذانين صلاة"
+        }
+      ]
+    }
+  ]
+}

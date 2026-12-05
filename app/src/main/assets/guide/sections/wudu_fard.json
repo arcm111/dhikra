@@ -1,0 +1,134 @@
+{
+  "id": "wudu_fard",
+  "title_ar": "فروض الوضوء وسننه",
+  "intro_ar": "الفروض الأربعة المذكورة في آية الوضوء، ثم ما اختُلف في وجوبه، ثم السنن.",
+  "steps": [
+    {
+      "id": "wudu_fard.01", "order": 1, "text_ar": "غسل الوجه.",
+      "ruling": "fard", "status": "reviewed", "variants": [],
+      "evidence": [ { "type": "quran", "verse_key": "5:6", "excerpt_ar": "فاغسلوا وجوهكم" } ]
+    },
+    {
+      "id": "wudu_fard.02", "order": 2, "text_ar": "غسل اليدين إلى المرفقين.",
+      "ruling": "fard", "status": "reviewed", "variants": [],
+      "evidence": [ { "type": "quran", "verse_key": "5:6", "excerpt_ar": "وايديكم الي المرافق" } ]
+    },
+    {
+      "id": "wudu_fard.03", "order": 3, "text_ar": "مسح الرأس.",
+      "ruling": "fard", "status": "reviewed", "variants": [],
+      "evidence": [ { "type": "quran", "verse_key": "5:6", "excerpt_ar": "وامسحوا برءوسكم" } ]
+    },
+    {
+      "id": "wudu_fard.04", "order": 4, "text_ar": "غسل الرجلين إلى الكعبين.",
+      "ruling": "fard", "status": "reviewed", "variants": [],
+      "evidence": [
+        { "type": "quran", "verse_key": "5:6", "excerpt_ar": "وارجلكم الي الكعبين" },
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "163", "sunnah_ref": "bukhari:163",
+          "excerpt_ar": "فنادى بأعلى صوته ويل للأعقاب من النار" }
+      ]
+    },
+    {
+      "id": "wudu_fard.05", "order": 5, "text_ar": "المضمضة والاستنشاق.",
+      "ruling": null, "status": "reviewed", "variants": [],
+      "notes_ar": "اختلف أهل العلم في وجوبهما.",
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "162", "sunnah_ref": "bukhari:162",
+          "excerpt_ar": "إذا توضأ أحدكم فليجعل في أنفه ثم لينثر" },
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "159", "sunnah_ref": "bukhari:159",
+          "excerpt_ar": "ثم أدخل يمينه في الإناء فمضمض واستنشق" }
+      ]
+    },
+    {
+      "id": "wudu_fard.06", "order": 6, "text_ar": "الترتيب بين الأعضاء كما ذُكرت في الآية.",
+      "ruling": null, "status": "reviewed", "variants": [],
+      "notes_ar": "اختلف أهل العلم في وجوبه.",
+      "evidence": [ { "type": "quran", "verse_key": "5:6" } ]
+    },
+    {
+      "id": "wudu_fard.07", "order": 7, "text_ar": "الموالاة: ألا يفصل بين غسل الأعضاء فصلًا طويلًا.",
+      "ruling": null, "status": "reviewed", "variants": [],
+      "notes_ar": "اختلف أهل العلم في وجوبها.",
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "abudawud", "dataset_id": "175", "sunnah_ref": "abudawud:175",
+          "excerpt_ar": "فأمره النبي صلى الله عليه وسلم أن يعيد الوضوء والصلاة" }
+      ]
+    },
+    {
+      "id": "wudu_fard.08", "order": 8, "text_ar": "التسمية في أوله.",
+      "ruling": null, "status": "reviewed", "variants": [],
+      "notes_ar": "اختلف أهل العلم في وجوبها.",
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "abudawud", "dataset_id": "101", "sunnah_ref": "abudawud:101",
+          "excerpt_ar": "ولا وضوء لمن لم يذكر اسم الله تعالى عليه" },
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "tirmidhi", "dataset_id": "25", "sunnah_ref": "tirmidhi:25",
+          "excerpt_ar": "لا وضوء لمن لم يذكر اسم الله عليه" }
+      ]
+    },
+    {
+      "id": "wudu_fard.09", "order": 9, "text_ar": "السواك.",
+      "ruling": "sunnah", "status": "reviewed", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "887", "sunnah_ref": "bukhari:887",
+          "excerpt_ar": "لولا أن أشق على أمتي أو على الناس لأمرتهم بالسواك مع كل صلاة" }
+      ]
+    },
+    {
+      "id": "wudu_fard.10", "order": 10, "text_ar": "غسل الكفين ثلاثًا في أوله، ويتأكد لمن استيقظ من نومه.",
+      "ruling": "sunnah", "repeat": 3, "status": "reviewed", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "159", "sunnah_ref": "bukhari:159",
+          "excerpt_ar": "فأفرغ على كفيه ثلاث مرار فغسلهما" },
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "162", "sunnah_ref": "bukhari:162",
+          "excerpt_ar": "وإذا استيقظ أحدكم من نومه فليغسل يده قبل أن يدخلها في وضوئه" }
+      ]
+    },
+    {
+      "id": "wudu_fard.11", "order": 11, "text_ar": "المبالغة في الاستنشاق لغير الصائم.",
+      "ruling": "sunnah", "status": "reviewed", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "abudawud", "dataset_id": "142", "sunnah_ref": "abudawud:142",
+          "excerpt_ar": "وبالغ في الاستنشاق إلا أن تكون صائما" }
+      ]
+    },
+    {
+      "id": "wudu_fard.12", "order": 12, "text_ar": "تخليل أصابع اليدين والرجلين.",
+      "ruling": "sunnah", "status": "reviewed", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "abudawud", "dataset_id": "142", "sunnah_ref": "abudawud:142",
+          "excerpt_ar": "أسبغ الوضوء وخلل بين الأصابع" }
+      ]
+    },
+    {
+      "id": "wudu_fard.13", "order": 13, "text_ar": "تخليل اللحية.",
+      "ruling": "sunnah", "status": "reviewed", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "tirmidhi", "dataset_id": "31", "sunnah_ref": "tirmidhi:31",
+          "excerpt_ar": "أن النبي صلى الله عليه وسلم كان يخلل لحيته" }
+      ]
+    },
+    {
+      "id": "wudu_fard.14", "order": 14, "text_ar": "البدء باليمين.",
+      "ruling": "sunnah", "status": "reviewed", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "168", "sunnah_ref": "bukhari:168",
+          "excerpt_ar": "كان النبي صلى الله عليه وسلم يعجبه التيمن في تنعله وترجله وطهوره وفي شأنه كله" }
+      ]
+    },
+    {
+      "id": "wudu_fard.15", "order": 15, "text_ar": "غسل الأعضاء ثلاثًا ثلاثًا.",
+      "ruling": "sunnah", "repeat": 3, "status": "reviewed", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "159", "sunnah_ref": "bukhari:159",
+          "excerpt_ar": "ثم غسل وجهه ثلاثا ويديه إلى المرفقين ثلاث مرار" }
+      ]
+    },
+    {
+      "id": "wudu_fard.16", "order": 16, "text_ar": "الذكر بعد الفراغ منه.",
+      "ruling": "sunnah", "status": "reviewed", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "muslim", "dataset_id": "553", "sunnah_ref": "muslim:234a",
+          "excerpt_ar": "ما منكم من أحد يتوضأ فيبلغ أو فيسبغ الوضوء ثم يقول أشهد أن لا إله إلا الله وأن محمدا عبد الله ورسوله إلا فتحت له أبواب الجنة الثمانية" }
+      ]
+    }
+  ]
+}

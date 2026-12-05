@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "topics": [
+    { "id": "wudu", "title_ar": "الوضوء", "order": 1, "icon": "water_drop",
+      "sections": ["wudu_conditions", "wudu_fard", "wudu_steps", "wudu_nawaqid", "wudu_adhkar", "mash_khuff"] },
+    { "id": "ghusl", "title_ar": "الغسل", "order": 2, "icon": "shower", "sections": ["ghusl_causes", "ghusl_steps"] },
+    { "id": "tayammum", "title_ar": "التيمم", "order": 3, "icon": "hand", "sections": ["tayammum_when", "tayammum_steps"] },
+    { "id": "salah_pillars", "title_ar": "شروط الصلاة وأركانها وواجباتها", "order": 4, "icon": "list", "sections": ["salah_conditions", "salah_arkan", "salah_wajibat"] },
+    { "id": "salah_method", "title_ar": "صفة الصلاة", "order": 5, "icon": "prayer", "sections": ["salah_steps"] },
+    { "id": "five_prayers", "title_ar": "الصلوات الخمس", "order": 6, "icon": "clock", "sections": ["five_prayers_rakahs"] },
+    { "id": "rawatib", "title_ar": "السنن الرواتب", "order": 7, "icon": "table", "sections": ["rawatib_list"] },
+    { "id": "witr", "title_ar": "الوتر", "order": 8, "icon": "moon", "sections": ["witr_rules"] },
+    { "id": "qiyam", "title_ar": "قيام الليل", "order": 9, "icon": "moon", "sections": ["qiyam_virtue", "qiyam_how"] },
+    { "id": "jumuah", "title_ar": "صلاة الجمعة", "order": 10, "icon": "mosque", "sections": ["jumuah_etiquette", "jumuah_prayer"] },
+    { "id": "sahw", "title_ar": "سجود السهو", "order": 11, "icon": "sujud", "sections": ["sahw_when", "sahw_how"] },
+    { "id": "istikhara", "title_ar": "صلاة الاستخارة", "order": 12, "icon": "prayer", "sections": ["istikhara_how"] },
+    { "id": "after_salah", "title_ar": "أذكار بعد الصلاة", "order": 13, "icon": "beads", "sections": ["after_salah_adhkar"] }
+  ]
+}

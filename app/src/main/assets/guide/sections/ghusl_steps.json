@@ -1,0 +1,194 @@
+{
+  "id": "ghusl_steps",
+  "title_ar": "صفة الغسل",
+  "intro_ar": "غسل النبي ﷺ من الجنابة كما وصفته عائشة وميمونة رضي الله عنهما.",
+  "walkthrough": true,
+  "steps": [
+    {
+      "id": "ghusl_steps.01",
+      "order": 1,
+      "text_ar": "ينوي الغسل بقلبه.",
+      "ruling": "shart",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "1",
+          "sunnah_ref": "bukhari:1",
+          "excerpt_ar": "إنما الأعمال بالنيات"
+        }
+      ]
+    },
+    {
+      "id": "ghusl_steps.02",
+      "order": 2,
+      "text_ar": "يغسل يديه.",
+      "ruling": "sunnah",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "248",
+          "sunnah_ref": "bukhari:248",
+          "excerpt_ar": "كان إذا اغتسل من الجنابة بدأ فغسل يديه"
+        }
+      ]
+    },
+    {
+      "id": "ghusl_steps.03",
+      "order": 3,
+      "text_ar": "يغسل فرجه وما أصابه بيده اليسرى.",
+      "ruling": "sunnah",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "265",
+          "sunnah_ref": "bukhari:265",
+          "excerpt_ar": "ثم أفرغ بيمينه على شماله فغسل مذاكيره"
+        }
+      ]
+    },
+    {
+      "id": "ghusl_steps.04",
+      "order": 4,
+      "text_ar": "يدلك يده بالأرض أو يغسلها.",
+      "ruling": "sunnah",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "265",
+          "sunnah_ref": "bukhari:265",
+          "excerpt_ar": "ثم دلك يده بالأرض"
+        }
+      ]
+    },
+    {
+      "id": "ghusl_steps.05",
+      "order": 5,
+      "text_ar": "يتوضأ وضوءه للصلاة.",
+      "ruling": "sunnah",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "248",
+          "sunnah_ref": "bukhari:248",
+          "excerpt_ar": "ثم يتوضأ كما يتوضأ للصلاة"
+        }
+      ]
+    },
+    {
+      "id": "ghusl_steps.06",
+      "order": 6,
+      "text_ar": "يُدخل أصابعه في الماء فيخلّل بها أصول شعره.",
+      "ruling": "sunnah",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "248",
+          "sunnah_ref": "bukhari:248",
+          "excerpt_ar": "ثم يدخل أصابعه في الماء فيخلل بها أصول شعره"
+        }
+      ]
+    },
+    {
+      "id": "ghusl_steps.07",
+      "order": 7,
+      "text_ar": "يصبّ على رأسه ثلاث غرفات.",
+      "ruling": "sunnah",
+      "repeat": 3,
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "248",
+          "sunnah_ref": "bukhari:248",
+          "excerpt_ar": "ثم يصب على رأسه ثلاث غرف بيديه"
+        }
+      ]
+    },
+    {
+      "id": "ghusl_steps.08",
+      "order": 8,
+      "text_ar": "يفيض الماء على جسده كله.",
+      "ruling": "fard",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "248",
+          "sunnah_ref": "bukhari:248",
+          "excerpt_ar": "ثم يفيض الماء على جلده كله"
+        },
+        {
+          "type": "quran",
+          "verse_key": "5:6",
+          "excerpt_ar": "وان كنتم جنبا فاطهروا"
+        }
+      ]
+    },
+    {
+      "id": "ghusl_steps.09",
+      "order": 9,
+      "text_ar": "يتنحّى فيغسل قدميه.",
+      "ruling": "sunnah",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "265",
+          "sunnah_ref": "bukhari:265",
+          "excerpt_ar": "ثم تنحى من مقامه فغسل قدميه"
+        }
+      ]
+    },
+    {
+      "id": "ghusl_steps.10",
+      "order": 10,
+      "text_ar": "لا يلزم المرأة نقضُ ضفائرها في غسل الجنابة.",
+      "ruling": null,
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "muslim",
+          "dataset_id": "744",
+          "sunnah_ref": "muslim:330a",
+          "excerpt_ar": "إنما يكفيك أن تحثي على رأسك ثلاث حثيات"
+        }
+      ]
+    }
+  ]
+}

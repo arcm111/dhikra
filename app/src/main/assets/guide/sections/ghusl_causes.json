@@ -1,0 +1,119 @@
+{
+  "id": "ghusl_causes",
+  "title_ar": "موجبات الغسل",
+  "intro_ar": "ما يجب به الغسل.",
+  "steps": [
+    {
+      "id": "ghusl_causes.01",
+      "order": 1,
+      "text_ar": "خروج المني، ومنه الاحتلام إذا رأى الماء.",
+      "ruling": "shart",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "282",
+          "sunnah_ref": "bukhari:282",
+          "excerpt_ar": "نعم إذا رأت الماء"
+        },
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "muslim",
+          "dataset_id": "775",
+          "sunnah_ref": "muslim:343a",
+          "excerpt_ar": "إنما الماء من الماء"
+        }
+      ]
+    },
+    {
+      "id": "ghusl_causes.02",
+      "order": 2,
+      "text_ar": "الجماع وإن لم يُنزل.",
+      "ruling": "shart",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "291",
+          "sunnah_ref": "bukhari:291",
+          "excerpt_ar": "إذا جلس بين شعبها الأربع ثم جهدها فقد وجب الغسل"
+        },
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "muslim",
+          "dataset_id": "783",
+          "sunnah_ref": "muslim:348a",
+          "excerpt_ar": "ثم جهدها فقد وجب عليه الغسل وفي حديث مطر وإن لم ينزل"
+        }
+      ]
+    },
+    {
+      "id": "ghusl_causes.03",
+      "order": 3,
+      "text_ar": "انقطاع دم الحيض والنفاس.",
+      "ruling": "shart",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "quran",
+          "verse_key": "2:222",
+          "excerpt_ar": "فاذا تطهرن فاتوهن"
+        },
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "306",
+          "sunnah_ref": "bukhari:306",
+          "excerpt_ar": "فاغسلي عنك الدم وصلي"
+        }
+      ]
+    },
+    {
+      "id": "ghusl_causes.04",
+      "order": 4,
+      "text_ar": "إسلام الكافر.",
+      "ruling": null,
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "abudawud",
+          "dataset_id": "355",
+          "sunnah_ref": "abudawud:355",
+          "excerpt_ar": "فأمرني أن أغتسل بماء وسدر"
+        }
+      ],
+      "notes_ar": "اختلف أهل العلم في حكمه."
+    },
+    {
+      "id": "ghusl_causes.05",
+      "order": 5,
+      "text_ar": "الموت: يُغسَّل الميت.",
+      "ruling": null,
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "1265",
+          "sunnah_ref": "bukhari:1265",
+          "excerpt_ar": "اغسلوه بماء وسدر"
+        }
+      ]
+    }
+  ]
+}

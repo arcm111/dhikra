@@ -1,0 +1,119 @@
+{
+  "id": "qiyam_how",
+  "title_ar": "صفة قيام الليل وآدابه",
+  "intro_ar": "ما يفعله إذا استيقظ، وكيف يصلي، وبماذا يختم.",
+  "steps": [
+    {
+      "id": "qiyam_how.01", "order": 1, "text_ar": "إذا استيقظ من الليل قال:",
+      "ruling": "sunnah", "status": "draft", "variants": [],
+      "notes_ar": "ثم يقول: «اللهم اغفر لي» أو يدعو، فيُستجاب له، فإن توضأ وصلى قُبلت صلاته.",
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "1154", "sunnah_ref": "bukhari:1154",
+          "excerpt_ar": "لا إله إلا الله وحده لا شريك له له الملك وله الحمد وهو على كل شيء قدير الحمد لله وسبحان الله ولا إله إلا الله والله أكبر ولا حول ولا قوة إلا بالله", "show": true }
+      ]
+    },
+    {
+      "id": "qiyam_how.02", "order": 2, "text_ar": "يمسح النوم عن وجهه، ويقرأ الآيات العشر الأواخر من سورة آل عمران.",
+      "ruling": "sunnah", "status": "draft", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "183", "sunnah_ref": "bukhari:183",
+          "excerpt_ar": "فجلس يمسح النوم عن وجهه بيده ثم قرأ العشر الآيات الخواتم من سورة آل عمران" }
+      ]
+    },
+    {
+      "id": "qiyam_how.03", "order": 3, "text_ar": "يستاك.",
+      "ruling": "sunnah", "status": "draft", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "245", "sunnah_ref": "bukhari:245",
+          "excerpt_ar": "كان النبي صلى الله عليه وسلم إذا قام من الليل يشوص فاه بالسواك" }
+      ]
+    },
+    {
+      "id": "qiyam_how.04", "order": 4, "text_ar": "يوقظ أهله للصلاة.",
+      "ruling": "mustahab", "status": "draft", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "abudawud", "dataset_id": "1308", "sunnah_ref": "abudawud:1308",
+          "excerpt_ar": "رحم الله رجلا قام من الليل فصلى وأيقظ امرأته" }
+      ]
+    },
+    {
+      "id": "qiyam_how.05", "order": 5, "text_ar": "يفتتح قيامه بركعتين خفيفتين.",
+      "ruling": "sunnah", "status": "draft", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "muslim", "dataset_id": "1807", "sunnah_ref": "muslim:768",
+          "excerpt_ar": "إذا قام أحدكم من الليل فليفتتح صلاته بركعتين خفيفتين" }
+      ]
+    },
+    {
+      "id": "qiyam_how.06", "order": 6, "text_ar": "كان النبي ﷺ إذا قام من الليل يتهجد قال:",
+      "ruling": "sunnah", "status": "draft", "variants": [],
+      "notes_ar": "وفي آخره: «لا إله إلا أنت» أو «لا إله غيرك» على الشك من الراوي.",
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "1120", "sunnah_ref": "bukhari:1120",
+          "excerpt_ar": "اللهم لك الحمد أنت قيم السموات والأرض ومن فيهن ولك الحمد لك ملك السموات والأرض ومن فيهن ولك الحمد أنت نور السموات والأرض ولك الحمد أنت الحق ووعدك الحق ولقاؤك حق وقولك حق والجنة حق والنار حق والنبيون حق ومحمد صلى الله عليه وسلم حق والساعة حق اللهم لك أسلمت وبك آمنت وعليك توكلت وإليك أنبت وبك خاصمت وإليك حاكمت فاغفر لي ما قدمت وما أخرت وما أسررت وما أعلنت أنت المقدم وأنت المؤخر لا إله إلا أنت", "show": true }
+      ]
+    },
+    {
+      "id": "qiyam_how.07", "order": 7, "text_ar": "يصلي ركعتين ركعتين، يسلّم من كل ركعتين.",
+      "ruling": "sunnah", "status": "draft", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "990", "sunnah_ref": "bukhari:990",
+          "excerpt_ar": "صلاة الليل مثنى مثنى" },
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "abudawud", "dataset_id": "1336", "sunnah_ref": "abudawud:1336",
+          "excerpt_ar": "يسلم من كل ثنتين ويوتر بواحدة" }
+      ]
+    },
+    {
+      "id": "qiyam_how.08", "order": 8, "text_ar": "يطيل القيام ويرتّل القراءة: يسبّح عند آية فيها تسبيح، ويسأل عند آية فيها سؤال، ويتعوذ عند آية فيها تعوذ.",
+      "ruling": "mustahab", "status": "draft", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "muslim", "dataset_id": "1814", "sunnah_ref": "muslim:772",
+          "excerpt_ar": "يقرأ مترسلا إذا مر بآية فيها تسبيح سبح وإذا مر بسؤال سأل وإذا مر بتعوذ تعوذ" },
+        { "type": "quran", "verse_key": "73:4", "excerpt_ar": "ورتل القرءان ترتيلا" }
+      ]
+    },
+    {
+      "id": "qiyam_how.09", "order": 9, "text_ar": "كان النبي ﷺ يصلي من الليل إحدى عشرة ركعة، وربما صلى ثلاث عشرة.",
+      "ruling": null, "status": "draft",
+      "notes_ar": "اختلف أهل العلم في الزيادة على ذلك.",
+      "variants": [
+        {
+          "id": "qiyam_how.09.a",
+          "text_ar": "إحدى عشرة ركعة",
+          "evidence": [
+            { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "1147", "sunnah_ref": "bukhari:1147",
+              "excerpt_ar": "ما كان رسول الله صلى الله عليه وسلم يزيد في رمضان ولا في غيره على إحدى عشرة ركعة" }
+          ]
+        },
+        {
+          "id": "qiyam_how.09.b",
+          "text_ar": "ثلاث عشرة ركعة",
+          "evidence": [
+            { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "1138", "sunnah_ref": "bukhari:1138",
+              "excerpt_ar": "كان صلاة النبي صلى الله عليه وسلم ثلاث عشرة ركعة يعني بالليل" }
+          ]
+        }
+      ],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "abudawud", "dataset_id": "1336", "sunnah_ref": "abudawud:1336",
+          "excerpt_ar": "إحدى عشرة ركعة" }
+      ]
+    },
+    {
+      "id": "qiyam_how.10", "order": 10, "text_ar": "إذا غلبه النعاس وهو يصلي نام حتى يذهب عنه النوم.",
+      "ruling": null, "status": "draft", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "212", "sunnah_ref": "bukhari:212",
+          "excerpt_ar": "إذا نعس أحدكم وهو يصلي فليرقد حتى يذهب عنه النوم" }
+      ]
+    },
+    {
+      "id": "qiyam_how.11", "order": 11, "text_ar": "يختم صلاته بالليل بالوتر (انظر «الوتر»).",
+      "ruling": "sunnah", "status": "draft", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "998", "sunnah_ref": "bukhari:998",
+          "excerpt_ar": "اجعلوا آخر صلاتكم بالليل وترا" }
+      ]
+    }
+  ]
+}

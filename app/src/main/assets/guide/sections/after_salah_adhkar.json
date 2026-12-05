@@ -1,0 +1,308 @@
+{
+  "id": "after_salah_adhkar",
+  "title_ar": "الأذكار بعد السلام من الصلاة",
+  "intro_ar": "ما كان النبي ﷺ يقوله دُبر الصلوات المكتوبة، كلٌّ بعدده. اقرأها مع العدّاد.",
+  "counter": true,
+  "steps": [
+    {
+      "id": "after_salah_adhkar.01",
+      "order": 1,
+      "text_ar": "يستغفر ثلاثًا:",
+      "ruling": "sunnah",
+      "repeat": 3,
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "muslim",
+          "dataset_id": "1334",
+          "sunnah_ref": "muslim:591",
+          "excerpt_ar": "كان رسول الله صلى الله عليه وسلم إذا انصرف من صلاته استغفر ثلاثا"
+        },
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "muslim",
+          "dataset_id": "1334",
+          "sunnah_ref": "muslim:591",
+          "excerpt_ar": "أستغفر الله",
+          "show": true
+        }
+      ]
+    },
+    {
+      "id": "after_salah_adhkar.02",
+      "order": 2,
+      "text_ar": "ثم يقول:",
+      "ruling": "sunnah",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "muslim",
+          "dataset_id": "1334",
+          "sunnah_ref": "muslim:591",
+          "excerpt_ar": "اللهم أنت السلام ومنك السلام تباركت ذا الجلال والإكرام",
+          "show": true
+        }
+      ]
+    },
+    {
+      "id": "after_salah_adhkar.03",
+      "order": 3,
+      "text_ar": "ويقول:",
+      "ruling": "sunnah",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "844",
+          "sunnah_ref": "bukhari:844",
+          "excerpt_ar": "لا إله إلا الله وحده لا شريك له له الملك وله الحمد وهو على كل شيء قدير اللهم لا مانع لما أعطيت ولا معطي لما منعت ولا ينفع ذا الجد منك الجد",
+          "show": true
+        }
+      ]
+    },
+    {
+      "id": "after_salah_adhkar.04",
+      "order": 4,
+      "text_ar": "ويقول:",
+      "ruling": "sunnah",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "muslim",
+          "dataset_id": "1343",
+          "sunnah_ref": "muslim:594a",
+          "excerpt_ar": "لا إله إلا الله وحده لا شريك له له الملك وله الحمد وهو على كل شيء قدير لا حول ولا قوة إلا بالله لا إله إلا الله ولا نعبد إلا إياه له النعمة وله الفضل وله الثناء الحسن لا إله إلا الله مخلصين له الدين ولو كره الكافرون",
+          "show": true
+        }
+      ]
+    },
+    {
+      "id": "after_salah_adhkar.05",
+      "order": 5,
+      "text_ar": "يسبّح ثلاثًا وثلاثين:",
+      "ruling": "sunnah",
+      "repeat": 33,
+      "status": "reviewed",
+      "variants": [
+        {
+          "id": "after_salah_adhkar.05.a",
+          "text_ar": "ثلاثًا وثلاثين، ويختم المائة بالتهليل",
+          "evidence": [
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "muslim",
+              "dataset_id": "1352",
+              "sunnah_ref": "muslim:597a",
+              "excerpt_ar": "من سبح الله في دبر كل صلاة ثلاثا وثلاثين وحمد الله ثلاثا وثلاثين وكبر الله ثلاثا وثلاثين فتلك تسعة وتسعون وقال تمام المائة لا إله إلا الله وحده لا شريك له له الملك وله الحمد وهو على كل شيء قدير"
+            }
+          ]
+        },
+        {
+          "id": "after_salah_adhkar.05.b",
+          "text_ar": "ثلاثًا وثلاثين، والتكبير أربعًا وثلاثين",
+          "evidence": [
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "muslim",
+              "dataset_id": "1349",
+              "sunnah_ref": "muslim:596a",
+              "excerpt_ar": "ثلاث وثلاثون تسبيحة وثلاث وثلاثون تحميدة وأربع وثلاثون تكبيرة"
+            }
+          ]
+        },
+        {
+          "id": "after_salah_adhkar.05.c",
+          "text_ar": "عشرًا عشرًا",
+          "evidence": [
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "bukhari",
+              "dataset_id": "6329",
+              "sunnah_ref": "bukhari:6329",
+              "excerpt_ar": "تسبحون في دبر كل صلاة عشرا وتحمدون عشرا وتكبرون عشرا"
+            }
+          ]
+        },
+        {
+          "id": "after_salah_adhkar.05.d",
+          "text_ar": "خمسًا وعشرين، مع التهليل",
+          "evidence": [
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "nasai",
+              "dataset_id": "1350",
+              "sunnah_ref": "nasai:1350",
+              "excerpt_ar": "فاجعلوها خمسا وعشرين واجعلوا فيها التهليل"
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "muslim",
+          "dataset_id": "1352",
+          "sunnah_ref": "muslim:597a",
+          "excerpt_ar": "من سبح الله في دبر كل صلاة ثلاثا وثلاثين"
+        },
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "843",
+          "sunnah_ref": "bukhari:843",
+          "excerpt_ar": "سبحان الله",
+          "show": true
+        }
+      ]
+    },
+    {
+      "id": "after_salah_adhkar.06",
+      "order": 6,
+      "text_ar": "ويحمد ثلاثًا وثلاثين:",
+      "ruling": "sunnah",
+      "repeat": 33,
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "muslim",
+          "dataset_id": "1352",
+          "sunnah_ref": "muslim:597a",
+          "excerpt_ar": "وحمد الله ثلاثا وثلاثين"
+        },
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "843",
+          "sunnah_ref": "bukhari:843",
+          "excerpt_ar": "والحمد لله",
+          "show": true
+        }
+      ]
+    },
+    {
+      "id": "after_salah_adhkar.07",
+      "order": 7,
+      "text_ar": "ويكبّر ثلاثًا وثلاثين:",
+      "ruling": "sunnah",
+      "repeat": 33,
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "muslim",
+          "dataset_id": "1352",
+          "sunnah_ref": "muslim:597a",
+          "excerpt_ar": "وكبر الله ثلاثا وثلاثين"
+        },
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "843",
+          "sunnah_ref": "bukhari:843",
+          "excerpt_ar": "والله أكبر",
+          "show": true
+        }
+      ]
+    },
+    {
+      "id": "after_salah_adhkar.08",
+      "order": 8,
+      "text_ar": "ويتمّ المائة بقول:",
+      "ruling": "sunnah",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "muslim",
+          "dataset_id": "1352",
+          "sunnah_ref": "muslim:597a",
+          "excerpt_ar": "وقال تمام المائة لا إله إلا الله وحده لا شريك له له الملك وله الحمد وهو على كل شيء قدير غفرت خطاياه"
+        },
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "muslim",
+          "dataset_id": "1352",
+          "sunnah_ref": "muslim:597a",
+          "excerpt_ar": "لا إله إلا الله وحده لا شريك له له الملك وله الحمد وهو على كل شيء قدير",
+          "show": true
+        }
+      ]
+    },
+    {
+      "id": "after_salah_adhkar.09",
+      "order": 9,
+      "text_ar": "ويدعو بما أوصى به النبي ﷺ معاذًا:",
+      "ruling": "sunnah",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "abudawud",
+          "dataset_id": "1522",
+          "sunnah_ref": "abudawud:1522",
+          "excerpt_ar": "اللهم أعني على ذكرك وشكرك وحسن عبادتك",
+          "show": true
+        }
+      ]
+    },
+    {
+      "id": "after_salah_adhkar.10",
+      "order": 10,
+      "text_ar": "ويقرأ المعوّذات.",
+      "ruling": "sunnah",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "abudawud",
+          "dataset_id": "1523",
+          "sunnah_ref": "abudawud:1523",
+          "excerpt_ar": "أمرني رسول الله صلى الله عليه وسلم أن أقرأ بالمعوذات دبر كل صلاة"
+        }
+      ]
+    },
+    {
+      "id": "after_salah_adhkar.11",
+      "order": 11,
+      "text_ar": "قراءة آية الكرسي دبر كل صلاة.",
+      "ruling": "sunnah",
+      "status": "needs_evidence",
+      "variants": [],
+      "evidence": [],
+      "notes_ar": "لم يوجد حديثها في البيانات المضمّنة (الكتب الستة)؛ يُراجع."
+    }
+  ]
+}

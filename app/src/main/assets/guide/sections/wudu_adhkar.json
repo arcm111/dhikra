@@ -1,0 +1,37 @@
+{
+  "id": "wudu_adhkar",
+  "title_ar": "أذكار الوضوء",
+  "intro_ar": "ما يقال قبل الوضوء وبعده.",
+  "steps": [
+    {
+      "id": "wudu_adhkar.01", "order": 1, "text_ar": "قبل الوضوء: يسمّي الله.",
+      "ruling": null, "status": "reviewed", "variants": [],
+      "notes_ar": "اختلف أهل العلم في وجوب التسمية.",
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "abudawud", "dataset_id": "101", "sunnah_ref": "abudawud:101",
+          "excerpt_ar": "ولا وضوء لمن لم يذكر اسم الله تعالى عليه" }
+      ]
+    },
+    {
+      "id": "wudu_adhkar.02", "order": 2, "text_ar": "بعد الوضوء يقول:",
+      "ruling": "sunnah", "status": "reviewed", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "muslim", "dataset_id": "553", "sunnah_ref": "muslim:234a",
+          "excerpt_ar": "أشهد أن لا إله إلا الله وأن محمدا عبد الله ورسوله", "show": true }
+      ]
+    },
+    {
+      "id": "wudu_adhkar.03", "order": 3, "text_ar": "ويقول بعد الوضوء أيضًا:",
+      "ruling": "sunnah", "status": "reviewed", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "tirmidhi", "dataset_id": "55", "sunnah_ref": "tirmidhi:55",
+          "excerpt_ar": "أشهد أن لا إله إلا الله وحده لا شريك له وأشهد أن محمدا عبده ورسوله اللهم اجعلني من التوابين واجعلني من المتطهرين", "show": true }
+      ]
+    },
+    {
+      "id": "wudu_adhkar.04", "order": 4, "text_ar": "ذكرٌ آخر بعد الوضوء: التسبيح والتشهّد والاستغفار.",
+      "ruling": "sunnah", "status": "needs_evidence", "variants": [], "evidence": [],
+      "notes_ar": "لم يوجد في المصادر المضمّنة؛ يُراجع."
+    }
+  ]
+}

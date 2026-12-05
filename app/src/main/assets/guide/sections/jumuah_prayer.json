@@ -1,0 +1,139 @@
+{
+  "id": "jumuah_prayer",
+  "title_ar": "صفة صلاة الجمعة",
+  "intro_ar": "الخطبتان والصلاة والسنة بعدها.",
+  "steps": [
+    {
+      "id": "jumuah_prayer.01",
+      "order": 1,
+      "text_ar": "يخطب الإمام خطبتين يجلس بينهما.",
+      "ruling": null,
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "928",
+          "sunnah_ref": "bukhari:928",
+          "excerpt_ar": "كان النبي صلى الله عليه وسلم يخطب خطبتين يقعد بينهما"
+        }
+      ],
+      "notes_ar": "اختلف أهل العلم في حكمه."
+    },
+    {
+      "id": "jumuah_prayer.02",
+      "order": 2,
+      "text_ar": "ثم يصلّي ركعتين يجهر فيهما بالقراءة.",
+      "ruling": "rukn",
+      "status": "reviewed",
+      "variants": [
+        {
+          "id": "jumuah_prayer.02.a",
+          "text_ar": "سورة الجمعة والمنافقون",
+          "evidence": [
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "muslim",
+              "dataset_id": "2026",
+              "sunnah_ref": "muslim:877a",
+              "excerpt_ar": "يقرأ بهما يوم الجمعة"
+            }
+          ]
+        },
+        {
+          "id": "jumuah_prayer.02.b",
+          "text_ar": "سبّح والغاشية",
+          "evidence": [
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "muslim",
+              "dataset_id": "2028",
+              "sunnah_ref": "muslim:878a",
+              "excerpt_ar": "كان رسول الله صلى الله عليه وسلم يقرأ في العيدين وفي الجمعة ب سبح اسم ربك الأعلى و هل أتاك حديث الغاشية"
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "muslim",
+          "dataset_id": "2028",
+          "sunnah_ref": "muslim:878a",
+          "excerpt_ar": "كان رسول الله صلى الله عليه وسلم يقرأ في العيدين وفي الجمعة ب سبح اسم ربك الأعلى و هل أتاك حديث الغاشية"
+        }
+      ]
+    },
+    {
+      "id": "jumuah_prayer.03",
+      "order": 3,
+      "text_ar": "من أدرك ركعة من الصلاة فقد أدركها.",
+      "ruling": null,
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "580",
+          "sunnah_ref": "bukhari:580",
+          "excerpt_ar": "من أدرك ركعة من الصلاة فقد أدرك الصلاة"
+        }
+      ],
+      "notes_ar": "اختلف أهل العلم في حكمه."
+    },
+    {
+      "id": "jumuah_prayer.04",
+      "order": 4,
+      "text_ar": "السنة بعد الجمعة: أربع ركعات، أو ركعتان في البيت.",
+      "ruling": "sunnah",
+      "status": "reviewed",
+      "variants": [
+        {
+          "id": "jumuah_prayer.04.a",
+          "text_ar": "أربع ركعات",
+          "evidence": [
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "muslim",
+              "dataset_id": "2036",
+              "sunnah_ref": "muslim:881a",
+              "excerpt_ar": "إذا صلى أحدكم الجمعة فليصل بعدها أربعا"
+            }
+          ]
+        },
+        {
+          "id": "jumuah_prayer.04.b",
+          "text_ar": "ركعتان في بيته",
+          "evidence": [
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "bukhari",
+              "dataset_id": "937",
+              "sunnah_ref": "bukhari:937",
+              "excerpt_ar": "وكان لا يصلي بعد الجمعة حتى ينصرف فيصلي ركعتين"
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "muslim",
+          "dataset_id": "2036",
+          "sunnah_ref": "muslim:881a",
+          "excerpt_ar": "إذا صلى أحدكم الجمعة فليصل بعدها أربعا"
+        }
+      ]
+    }
+  ]
+}

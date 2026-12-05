@@ -52,6 +52,51 @@ object ArabicText {
         }
     }.replace(Regex("""\s+"""), " ").trim()
 
+    /** One character of [matchKey]: letter variants unified, marks dropped (null), the rest a space. */
+    private fun matchChar(c: Char): Char? = when {
+        c == 'ـ' -> null
+        Character.getType(c) == Character.NON_SPACING_MARK.toInt() -> null
+        Character.getType(c) == Character.FORMAT.toInt() -> null
+        c in "أإآٱ" -> 'ا'
+        c == 'ة' -> 'ه'
+        c == 'ى' -> 'ي'
+        c == 'ؤ' -> 'و'
+        c == 'ئ' -> 'ي'
+        Character.isLetterOrDigit(c) -> c
+        else -> ' '
+    }
+
+    /**
+     * Text for matching a quoted phrase to its source: like [searchKey], and punctuation as spaces
+     * too. (The same as `match_key` in tools/guide, which checks every excerpt at build time.)
+     */
+    fun matchKey(text: String): String = buildString(text.length) {
+        text.forEach { c -> matchChar(c)?.let { if (it != ' ' || (isNotEmpty() && last() != ' ')) append(it) } }
+    }.trim()
+
+    /**
+     * Where [excerpt] is in [text], as a range of [text] (with its tashkeel), compared by [matchKey];
+     * null when it is not there.
+     */
+    fun locate(text: String, excerpt: String): IntRange? {
+        val needle = matchKey(excerpt)
+        if (needle.isEmpty()) return null
+        val key = StringBuilder(text.length)
+        val origin = ArrayList<Int>(text.length)
+        text.forEachIndexed { i, c ->
+            val m = matchChar(c) ?: return@forEachIndexed
+            if (m == ' ' && (key.isEmpty() || key.last() == ' ')) return@forEachIndexed
+            key.append(m)
+            origin.add(i)
+        }
+        val at = key.indexOf(needle)
+        if (at < 0) return null
+        var end = origin[at + needle.length - 1]
+        // Keep the marks on the last letter.
+        while (end + 1 < text.length && matchChar(text[end + 1]) == null) end++
+        return origin[at]..end
+    }
+
     private val ayahNumber = Regex("""[(﴿]\s*([0-9٠-٩۰-۹]+)\s*[)﴾]""")
 
     /** Converts "(12)" / "(١٢)" ayah numbers into the ornamental end-of-ayah sign. */

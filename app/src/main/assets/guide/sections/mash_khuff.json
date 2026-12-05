@@ -1,0 +1,58 @@
+{
+  "id": "mash_khuff",
+  "title_ar": "المسح على الخفين",
+  "intro_ar": "رخصة في الوضوء: يمسح على الخفين بدل غسل الرجلين.",
+  "steps": [
+    {
+      "id": "mash_khuff.01", "order": 1, "text_ar": "يجوز المسح على الخفين في الوضوء بدل غسل الرجلين.",
+      "ruling": null, "status": "reviewed", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "muslim", "dataset_id": "622", "sunnah_ref": "muslim:272a",
+          "excerpt_ar": "رأيت رسول الله صلى الله عليه وسلم بال ثم توضأ ومسح على خفيه" }
+      ]
+    },
+    {
+      "id": "mash_khuff.02", "order": 2, "text_ar": "يُشترط أن يلبسهما على طهارة.",
+      "ruling": "shart", "status": "reviewed", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "206", "sunnah_ref": "bukhari:206",
+          "excerpt_ar": "فأهويت لأنزع خفيه فقال دعهما فإني أدخلتهما طاهرتين فمسح عليهما" }
+      ]
+    },
+    {
+      "id": "mash_khuff.03", "order": 3, "text_ar": "مدّته يوم وليلة للمقيم، وثلاثة أيام بلياليهن للمسافر.",
+      "ruling": "shart", "status": "reviewed", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "muslim", "dataset_id": "639", "sunnah_ref": "muslim:276a",
+          "excerpt_ar": "جعل رسول الله صلى الله عليه وسلم ثلاثة أيام ولياليهن للمسافر ويوما وليلة للمقيم" }
+      ]
+    },
+    {
+      "id": "mash_khuff.04", "order": 4, "text_ar": "يُمسح عليهما من الحدث الأصغر، ويُنزعان من الجنابة.",
+      "ruling": "shart", "status": "reviewed", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "tirmidhi", "dataset_id": "96", "sunnah_ref": "tirmidhi:96",
+          "excerpt_ar": "أن لا ننزع خفافنا ثلاثة أيام ولياليهن إلا من جنابة ولكن من غائط وبول ونوم" }
+      ]
+    },
+    {
+      "id": "mash_khuff.05", "order": 5, "text_ar": "يمسح على ظاهر الخفين لا أسفلهما.",
+      "ruling": null, "status": "reviewed", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "abudawud", "dataset_id": "162", "sunnah_ref": "abudawud:162",
+          "excerpt_ar": "لو كان الدين بالرأي لكان أسفل الخف أولى بالمسح من أعلاه وقد رأيت رسول الله صلى الله عليه وسلم يمسح على ظاهر خفيه" }
+      ]
+    },
+    {
+      "id": "mash_khuff.06", "order": 6, "text_ar": "المسح على الجوربين.",
+      "ruling": null, "status": "reviewed", "variants": [],
+      "notes_ar": "ذكر أبو داود عقب الحديث كلامًا في إسناده، واختلف أهل العلم في شروط المسح على الجوربين.",
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "tirmidhi", "dataset_id": "99", "sunnah_ref": "tirmidhi:99",
+          "excerpt_ar": "توضأ النبي صلى الله عليه وسلم ومسح على الجوربين والنعلين" },
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "abudawud", "dataset_id": "159", "sunnah_ref": "abudawud:159",
+          "excerpt_ar": "توضأ ومسح على الجوربين والنعلين" }
+      ]
+    }
+  ]
+}

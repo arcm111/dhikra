@@ -1,0 +1,142 @@
+{
+  "id": "five_prayers_rakahs",
+  "title_ar": "عدد الركعات والجهر والإسرار",
+  "intro_ar": "ركعات الفرائض الخمس، وما يُجهر فيه بالقراءة وما يُسرّ.",
+  "table": "prayers",
+  "steps": [
+    {
+      "id": "five_prayers_rakahs.01",
+      "order": 1,
+      "text_ar": "فُرضت الصلاة ركعتين ركعتين، ثم زيد في صلاة الحضر.",
+      "ruling": null,
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "350",
+          "sunnah_ref": "bukhari:350",
+          "excerpt_ar": "فرض الله الصلاة حين فرضها ركعتين ركعتين في الحضر والسفر فأقرت صلاة السفر وزيد في صلاة الحضر"
+        },
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "muslim",
+          "dataset_id": "1570",
+          "sunnah_ref": "muslim:685a",
+          "excerpt_ar": "فرضت الصلاة ركعتين ركعتين في الحضر والسفر فأقرت صلاة السفر وزيد في صلاة الحضر"
+        }
+      ]
+    },
+    {
+      "id": "five_prayers_rakahs.02",
+      "order": 2,
+      "text_ar": "الظهر أربع ركعات.",
+      "ruling": "rukn",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "1089",
+          "sunnah_ref": "bukhari:1089",
+          "excerpt_ar": "صليت الظهر مع النبي صلى الله عليه وسلم بالمدينة أربعا"
+        }
+      ]
+    },
+    {
+      "id": "five_prayers_rakahs.03",
+      "order": 3,
+      "text_ar": "المغرب ثلاث ركعات.",
+      "ruling": "rukn",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "muslim",
+          "dataset_id": "3114",
+          "sunnah_ref": "muslim:1288d",
+          "excerpt_ar": "صلى المغرب ثلاثا"
+        }
+      ]
+    },
+    {
+      "id": "five_prayers_rakahs.04",
+      "order": 4,
+      "text_ar": "الفجر ركعتان، والعصر أربع، والعشاء أربع.",
+      "ruling": "rukn",
+      "status": "needs_evidence",
+      "variants": [],
+      "evidence": [],
+      "notes_ar": "عدد ركعات الصلوات منقول بعمل المسلمين المتواتر؛ لم يوجد في البيانات المضمّنة نص صريح بعدد هذه الثلاث."
+    },
+    {
+      "id": "five_prayers_rakahs.05",
+      "order": 5,
+      "text_ar": "يجهر بالقراءة في الفجر.",
+      "ruling": "sunnah",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "773",
+          "sunnah_ref": "bukhari:773",
+          "excerpt_ar": "وهو يصلي بأصحابه صلاة الفجر فلما سمعوا القرآن"
+        }
+      ]
+    },
+    {
+      "id": "five_prayers_rakahs.06",
+      "order": 6,
+      "text_ar": "ويجهر في الركعتين الأوليين من المغرب والعشاء.",
+      "ruling": "sunnah",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "765",
+          "sunnah_ref": "bukhari:765",
+          "excerpt_ar": "قرأ في المغرب بالطور"
+        },
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "7546",
+          "sunnah_ref": "bukhari:7546",
+          "excerpt_ar": "سمعت النبي صلى الله عليه وسلم يقرأ في العشاء والتين والزيتون"
+        }
+      ]
+    },
+    {
+      "id": "five_prayers_rakahs.07",
+      "order": 7,
+      "text_ar": "ويُسرّ في الظهر والعصر.",
+      "ruling": "sunnah",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "759",
+          "sunnah_ref": "bukhari:759",
+          "excerpt_ar": "يقرأ في الركعتين الأوليين من صلاة الظهر بفاتحة الكتاب وسورتين يطول في الأولى ويقصر في الثانية ويسمع الآية أحيانا"
+        }
+      ]
+    }
+  ]
+}

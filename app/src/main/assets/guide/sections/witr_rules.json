@@ -1,0 +1,248 @@
+{
+  "id": "witr_rules",
+  "title_ar": "صلاة الوتر",
+  "intro_ar": "حكمها ووقتها وعدد ركعاتها وصفتها.",
+  "steps": [
+    {
+      "id": "witr_rules.01",
+      "order": 1,
+      "text_ar": "الوتر سنة مؤكدة، وليس بحتم كالفريضة.",
+      "ruling": "sunnah",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "tirmidhi",
+          "dataset_id": "453",
+          "sunnah_ref": "tirmidhi:453",
+          "excerpt_ar": "الوتر ليس بحتم كصلاتكم المكتوبة"
+        },
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "abudawud",
+          "dataset_id": "1416",
+          "sunnah_ref": "abudawud:1416",
+          "excerpt_ar": "يا أهل القرآن أوتروا فإن الله وتر يحب الوتر"
+        }
+      ],
+      "notes_ar": "اختلف أهل العلم في حكمه."
+    },
+    {
+      "id": "witr_rules.02",
+      "order": 2,
+      "text_ar": "وقته من بعد صلاة العشاء إلى طلوع الفجر.",
+      "ruling": "shart",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "muslim",
+          "dataset_id": "1764",
+          "sunnah_ref": "muslim:754a",
+          "excerpt_ar": "أوتروا قبل أن تصبحوا"
+        }
+      ]
+    },
+    {
+      "id": "witr_rules.03",
+      "order": 3,
+      "text_ar": "من خاف ألا يقوم آخر الليل أوتر أوّله، ومن طمع أن يقوم أوتر آخره.",
+      "ruling": "mustahab",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "muslim",
+          "dataset_id": "1766",
+          "sunnah_ref": "muslim:755a",
+          "excerpt_ar": "من خاف أن لا يقوم من آخر الليل فليوتر أوله ومن طمع أن يقوم آخره فليوتر آخر الليل"
+        }
+      ]
+    },
+    {
+      "id": "witr_rules.04",
+      "order": 4,
+      "text_ar": "يجعل الوتر آخر صلاته بالليل.",
+      "ruling": "mustahab",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "998",
+          "sunnah_ref": "bukhari:998",
+          "excerpt_ar": "اجعلوا آخر صلاتكم بالليل وترا"
+        }
+      ]
+    },
+    {
+      "id": "witr_rules.05",
+      "order": 5,
+      "text_ar": "أقلّه ركعة، ويوتر بثلاث أو خمس أو أكثر.",
+      "ruling": null,
+      "status": "reviewed",
+      "variants": [
+        {
+          "id": "witr_rules.05.a",
+          "text_ar": "بواحدة أو ثلاث أو خمس",
+          "evidence": [
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "abudawud",
+              "dataset_id": "1422",
+              "sunnah_ref": "abudawud:1422",
+              "excerpt_ar": "فمن أحب أن يوتر بخمس فليفعل ومن أحب أن يوتر بثلاث فليفعل ومن أحب أن يوتر بواحدة فليفعل"
+            }
+          ]
+        },
+        {
+          "id": "witr_rules.05.b",
+          "text_ar": "إحدى عشرة ركعة",
+          "evidence": [
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "bukhari",
+              "dataset_id": "994",
+              "sunnah_ref": "bukhari:994",
+              "excerpt_ar": "كان يصلي إحدى عشرة ركعة كانت تلك صلاته"
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "990",
+          "sunnah_ref": "bukhari:990",
+          "excerpt_ar": "صلاة الليل مثنى مثنى فإذا خشي أحدكم الصبح صلى ركعة واحدة توتر له ما قد صلى"
+        }
+      ]
+    },
+    {
+      "id": "witr_rules.06",
+      "order": 6,
+      "text_ar": "إذا أوتر بثلاث: يسلّم بعد ركعتين ثم يوتر بواحدة، أو يصليها متصلة.",
+      "ruling": null,
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "991",
+          "sunnah_ref": "bukhari:991",
+          "excerpt_ar": "كان يسلم بين الركعة والركعتين في الوتر"
+        }
+      ],
+      "notes_ar": "اختلف أهل العلم في صفة الوتر بثلاث."
+    },
+    {
+      "id": "witr_rules.07",
+      "order": 7,
+      "text_ar": "يقرأ في الثلاث بـ«سبّح» و«الكافرون» و«الإخلاص».",
+      "ruling": "sunnah",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "nasai",
+          "dataset_id": "1729",
+          "sunnah_ref": "nasai:1729",
+          "excerpt_ar": "كان رسول الله صلى الله عليه وسلم يقرأ في الوتر ب سبح اسم ربك الأعلى و قل يا أيها الكافرون و قل هو الله أحد"
+        }
+      ]
+    },
+    {
+      "id": "witr_rules.08",
+      "order": 8,
+      "text_ar": "يقنت أحيانًا بالدعاء الذي علّمه النبي ﷺ الحسنَ بن علي:",
+      "ruling": "mustahab",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "abudawud",
+          "dataset_id": "1425",
+          "sunnah_ref": "abudawud:1425",
+          "excerpt_ar": "اللهم اهدني فيمن هديت وعافني فيمن عافيت وتولني فيمن توليت وبارك لي فيما أعطيت وقني شر ما قضيت إنك تقضي ولا يقضى عليك وإنه لا يذل من واليت ولا يعز من عاديت تباركت ربنا وتعاليت",
+          "show": true
+        }
+      ],
+      "notes_ar": "اختلف أهل العلم في موضع القنوت والمداومة عليه."
+    },
+    {
+      "id": "witr_rules.09",
+      "order": 9,
+      "text_ar": "يقول بعد السلام: «سبحان الملك القدوس» ثلاثًا.",
+      "ruling": "sunnah",
+      "repeat": 3,
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "nasai",
+          "dataset_id": "1729",
+          "sunnah_ref": "nasai:1729",
+          "excerpt_ar": "سبحان الملك القدوس ثلاث مرات"
+        }
+      ]
+    },
+    {
+      "id": "witr_rules.10",
+      "order": 10,
+      "text_ar": "لا وتران في ليلة.",
+      "ruling": null,
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "abudawud",
+          "dataset_id": "1439",
+          "sunnah_ref": "abudawud:1439",
+          "excerpt_ar": "لا وتران في ليلة"
+        }
+      ]
+    },
+    {
+      "id": "witr_rules.11",
+      "order": 11,
+      "text_ar": "من نام عن وتره أو نسيه صلّاه إذا ذكره.",
+      "ruling": null,
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "abudawud",
+          "dataset_id": "1431",
+          "sunnah_ref": "abudawud:1431",
+          "excerpt_ar": "من نام عن وتره أو نسيه فليصله إذا ذكره"
+        }
+      ],
+      "notes_ar": "اختلف أهل العلم في حكمه."
+    }
+  ]
+}

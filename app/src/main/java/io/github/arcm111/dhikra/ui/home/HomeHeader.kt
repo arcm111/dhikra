@@ -364,6 +364,7 @@ internal fun OverflowMenu(
             entry(R.string.prayer_times, { Icon(PrayerIcon, null) }, actions.onOpenPrayerTimes)
             entry(R.string.quran_title, { Icon(io.github.arcm111.dhikra.ui.components.QuranIcon, null) }, actions.onOpenQuran)
             entry(R.string.adhkar_title, { Icon(io.github.arcm111.dhikra.ui.components.BeadsIcon, null) }, actions.onOpenAdhkar)
+            entry(R.string.guide_title, { Icon(io.github.arcm111.dhikra.ui.components.DropIcon, null) }, actions.onOpenGuide)
             entry(R.string.calendar_title, { Icon(TodayIcon, null) }, actions.onOpenCalendar)
             // The program followed, as a Dhikra file for another phone.
             entry(R.string.share_program, { Icon(Icons.Outlined.Share, null) }, actions.onShareProgram)

@@ -1,0 +1,224 @@
+{
+  "id": "salah_arkan",
+  "title_ar": "أركان الصلاة",
+  "intro_ar": "ما لا تصح الصلاة إلا به، ولا يسقط سهوًا ولا جهلًا. وأصلها حديث المسيء صلاته.",
+  "steps": [
+    {
+      "id": "salah_arkan.01",
+      "order": 1,
+      "text_ar": "القيام في الفريضة مع القدرة.",
+      "ruling": "rukn",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "1117",
+          "sunnah_ref": "bukhari:1117",
+          "excerpt_ar": "صل قائما فإن لم تستطع فقاعدا فإن لم تستطع فعلى جنب"
+        }
+      ]
+    },
+    {
+      "id": "salah_arkan.02",
+      "order": 2,
+      "text_ar": "تكبيرة الإحرام.",
+      "ruling": "rukn",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "757",
+          "sunnah_ref": "bukhari:757",
+          "excerpt_ar": "إذا قمت إلى الصلاة فكبر"
+        },
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "abudawud",
+          "dataset_id": "61",
+          "sunnah_ref": "abudawud:61",
+          "excerpt_ar": "مفتاح الصلاة الطهور وتحريمها التكبير وتحليلها التسليم"
+        }
+      ]
+    },
+    {
+      "id": "salah_arkan.03",
+      "order": 3,
+      "text_ar": "قراءة الفاتحة في كل ركعة.",
+      "ruling": "rukn",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "756",
+          "sunnah_ref": "bukhari:756",
+          "excerpt_ar": "لا صلاة لمن لم يقرأ بفاتحة الكتاب"
+        }
+      ],
+      "notes_ar": "اختلف أهل العلم في وجوبها على المأموم."
+    },
+    {
+      "id": "salah_arkan.04",
+      "order": 4,
+      "text_ar": "الركوع والطمأنينة فيه.",
+      "ruling": "rukn",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "757",
+          "sunnah_ref": "bukhari:757",
+          "excerpt_ar": "ثم اركع حتى تطمئن راكعا"
+        }
+      ]
+    },
+    {
+      "id": "salah_arkan.05",
+      "order": 5,
+      "text_ar": "الرفع من الركوع والاعتدال قائمًا.",
+      "ruling": "rukn",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "757",
+          "sunnah_ref": "bukhari:757",
+          "excerpt_ar": "ثم ارفع حتى تعتدل قائما"
+        }
+      ]
+    },
+    {
+      "id": "salah_arkan.06",
+      "order": 6,
+      "text_ar": "السجود على الأعضاء السبعة والطمأنينة فيه.",
+      "ruling": "rukn",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "757",
+          "sunnah_ref": "bukhari:757",
+          "excerpt_ar": "ثم اسجد حتى تطمئن ساجدا"
+        },
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "812",
+          "sunnah_ref": "bukhari:812",
+          "excerpt_ar": "أمرت أن أسجد على سبعة أعظم"
+        }
+      ]
+    },
+    {
+      "id": "salah_arkan.07",
+      "order": 7,
+      "text_ar": "الجلوس بين السجدتين والطمأنينة فيه.",
+      "ruling": "rukn",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "757",
+          "sunnah_ref": "bukhari:757",
+          "excerpt_ar": "ثم ارفع حتى تطمئن جالسا"
+        }
+      ]
+    },
+    {
+      "id": "salah_arkan.08",
+      "order": 8,
+      "text_ar": "الطمأنينة في الأركان كلها.",
+      "ruling": "rukn",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "757",
+          "sunnah_ref": "bukhari:757",
+          "excerpt_ar": "ارجع فصل فإنك لم تصل"
+        }
+      ]
+    },
+    {
+      "id": "salah_arkan.09",
+      "order": 9,
+      "text_ar": "التشهد الأخير والجلوس له.",
+      "ruling": "rukn",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "831",
+          "sunnah_ref": "bukhari:831",
+          "excerpt_ar": "فإذا صلى أحدكم فليقل التحيات لله"
+        }
+      ],
+      "notes_ar": "اختلف أهل العلم في حكمه."
+    },
+    {
+      "id": "salah_arkan.10",
+      "order": 10,
+      "text_ar": "التسليم.",
+      "ruling": "rukn",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "abudawud",
+          "dataset_id": "61",
+          "sunnah_ref": "abudawud:61",
+          "excerpt_ar": "مفتاح الصلاة الطهور وتحريمها التكبير وتحليلها التسليم"
+        }
+      ],
+      "notes_ar": "اختلف أهل العلم في حكمه."
+    },
+    {
+      "id": "salah_arkan.11",
+      "order": 11,
+      "text_ar": "الترتيب بين الأركان.",
+      "ruling": "rukn",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "6251",
+          "sunnah_ref": "bukhari:6251",
+          "excerpt_ar": "ثم افعل ذلك في صلاتك كلها"
+        }
+      ]
+    }
+  ]
+}

@@ -79,3 +79,22 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
 }
+// The purification and prayer guide: every step is a draft until it is reviewed by hand (its
+// "status" set to "reviewed" in app/src/main/assets/guide/sections). A release is not built while
+// any step is not; debug builds show a «قيد المراجعة» badge on them instead.
+// (tools/guide/validate_content.py checks the evidence itself.)
+val verifyGuideReviewed by tasks.registering {
+    val sections = layout.projectDirectory.dir("src/main/assets/guide/sections")
+    inputs.dir(sections)
+    doLast {
+        val status = Regex(""""status"\s*:\s*"(\w+)"""")
+        val pending = sections.asFile.listFiles { f -> f.extension == "json" }.orEmpty().sortedBy { it.name }.mapNotNull { f ->
+            val open = status.findAll(f.readText()).map { it.groupValues[1] }.filter { it != "reviewed" }.toList()
+            if (open.isEmpty()) null else "${f.name}: ${open.size} step(s) not reviewed (${open.groupingBy { it }.eachCount()})"
+        }
+        if (pending.isNotEmpty()) {
+            throw GradleException("The guide has steps not reviewed; a release is not built until they are:\n" + pending.joinToString("\n"))
+        }
+    }
+}
+tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(verifyGuideReviewed) }

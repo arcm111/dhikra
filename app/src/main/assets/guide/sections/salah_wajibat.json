@@ -1,0 +1,140 @@
+{
+  "id": "salah_wajibat",
+  "title_ar": "واجبات الصلاة",
+  "intro_ar": "ما يجب في الصلاة عند كثير من أهل العلم، ويُجبر تركه سهوًا بسجود السهو.",
+  "steps": [
+    {
+      "id": "salah_wajibat.01",
+      "order": 1,
+      "text_ar": "التكبير عند كل خفض ورفع، سوى تكبيرة الإحرام.",
+      "ruling": "wajib",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "789",
+          "sunnah_ref": "bukhari:789",
+          "excerpt_ar": "يكبر حين يقوم ثم يكبر حين يركع"
+        }
+      ],
+      "notes_ar": "عدّه كثير من أهل العلم واجبًا يُجبر تركه سهوًا بسجود السهو، واختلفوا فيه."
+    },
+    {
+      "id": "salah_wajibat.02",
+      "order": 2,
+      "text_ar": "قول «سمع الله لمن حمده» عند الرفع من الركوع للإمام والمنفرد.",
+      "ruling": "wajib",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "789",
+          "sunnah_ref": "bukhari:789",
+          "excerpt_ar": "ثم يقول سمع الله لمن حمده حين يرفع صلبه من الركعة"
+        }
+      ],
+      "notes_ar": "عدّه كثير من أهل العلم واجبًا يُجبر تركه سهوًا بسجود السهو، واختلفوا فيه."
+    },
+    {
+      "id": "salah_wajibat.03",
+      "order": 3,
+      "text_ar": "قول «ربنا ولك الحمد» بعد الرفع.",
+      "ruling": "wajib",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "789",
+          "sunnah_ref": "bukhari:789",
+          "excerpt_ar": "ثم يقول وهو قائم ربنا لك الحمد"
+        }
+      ],
+      "notes_ar": "عدّه كثير من أهل العلم واجبًا يُجبر تركه سهوًا بسجود السهو، واختلفوا فيه."
+    },
+    {
+      "id": "salah_wajibat.04",
+      "order": 4,
+      "text_ar": "التسبيح في الركوع.",
+      "ruling": "wajib",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "muslim",
+          "dataset_id": "1814",
+          "sunnah_ref": "muslim:772",
+          "excerpt_ar": "فجعل يقول سبحان ربي العظيم"
+        }
+      ],
+      "notes_ar": "عدّه كثير من أهل العلم واجبًا يُجبر تركه سهوًا بسجود السهو، واختلفوا فيه."
+    },
+    {
+      "id": "salah_wajibat.05",
+      "order": 5,
+      "text_ar": "التسبيح في السجود.",
+      "ruling": "wajib",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "muslim",
+          "dataset_id": "1814",
+          "sunnah_ref": "muslim:772",
+          "excerpt_ar": "فقال سبحان ربي الأعلى"
+        }
+      ],
+      "notes_ar": "عدّه كثير من أهل العلم واجبًا يُجبر تركه سهوًا بسجود السهو، واختلفوا فيه."
+    },
+    {
+      "id": "salah_wajibat.06",
+      "order": 6,
+      "text_ar": "قول «رب اغفر لي» بين السجدتين.",
+      "ruling": "wajib",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "abudawud",
+          "dataset_id": "874",
+          "sunnah_ref": "abudawud:874",
+          "excerpt_ar": "رب اغفر لي رب اغفر لي"
+        }
+      ],
+      "notes_ar": "عدّه كثير من أهل العلم واجبًا يُجبر تركه سهوًا بسجود السهو، واختلفوا فيه."
+    },
+    {
+      "id": "salah_wajibat.07",
+      "order": 7,
+      "text_ar": "التشهد الأول والجلوس له.",
+      "ruling": "wajib",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "1225",
+          "sunnah_ref": "bukhari:1225",
+          "excerpt_ar": "قام من اثنتين من الظهر لم يجلس بينهما"
+        }
+      ],
+      "notes_ar": "عدّه كثير من أهل العلم واجبًا يُجبر تركه سهوًا بسجود السهو، واختلفوا فيه."
+    }
+  ]
+}

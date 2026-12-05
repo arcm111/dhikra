@@ -1,0 +1,65 @@
+{
+  "id": "qiyam_virtue",
+  "title_ar": "فضل قيام الليل ووقته",
+  "intro_ar": "فضله، ووقته، وأفضل أوقاته، ومن فاته.",
+  "steps": [
+    {
+      "id": "qiyam_virtue.01", "order": 1, "text_ar": "قيام الليل سنة مؤكدة، وهو أفضل الصلاة بعد الفريضة.",
+      "ruling": "sunnah", "status": "draft", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "muslim", "dataset_id": "2755", "sunnah_ref": "muslim:1163a",
+          "excerpt_ar": "وأفضل الصلاة بعد الفريضة صلاة الليل" },
+        { "type": "quran", "verse_key": "32:16", "excerpt_ar": "تتجافى جنوبهم عن المضاجع يدعون ربهم خوفا وطمعا" },
+        { "type": "quran", "verse_key": "51:17", "excerpt_ar": "كانوا قليلا من اليل ما يهجعون" }
+      ]
+    },
+    {
+      "id": "qiyam_virtue.02", "order": 2, "text_ar": "كان النبي ﷺ يقوم من الليل حتى تتفطّر قدماه، ويقول: «أفلا أحب أن أكون عبدًا شكورًا».",
+      "ruling": null, "status": "draft", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "4837", "sunnah_ref": "bukhari:4837",
+          "excerpt_ar": "كان يقوم من الليل حتى تتفطر قدماه" }
+      ]
+    },
+    {
+      "id": "qiyam_virtue.03", "order": 3, "text_ar": "وقته من بعد صلاة العشاء إلى طلوع الفجر.",
+      "ruling": "shart", "status": "draft", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "abudawud", "dataset_id": "1336", "sunnah_ref": "abudawud:1336",
+          "excerpt_ar": "يصلي فيما بين أن يفرغ من صلاة العشاء إلى أن ينصدع الفجر" }
+      ]
+    },
+    {
+      "id": "qiyam_virtue.04", "order": 4, "text_ar": "أفضله في ثلث الليل الآخر، حين ينزل ربنا إلى السماء الدنيا.",
+      "ruling": "mustahab", "status": "draft", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "1145", "sunnah_ref": "bukhari:1145",
+          "excerpt_ar": "ينزل ربنا تبارك وتعالى كل ليلة إلى السماء الدنيا حين يبقى ثلث الليل الآخر يقول من يدعوني فأستجيب له من يسألني فأعطيه من يستغفرني فأغفر له" }
+      ]
+    },
+    {
+      "id": "qiyam_virtue.05", "order": 5, "text_ar": "يداوم عليه، ولا يتركه بعد أن اعتاده.",
+      "ruling": "mustahab", "status": "draft", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "1152", "sunnah_ref": "bukhari:1152",
+          "excerpt_ar": "يا عبد الله لا تكن مثل فلان كان يقوم الليل فترك قيام الليل" }
+      ]
+    },
+    {
+      "id": "qiyam_virtue.06", "order": 6, "text_ar": "من نام ناويًا أن يقوم فغلبته عيناه حتى أصبح كُتب له ما نوى.",
+      "ruling": null, "status": "draft", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "nasai", "dataset_id": "1787", "sunnah_ref": "nasai:1787",
+          "excerpt_ar": "من أتى فراشه وهو ينوي أن يقوم يصلي من الليل فغلبته عيناه حتى أصبح كتب له ما نوى" }
+      ]
+    },
+    {
+      "id": "qiyam_virtue.07", "order": 7, "text_ar": "من فاته قيامه لنوم أو وجع صلّى من النهار ثنتي عشرة ركعة.",
+      "ruling": "mustahab", "status": "draft", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "muslim", "dataset_id": "1743", "sunnah_ref": "muslim:746e",
+          "excerpt_ar": "كان إذا فاتته الصلاة من الليل من وجع أو غيره صلى من النهار ثنتي عشرة ركعة" }
+      ]
+    }
+  ]
+}

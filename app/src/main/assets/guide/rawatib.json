@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "note": "Summary table; the evidence for each number is in the steps of five_prayers_rakahs and rawatib_list.",
+  "prayers": [
+    {
+      "id": "fajr",
+      "name_ar": "الفجر",
+      "fard": 2,
+      "before": 2,
+      "after": 0,
+      "jahr": 2
+    },
+    {
+      "id": "dhuhr",
+      "name_ar": "الظهر",
+      "fard": 4,
+      "before": 4,
+      "before_alt": 2,
+      "after": 2,
+      "jahr": 0
+    },
+    {
+      "id": "asr",
+      "name_ar": "العصر",
+      "fard": 4,
+      "before": 0,
+      "after": 0,
+      "jahr": 0
+    },
+    {
+      "id": "maghrib",
+      "name_ar": "المغرب",
+      "fard": 3,
+      "before": 0,
+      "after": 2,
+      "jahr": 2
+    },
+    {
+      "id": "isha",
+      "name_ar": "العشاء",
+      "fard": 4,
+      "before": 0,
+      "after": 2,
+      "jahr": 2
+    }
+  ]
+}

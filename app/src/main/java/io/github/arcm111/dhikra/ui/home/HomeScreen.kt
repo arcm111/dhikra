@@ -173,6 +173,10 @@ class HomeActions(
     val onOpenQuran: () -> Unit = {},
     /** Opens the adhkar and du'a library (Hisn al-Muslim, by occasion). */
     val onOpenAdhkar: () -> Unit = {},
+    /** Opens the purification and prayer guide. */
+    val onOpenGuide: () -> Unit = {},
+    /** Opens the qibla compass (the prayer times page, its card turned into the compass). */
+    val onOpenQibla: () -> Unit = {},
     /** The progress over a week, month or year (from the days' records), for the progress card. */
     val onLoadPeriodProgress: suspend (io.github.arcm111.dhikra.data.ProgressPeriod) -> io.github.arcm111.dhikra.data.PeriodProgress? = { null },
 )

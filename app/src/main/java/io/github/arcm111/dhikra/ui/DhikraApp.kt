@@ -94,6 +94,9 @@ private object Route {
     const val CALENDAR = "calendar"
     const val QURAN = "quran"
     const val ADHKAR = "adhkar"
+    const val GUIDE = "guide"
+    /** The prayer times with the qibla compass shown (from the guide). */
+    const val QIBLA = "qibla"
 
     /** A favourite in the step view, read-only (its reference follows). */
     const val FAVOURITE = "favourite/"
@@ -260,6 +263,8 @@ fun DhikraApp(viewModel: MainViewModel) {
         onOpenCalendar = { navigate(Route.CALENDAR) },
         onOpenQuran = { navigate(Route.QURAN) },
         onOpenAdhkar = { navigate(Route.ADHKAR) },
+        onOpenGuide = { navigate(Route.GUIDE) },
+        onOpenQibla = { navigate(Route.QIBLA) },
     )
     val settingsActions = SettingsActions(
         onTextSize = { dialog = AppDialog.TextSize },
@@ -339,11 +344,12 @@ fun DhikraApp(viewModel: MainViewModel) {
                 current == Route.ABOUT -> AboutScreen(onBack = back)
                 current == Route.QURAN -> io.github.arcm111.dhikra.ui.quran.QuranScreen(state = state, actions = homeActions, onBack = back)
                 current == Route.ADHKAR -> io.github.arcm111.dhikra.ui.hisn.AdhkarScreen(state = state, actions = homeActions, onBack = back)
+                current == Route.GUIDE -> io.github.arcm111.dhikra.ui.guide.GuideScreen(state = state, actions = homeActions, onBack = back)
                 current == Route.CALENDAR -> io.github.arcm111.dhikra.ui.calendar.CalendarScreen(
                     onBack = back,
                     timeZone = state.prayerTimes?.city?.timeZone,
                 )
-                current == Route.PRAYER -> PrayerTimesScreen(
+                current == Route.PRAYER || current == Route.QIBLA -> PrayerTimesScreen(
                     timetable = state.prayerTimes,
                     source = viewModel.prayerSource,
                     onSelectCity = viewModel::setPrayerCity,
@@ -356,6 +362,7 @@ fun DhikraApp(viewModel: MainViewModel) {
                     onPrayerEndReminder = viewModel::setPrayerEndReminder,
                     prayerEndSound = state.prayerEndSound,
                     onPrayerEndSound = viewModel::setPrayerEndSound,
+                    startWithCompass = current == Route.QIBLA,
                 )
                 current.startsWith(Route.COLLECTION) -> CollectionScreen(
                     type = ItemType.fromKey(current.removePrefix(Route.COLLECTION)),

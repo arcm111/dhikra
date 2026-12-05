@@ -1,0 +1,123 @@
+{
+  "id": "wudu_steps",
+  "title_ar": "صفة الوضوء",
+  "intro_ar": "الوضوء خطوةً خطوة كما وصفه عثمان بن عفان وعبد الله بن زيد رضي الله عنهما.",
+  "walkthrough": true,
+  "steps": [
+    {
+      "id": "wudu_steps.01", "order": 1, "text_ar": "ينوي الوضوء بقلبه.",
+      "ruling": "shart", "status": "reviewed", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "1", "sunnah_ref": "bukhari:1",
+          "excerpt_ar": "إنما الأعمال بالنيات" }
+      ]
+    },
+    {
+      "id": "wudu_steps.02", "order": 2, "text_ar": "يسمّي الله.",
+      "ruling": null, "status": "reviewed", "variants": [],
+      "notes_ar": "اختلف أهل العلم في وجوب التسمية.",
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "abudawud", "dataset_id": "101", "sunnah_ref": "abudawud:101",
+          "excerpt_ar": "ولا وضوء لمن لم يذكر اسم الله تعالى عليه" }
+      ]
+    },
+    {
+      "id": "wudu_steps.03", "order": 3, "text_ar": "يغسل كفيه.",
+      "ruling": "sunnah", "repeat": 3, "status": "reviewed", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "159", "sunnah_ref": "bukhari:159",
+          "excerpt_ar": "دعا بإناء فأفرغ على كفيه ثلاث مرار فغسلهما" }
+      ]
+    },
+    {
+      "id": "wudu_steps.04", "order": 4, "text_ar": "يتمضمض ويستنشق ويستنثر بثلاث غرفات.",
+      "ruling": null, "repeat": 3, "status": "reviewed", "variants": [],
+      "notes_ar": "اختلف أهل العلم في وجوب المضمضة والاستنشاق.",
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "186", "sunnah_ref": "bukhari:186",
+          "excerpt_ar": "ثم أدخل يده في التور فمضمض واستنشق واستنثر ثلاث غرفات" }
+      ]
+    },
+    {
+      "id": "wudu_steps.05", "order": 5, "text_ar": "يغسل وجهه.",
+      "ruling": "fard", "repeat": 3, "status": "reviewed", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "159", "sunnah_ref": "bukhari:159",
+          "excerpt_ar": "ثم غسل وجهه ثلاثا" },
+        { "type": "quran", "verse_key": "5:6", "excerpt_ar": "فاغسلوا وجوهكم" }
+      ]
+    },
+    {
+      "id": "wudu_steps.06", "order": 6, "text_ar": "يغسل يده اليمنى إلى المرفق، ثم اليسرى مثلها.",
+      "ruling": "fard", "repeat": 3, "status": "reviewed", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "muslim", "dataset_id": "538", "sunnah_ref": "muslim:226a",
+          "excerpt_ar": "ثم غسل يده اليمنى إلى المرفق ثلاث مرات ثم غسل يده اليسرى مثل ذلك" },
+        { "type": "quran", "verse_key": "5:6", "excerpt_ar": "وايديكم الي المرافق" }
+      ]
+    },
+    {
+      "id": "wudu_steps.07", "order": 7, "text_ar": "يمسح رأسه بيديه: يبدأ بمقدّمه حتى يذهب بهما إلى قفاه، ثم يردّهما إلى حيث بدأ.",
+      "ruling": "fard", "status": "reviewed", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "185", "sunnah_ref": "bukhari:185",
+          "excerpt_ar": "ثم مسح رأسه بيديه فأقبل بهما وأدبر بدأ بمقدم رأسه حتى ذهب بهما إلى قفاه ثم ردهما إلى المكان الذي بدأ منه" },
+        { "type": "quran", "verse_key": "5:6", "excerpt_ar": "وامسحوا برءوسكم" }
+      ]
+    },
+    {
+      "id": "wudu_steps.08", "order": 8, "text_ar": "يمسح أذنيه ظاهرهما وباطنهما.",
+      "ruling": null, "status": "reviewed", "variants": [],
+      "notes_ar": "اختلف أهل العلم في حكم مسح الأذنين.",
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "abudawud", "dataset_id": "121", "sunnah_ref": "abudawud:121",
+          "excerpt_ar": "ثم مسح برأسه وأذنيه ظاهرهما وباطنهما" }
+      ]
+    },
+    {
+      "id": "wudu_steps.09", "order": 9, "text_ar": "يغسل رجله اليمنى إلى الكعبين، ثم اليسرى مثلها.",
+      "ruling": "fard", "repeat": 3, "status": "reviewed", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "muslim", "dataset_id": "538", "sunnah_ref": "muslim:226a",
+          "excerpt_ar": "ثم غسل رجله اليمنى إلى الكعبين ثلاث مرات ثم غسل اليسرى مثل ذلك" },
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "163", "sunnah_ref": "bukhari:163",
+          "excerpt_ar": "ويل للأعقاب من النار" }
+      ]
+    },
+    {
+      "id": "wudu_steps.10", "order": 10, "text_ar": "يتشهّد بعد الفراغ منه.",
+      "ruling": "sunnah", "status": "reviewed", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "muslim", "dataset_id": "553", "sunnah_ref": "muslim:234a",
+          "excerpt_ar": "أشهد أن لا إله إلا الله وأن محمدا عبد الله ورسوله", "show": true }
+      ]
+    },
+    {
+      "id": "wudu_steps.11", "order": 11, "text_ar": "يصلي ركعتين لا يحدّث فيهما نفسه.",
+      "ruling": "sunnah", "status": "reviewed", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "164", "sunnah_ref": "bukhari:164",
+          "excerpt_ar": "من توضأ نحو وضوئي هذا ثم صلى ركعتين لا يحدث فيهما نفسه غفر الله له ما تقدم من ذنبه" }
+      ]
+    },
+    {
+      "id": "wudu_steps.12", "order": 12, "text_ar": "يجزئ غسل كل عضو مرة، أو مرتين، أو ثلاثًا.",
+      "ruling": null, "status": "reviewed",
+      "variants": [
+        { "id": "wudu_steps.12.a", "text_ar": "مرة مرة",
+          "evidence": [ { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "157", "sunnah_ref": "bukhari:157",
+            "excerpt_ar": "توضأ النبي صلى الله عليه وسلم مرة مرة" } ] },
+        { "id": "wudu_steps.12.b", "text_ar": "مرتين مرتين",
+          "evidence": [ { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "158", "sunnah_ref": "bukhari:158",
+            "excerpt_ar": "أن النبي صلى الله عليه وسلم توضأ مرتين مرتين" } ] },
+        { "id": "wudu_steps.12.c", "text_ar": "ثلاثًا ثلاثًا",
+          "evidence": [ { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "159", "sunnah_ref": "bukhari:159",
+            "excerpt_ar": "ثم غسل وجهه ثلاثا ويديه إلى المرفقين ثلاث مرار" } ] }
+      ],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "157", "sunnah_ref": "bukhari:157",
+          "excerpt_ar": "توضأ النبي صلى الله عليه وسلم مرة مرة" }
+      ]
+    }
+  ]
+}

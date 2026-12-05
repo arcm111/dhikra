@@ -1,0 +1,46 @@
+{
+  "id": "istikhara_how",
+  "title_ar": "صفة صلاة الاستخارة",
+  "intro_ar": "إذا همّ المسلم بأمر استخار الله فيه: يصلي ركعتين ثم يدعو بدعاء الاستخارة.",
+  "steps": [
+    {
+      "id": "istikhara_how.01", "order": 1, "text_ar": "الاستخارة سنة في الأمور كلها، كان النبي ﷺ يعلّمها أصحابه كما يعلّمهم السورة من القرآن.",
+      "ruling": "sunnah", "status": "draft", "variants": [],
+      "notes_ar": "تكون في المباح وما خفي وجه الخير فيه، لا في فعل واجب أو ترك محرّم.",
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "6382", "sunnah_ref": "bukhari:6382",
+          "excerpt_ar": "يعلمنا الاستخارة في الأمور كلها كالسورة من القرآن" }
+      ]
+    },
+    {
+      "id": "istikhara_how.02", "order": 2, "text_ar": "يصلي ركعتين من غير الفريضة.",
+      "ruling": "sunnah", "status": "draft", "variants": [],
+      "notes_ar": "اختلف أهل العلم في إجزاء ركعتين من السنن الرواتب أو تحية المسجد إذا نوى بهما الاستخارة.",
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "1166", "sunnah_ref": "bukhari:1166",
+          "excerpt_ar": "إذا هم أحدكم بالأمر فليركع ركعتين من غير الفريضة" }
+      ]
+    },
+    {
+      "id": "istikhara_how.03", "order": 3, "text_ar": "ثم يدعو بدعاء الاستخارة:",
+      "ruling": "sunnah", "status": "draft", "variants": [],
+      "notes_ar": "وفي الحديث: «في ديني ومعاشي وعاقبة أمري» أو «في عاجل أمري وآجله» على الشك من الراوي. واختلف أهل العلم في موضع الدعاء: بعد السلام أو قبله.",
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "1166", "sunnah_ref": "bukhari:1166",
+          "excerpt_ar": "اللهم إني أستخيرك بعلمك وأستقدرك بقدرتك وأسألك من فضلك العظيم فإنك تقدر ولا أقدر وتعلم ولا أعلم وأنت علام الغيوب اللهم إن كنت تعلم أن هذا الأمر خير لي في ديني ومعاشي وعاقبة أمري", "show": true },
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "1166", "sunnah_ref": "bukhari:1166",
+          "excerpt_ar": "فاقدره لي ويسره لي ثم بارك لي فيه وإن كنت تعلم أن هذا الأمر شر لي في ديني ومعاشي وعاقبة أمري", "show": true },
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "1166", "sunnah_ref": "bukhari:1166",
+          "excerpt_ar": "فاصرفه عني واصرفني عنه واقدر لي الخير حيث كان ثم أرضني به", "show": true }
+      ]
+    },
+    {
+      "id": "istikhara_how.04", "order": 4, "text_ar": "يسمّي حاجته في موضع «هذا الأمر».",
+      "ruling": "sunnah", "status": "draft", "variants": [],
+      "evidence": [
+        { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "1166", "sunnah_ref": "bukhari:1166",
+          "excerpt_ar": "ويسمي حاجته" }
+      ]
+    }
+  ]
+}

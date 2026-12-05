@@ -1,0 +1,210 @@
+{
+  "id": "jumuah_etiquette",
+  "title_ar": "فضل الجمعة وآدابها",
+  "intro_ar": "فضل يوم الجمعة وما يُسنّ فيه.",
+  "steps": [
+    {
+      "id": "jumuah_etiquette.01",
+      "order": 1,
+      "text_ar": "يوم الجمعة خير يوم طلعت عليه الشمس.",
+      "ruling": null,
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "muslim",
+          "dataset_id": "1976",
+          "sunnah_ref": "muslim:854a",
+          "excerpt_ar": "خير يوم طلعت عليه الشمس يوم الجمعة"
+        }
+      ]
+    },
+    {
+      "id": "jumuah_etiquette.02",
+      "order": 2,
+      "text_ar": "تجب صلاة الجمعة، ويُحذَّر من تركها.",
+      "ruling": "fard",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "quran",
+          "verse_key": "62:9",
+          "excerpt_ar": "اذا نودي للصلوه من يوم الجمعه فاسعوا الي ذكر الله وذروا البيع"
+        },
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "muslim",
+          "dataset_id": "2002",
+          "sunnah_ref": "muslim:865",
+          "excerpt_ar": "لينتهين أقوام عن ودعهم الجمعات"
+        }
+      ]
+    },
+    {
+      "id": "jumuah_etiquette.03",
+      "order": 3,
+      "text_ar": "الاغتسال لها.",
+      "ruling": null,
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "877",
+          "sunnah_ref": "bukhari:877",
+          "excerpt_ar": "إذا جاء أحدكم الجمعة فليغتسل"
+        },
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "879",
+          "sunnah_ref": "bukhari:879",
+          "excerpt_ar": "غسل يوم الجمعة واجب على كل محتلم"
+        }
+      ],
+      "notes_ar": "اختلف أهل العلم في حكمه."
+    },
+    {
+      "id": "jumuah_etiquette.04",
+      "order": 4,
+      "text_ar": "السواك والطيب ولبس أحسن الثياب.",
+      "ruling": "sunnah",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "880",
+          "sunnah_ref": "bukhari:880",
+          "excerpt_ar": "وأن يستن وأن يمس طيبا إن وجد"
+        }
+      ]
+    },
+    {
+      "id": "jumuah_etiquette.05",
+      "order": 5,
+      "text_ar": "التبكير إليها.",
+      "ruling": "sunnah",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "881",
+          "sunnah_ref": "bukhari:881",
+          "excerpt_ar": "من اغتسل يوم الجمعة غسل الجنابة ثم راح فكأنما قرب بدنة"
+        }
+      ]
+    },
+    {
+      "id": "jumuah_etiquette.06",
+      "order": 6,
+      "text_ar": "لا يتخطّى رقاب الناس ولا يفرّق بين اثنين.",
+      "ruling": null,
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "883",
+          "sunnah_ref": "bukhari:883",
+          "excerpt_ar": "ثم يخرج فلا يفرق بين اثنين"
+        },
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "abudawud",
+          "dataset_id": "1118",
+          "sunnah_ref": "abudawud:1118",
+          "excerpt_ar": "اجلس فقد آذيت"
+        }
+      ]
+    },
+    {
+      "id": "jumuah_etiquette.07",
+      "order": 7,
+      "text_ar": "إذا دخل والإمام يخطب صلّى ركعتين خفيفتين.",
+      "ruling": "sunnah",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "muslim",
+          "dataset_id": "2024",
+          "sunnah_ref": "muslim:875g",
+          "excerpt_ar": "إذا جاء أحدكم يوم الجمعة والإمام يخطب فليركع ركعتين وليتجوز فيهما"
+        }
+      ]
+    },
+    {
+      "id": "jumuah_etiquette.08",
+      "order": 8,
+      "text_ar": "ينصت للخطبة ولا يتكلم.",
+      "ruling": "wajib",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "934",
+          "sunnah_ref": "bukhari:934",
+          "excerpt_ar": "إذا قلت لصاحبك يوم الجمعة أنصت والإمام يخطب فقد لغوت"
+        }
+      ],
+      "notes_ar": "اختلف أهل العلم في حكمه."
+    },
+    {
+      "id": "jumuah_etiquette.09",
+      "order": 9,
+      "text_ar": "يكثر من الصلاة على النبي ﷺ.",
+      "ruling": "mustahab",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "abudawud",
+          "dataset_id": "1047",
+          "sunnah_ref": "abudawud:1047",
+          "excerpt_ar": "إن من أفضل أيامكم يوم الجمعة"
+        }
+      ]
+    },
+    {
+      "id": "jumuah_etiquette.10",
+      "order": 10,
+      "text_ar": "يتحرّى ساعة الإجابة.",
+      "ruling": "mustahab",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "935",
+          "sunnah_ref": "bukhari:935",
+          "excerpt_ar": "فيه ساعة لا يوافقها عبد مسلم وهو قائم يصلي يسأل الله تعالى شيئا إلا أعطاه إياه"
+        }
+      ]
+    }
+  ]
+}

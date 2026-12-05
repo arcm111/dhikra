@@ -1,0 +1,883 @@
+{
+  "id": "salah_steps",
+  "title_ar": "صفة الصلاة",
+  "intro_ar": "الصلاة من التكبير إلى التسليم كما وصفها الصحابة رضي الله عنهم، لقوله ﷺ: «صلوا كما رأيتموني أصلي».",
+  "walkthrough": true,
+  "steps": [
+    {
+      "id": "salah_steps.01",
+      "order": 1,
+      "text_ar": "يستقبل القبلة وينوي الصلاة.",
+      "ruling": "shart",
+      "status": "reviewed",
+      "link": "qibla",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "631",
+          "sunnah_ref": "bukhari:631",
+          "excerpt_ar": "صلوا كما رأيتموني أصلي"
+        },
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "6251",
+          "sunnah_ref": "bukhari:6251",
+          "excerpt_ar": "ثم استقبل القبلة فكبر"
+        }
+      ]
+    },
+    {
+      "id": "salah_steps.02",
+      "order": 2,
+      "text_ar": "يكبّر تكبيرة الإحرام رافعًا يديه.",
+      "ruling": "rukn",
+      "status": "reviewed",
+      "variants": [
+        {
+          "id": "salah_steps.02.a",
+          "text_ar": "حذو منكبيه",
+          "evidence": [
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "bukhari",
+              "dataset_id": "735",
+              "sunnah_ref": "bukhari:735",
+              "excerpt_ar": "كان يرفع يديه حذو منكبيه إذا افتتح الصلاة"
+            }
+          ]
+        },
+        {
+          "id": "salah_steps.02.b",
+          "text_ar": "حتى يحاذي بهما أذنيه",
+          "evidence": [
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "muslim",
+              "dataset_id": "865",
+              "sunnah_ref": "muslim:391b",
+              "excerpt_ar": "كان إذا كبر رفع يديه حتى يحاذي بهما أذنيه"
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "757",
+          "sunnah_ref": "bukhari:757",
+          "excerpt_ar": "إذا قمت إلى الصلاة فكبر"
+        }
+      ]
+    },
+    {
+      "id": "salah_steps.03",
+      "order": 3,
+      "text_ar": "يضع يده اليمنى على اليسرى.",
+      "ruling": "sunnah",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "740",
+          "sunnah_ref": "bukhari:740",
+          "excerpt_ar": "كان الناس يؤمرون أن يضع الرجل اليد اليمنى على ذراعه اليسرى في الصلاة"
+        }
+      ]
+    },
+    {
+      "id": "salah_steps.04",
+      "order": 4,
+      "text_ar": "يستفتح بأحد أدعية الاستفتاح.",
+      "ruling": "sunnah",
+      "status": "reviewed",
+      "variants": [
+        {
+          "id": "salah_steps.04.a",
+          "text_ar": "«اللهم باعد بيني وبين خطاياي…»",
+          "evidence": [
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "bukhari",
+              "dataset_id": "744",
+              "sunnah_ref": "bukhari:744",
+              "excerpt_ar": "اللهم باعد بيني وبين خطاياي كما باعدت بين المشرق والمغرب اللهم نقني من الخطايا كما ينقى الثوب الأبيض من الدنس اللهم اغسل خطاياي بالماء والثلج والبرد",
+              "show": true
+            }
+          ]
+        },
+        {
+          "id": "salah_steps.04.b",
+          "text_ar": "«سبحانك اللهم وبحمدك…»",
+          "evidence": [
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "abudawud",
+              "dataset_id": "776",
+              "sunnah_ref": "abudawud:776",
+              "excerpt_ar": "سبحانك اللهم وبحمدك وتبارك اسمك وتعالى جدك ولا إله غيرك",
+              "show": true
+            }
+          ]
+        },
+        {
+          "id": "salah_steps.04.c",
+          "text_ar": "«وجهت وجهي…»",
+          "evidence": [
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "muslim",
+              "dataset_id": "1812",
+              "sunnah_ref": "muslim:771a",
+              "excerpt_ar": "وجهت وجهي للذي فطر السموات والأرض حنيفا وما أنا من المشركين",
+              "show": true
+            }
+          ]
+        },
+        {
+          "id": "salah_steps.04.d",
+          "text_ar": "«الله أكبر كبيرا…»",
+          "evidence": [
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "muslim",
+              "dataset_id": "1358",
+              "sunnah_ref": "muslim:601",
+              "excerpt_ar": "الله أكبر كبيرا والحمد لله كثيرا وسبحان الله بكرة وأصيلا",
+              "show": true
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "744",
+          "sunnah_ref": "bukhari:744",
+          "excerpt_ar": "اللهم باعد بيني وبين خطاياي كما باعدت بين المشرق والمغرب",
+          "show": true
+        }
+      ]
+    },
+    {
+      "id": "salah_steps.05",
+      "order": 5,
+      "text_ar": "يستعيذ بالله من الشيطان الرجيم.",
+      "ruling": "sunnah",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "quran",
+          "verse_key": "16:98",
+          "excerpt_ar": "فاذا قرات القرءان فاستعذ بالله من الشيطن الرجيم"
+        }
+      ]
+    },
+    {
+      "id": "salah_steps.06",
+      "order": 6,
+      "text_ar": "يقرأ الفاتحة.",
+      "ruling": "rukn",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "756",
+          "sunnah_ref": "bukhari:756",
+          "excerpt_ar": "لا صلاة لمن لم يقرأ بفاتحة الكتاب"
+        }
+      ],
+      "notes_ar": "اختلف أهل العلم في البسملة والجهر بها، وفي قراءة المأموم."
+    },
+    {
+      "id": "salah_steps.07",
+      "order": 7,
+      "text_ar": "يقول «آمين» بعدها.",
+      "ruling": "sunnah",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "780",
+          "sunnah_ref": "bukhari:780",
+          "excerpt_ar": "إذا أمن الإمام فأمنوا"
+        }
+      ]
+    },
+    {
+      "id": "salah_steps.08",
+      "order": 8,
+      "text_ar": "يقرأ ما تيسّر من القرآن في الركعتين الأوليين.",
+      "ruling": "sunnah",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "759",
+          "sunnah_ref": "bukhari:759",
+          "excerpt_ar": "يقرأ في الركعتين الأوليين من صلاة الظهر بفاتحة الكتاب وسورتين"
+        }
+      ]
+    },
+    {
+      "id": "salah_steps.09",
+      "order": 9,
+      "text_ar": "يركع مكبّرًا رافعًا يديه.",
+      "ruling": "wajib",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "735",
+          "sunnah_ref": "bukhari:735",
+          "excerpt_ar": "وإذا كبر للركوع"
+        }
+      ],
+      "notes_ar": "اختلف أهل العلم في رفع اليدين عند الركوع."
+    },
+    {
+      "id": "salah_steps.10",
+      "order": 10,
+      "text_ar": "يضع يديه على ركبتيه ويسوّي ظهره.",
+      "ruling": "sunnah",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "828",
+          "sunnah_ref": "bukhari:828",
+          "excerpt_ar": "وإذا ركع أمكن يديه من ركبتيه ثم هصر ظهره"
+        },
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "muslim",
+          "dataset_id": "1110",
+          "sunnah_ref": "muslim:498",
+          "excerpt_ar": "وكان إذا ركع لم يشخص رأسه ولم يصوبه ولكن بين ذلك"
+        }
+      ]
+    },
+    {
+      "id": "salah_steps.11",
+      "order": 11,
+      "text_ar": "يسبّح في ركوعه.",
+      "ruling": "wajib",
+      "status": "reviewed",
+      "variants": [
+        {
+          "id": "salah_steps.11.a",
+          "text_ar": "«سبحان ربي العظيم»",
+          "evidence": [
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "muslim",
+              "dataset_id": "1814",
+              "sunnah_ref": "muslim:772",
+              "excerpt_ar": "سبحان ربي العظيم",
+              "show": true
+            }
+          ]
+        },
+        {
+          "id": "salah_steps.11.b",
+          "text_ar": "«سبحانك اللهم ربنا وبحمدك، اللهم اغفر لي»",
+          "evidence": [
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "bukhari",
+              "dataset_id": "794",
+              "sunnah_ref": "bukhari:794",
+              "excerpt_ar": "سبحانك اللهم ربنا وبحمدك اللهم اغفر لي",
+              "show": true
+            }
+          ]
+        },
+        {
+          "id": "salah_steps.11.c",
+          "text_ar": "«سبوح قدوس…»",
+          "evidence": [
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "muslim",
+              "dataset_id": "1091",
+              "sunnah_ref": "muslim:487a",
+              "excerpt_ar": "سبوح قدوس رب الملائكة والروح",
+              "show": true
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "muslim",
+          "dataset_id": "1814",
+          "sunnah_ref": "muslim:772",
+          "excerpt_ar": "فجعل يقول سبحان ربي العظيم",
+          "show": true
+        }
+      ]
+    },
+    {
+      "id": "salah_steps.12",
+      "order": 12,
+      "text_ar": "يرفع رأسه قائلًا «سمع الله لمن حمده» رافعًا يديه.",
+      "ruling": "wajib",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "735",
+          "sunnah_ref": "bukhari:735",
+          "excerpt_ar": "وإذا رفع رأسه من الركوع رفعهما كذلك أيضا وقال سمع الله لمن حمده"
+        }
+      ]
+    },
+    {
+      "id": "salah_steps.13",
+      "order": 13,
+      "text_ar": "يحمد الله قائمًا.",
+      "ruling": "wajib",
+      "status": "reviewed",
+      "variants": [
+        {
+          "id": "salah_steps.13.a",
+          "text_ar": "«ربنا ولك الحمد»",
+          "evidence": [
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "bukhari",
+              "dataset_id": "735",
+              "sunnah_ref": "bukhari:735",
+              "excerpt_ar": "ربنا ولك الحمد",
+              "show": true
+            }
+          ]
+        },
+        {
+          "id": "salah_steps.13.b",
+          "text_ar": "«اللهم ربنا لك الحمد»",
+          "evidence": [
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "bukhari",
+              "dataset_id": "796",
+              "sunnah_ref": "bukhari:796",
+              "excerpt_ar": "فقولوا اللهم ربنا لك الحمد"
+            }
+          ]
+        },
+        {
+          "id": "salah_steps.13.c",
+          "text_ar": "«ربنا ولك الحمد حمدا كثيرا طيبا مباركا فيه»",
+          "evidence": [
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "bukhari",
+              "dataset_id": "799",
+              "sunnah_ref": "bukhari:799",
+              "excerpt_ar": "ربنا ولك الحمد حمدا كثيرا طيبا مباركا فيه",
+              "show": true
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "735",
+          "sunnah_ref": "bukhari:735",
+          "excerpt_ar": "ربنا ولك الحمد",
+          "show": true
+        }
+      ]
+    },
+    {
+      "id": "salah_steps.14",
+      "order": 14,
+      "text_ar": "يسجد مكبّرًا على أعضائه السبعة.",
+      "ruling": "rukn",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "812",
+          "sunnah_ref": "bukhari:812",
+          "excerpt_ar": "أمرت أن أسجد على سبعة أعظم"
+        }
+      ]
+    },
+    {
+      "id": "salah_steps.15",
+      "order": 15,
+      "text_ar": "يجافي عضديه عن جنبيه.",
+      "ruling": "sunnah",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "390",
+          "sunnah_ref": "bukhari:390",
+          "excerpt_ar": "كان إذا صلى فرج بين يديه حتى يبدو بياض إبطيه"
+        }
+      ]
+    },
+    {
+      "id": "salah_steps.16",
+      "order": 16,
+      "text_ar": "يسبّح في سجوده.",
+      "ruling": "wajib",
+      "status": "reviewed",
+      "variants": [
+        {
+          "id": "salah_steps.16.a",
+          "text_ar": "«سبحان ربي الأعلى»",
+          "evidence": [
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "muslim",
+              "dataset_id": "1814",
+              "sunnah_ref": "muslim:772",
+              "excerpt_ar": "سبحان ربي الأعلى",
+              "show": true
+            }
+          ]
+        },
+        {
+          "id": "salah_steps.16.b",
+          "text_ar": "«سبحانك اللهم ربنا وبحمدك، اللهم اغفر لي»",
+          "evidence": [
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "bukhari",
+              "dataset_id": "794",
+              "sunnah_ref": "bukhari:794",
+              "excerpt_ar": "سبحانك اللهم ربنا وبحمدك اللهم اغفر لي",
+              "show": true
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "muslim",
+          "dataset_id": "1814",
+          "sunnah_ref": "muslim:772",
+          "excerpt_ar": "فقال سبحان ربي الأعلى",
+          "show": true
+        }
+      ]
+    },
+    {
+      "id": "salah_steps.17",
+      "order": 17,
+      "text_ar": "يرفع مكبّرًا ويجلس بين السجدتين ويدعو.",
+      "ruling": "rukn",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "757",
+          "sunnah_ref": "bukhari:757",
+          "excerpt_ar": "ثم ارفع حتى تطمئن جالسا"
+        },
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "abudawud",
+          "dataset_id": "874",
+          "sunnah_ref": "abudawud:874",
+          "excerpt_ar": "رب اغفر لي رب اغفر لي",
+          "show": true
+        }
+      ]
+    },
+    {
+      "id": "salah_steps.18",
+      "order": 18,
+      "text_ar": "يسجد السجدة الثانية كالأولى.",
+      "ruling": "rukn",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "6251",
+          "sunnah_ref": "bukhari:6251",
+          "excerpt_ar": "ثم اسجد حتى تطمئن ساجدا ثم ارفع حتى تطمئن جالسا ثم اسجد حتى تطمئن ساجدا"
+        }
+      ]
+    },
+    {
+      "id": "salah_steps.19",
+      "order": 19,
+      "text_ar": "ينهض إلى الركعة الثانية ويصلّيها كالأولى.",
+      "ruling": "rukn",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "6251",
+          "sunnah_ref": "bukhari:6251",
+          "excerpt_ar": "ثم افعل ذلك في صلاتك كلها"
+        },
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "823",
+          "sunnah_ref": "bukhari:823",
+          "excerpt_ar": "فإذا كان في وتر من صلاته لم ينهض حتى يستوي قاعدا"
+        }
+      ],
+      "notes_ar": "اختلف أهل العلم في جلسة الاستراحة قبل النهوض."
+    },
+    {
+      "id": "salah_steps.20",
+      "order": 20,
+      "text_ar": "يجلس للتشهد ويشير بسبابته.",
+      "ruling": "wajib",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "muslim",
+          "dataset_id": "1310",
+          "sunnah_ref": "muslim:580b",
+          "excerpt_ar": "كان إذا قعد في التشهد وضع يده اليسرى على ركبته اليسرى ووضع يده اليمنى على ركبته اليمنى وعقد ثلاثة وخمسين وأشار بالسبابة"
+        }
+      ]
+    },
+    {
+      "id": "salah_steps.21",
+      "order": 21,
+      "text_ar": "يقرأ التشهد.",
+      "ruling": "wajib",
+      "status": "reviewed",
+      "variants": [
+        {
+          "id": "salah_steps.21.a",
+          "text_ar": "تشهد ابن مسعود",
+          "evidence": [
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "bukhari",
+              "dataset_id": "831",
+              "sunnah_ref": "bukhari:831",
+              "excerpt_ar": "التحيات لله والصلوات والطيبات السلام عليك أيها النبي ورحمة الله وبركاته السلام علينا وعلى عباد الله الصالحين",
+              "show": true
+            },
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "bukhari",
+              "dataset_id": "831",
+              "sunnah_ref": "bukhari:831",
+              "excerpt_ar": "أشهد أن لا إله إلا الله وأشهد أن محمدا عبده ورسوله",
+              "show": true
+            }
+          ]
+        },
+        {
+          "id": "salah_steps.21.b",
+          "text_ar": "تشهد ابن عباس",
+          "evidence": [
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "muslim",
+              "dataset_id": "902",
+              "sunnah_ref": "muslim:403a",
+              "excerpt_ar": "التحيات المباركات الصلوات الطيبات لله السلام عليك أيها النبي ورحمة الله وبركاته السلام علينا وعلى عباد الله الصالحين أشهد أن لا إله إلا الله وأشهد أن محمدا رسول الله",
+              "show": true
+            }
+          ]
+        },
+        {
+          "id": "salah_steps.21.c",
+          "text_ar": "تشهد أبي موسى",
+          "evidence": [
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "muslim",
+              "dataset_id": "904",
+              "sunnah_ref": "muslim:404a",
+              "excerpt_ar": "التحيات الطيبات الصلوات لله",
+              "show": true
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "831",
+          "sunnah_ref": "bukhari:831",
+          "excerpt_ar": "التحيات لله والصلوات والطيبات السلام عليك أيها النبي ورحمة الله وبركاته السلام علينا وعلى عباد الله الصالحين",
+          "show": true
+        },
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "831",
+          "sunnah_ref": "bukhari:831",
+          "excerpt_ar": "أشهد أن لا إله إلا الله وأشهد أن محمدا عبده ورسوله",
+          "show": true
+        }
+      ],
+      "notes_ar": "التشهد الأول في الثلاثية والرباعية واجب عند كثير من أهل العلم، والأخير ركن."
+    },
+    {
+      "id": "salah_steps.22",
+      "order": 22,
+      "text_ar": "في الثلاثية والرباعية: يقوم بعد التشهد الأول مكبّرًا رافعًا يديه، ويقتصر على الفاتحة.",
+      "ruling": "sunnah",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "739",
+          "sunnah_ref": "bukhari:739",
+          "excerpt_ar": "وإذا قام من الركعتين رفع يديه"
+        },
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "776",
+          "sunnah_ref": "bukhari:776",
+          "excerpt_ar": "وفي الركعتين الأخريين بأم الكتاب"
+        }
+      ]
+    },
+    {
+      "id": "salah_steps.23",
+      "order": 23,
+      "text_ar": "يجلس للتشهد الأخير متورّكًا في الصلاة ذات التشهدين.",
+      "ruling": "sunnah",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "828",
+          "sunnah_ref": "bukhari:828",
+          "excerpt_ar": "وإذا جلس في الركعة الآخرة قدم رجله اليسرى ونصب الأخرى وقعد على مقعدته"
+        }
+      ]
+    },
+    {
+      "id": "salah_steps.24",
+      "order": 24,
+      "text_ar": "يصلّي على النبي ﷺ بعد التشهد الأخير.",
+      "ruling": null,
+      "status": "reviewed",
+      "variants": [
+        {
+          "id": "salah_steps.24.a",
+          "text_ar": "حديث كعب بن عجرة",
+          "evidence": [
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "bukhari",
+              "dataset_id": "3370",
+              "sunnah_ref": "bukhari:3370",
+              "excerpt_ar": "اللهم صل على محمد وعلى آل محمد كما صليت على إبراهيم وعلى آل إبراهيم إنك حميد مجيد اللهم بارك على محمد وعلى آل محمد كما باركت على إبراهيم وعلى آل إبراهيم إنك حميد مجيد",
+              "show": true
+            }
+          ]
+        },
+        {
+          "id": "salah_steps.24.b",
+          "text_ar": "حديث أبي حميد الساعدي",
+          "evidence": [
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "bukhari",
+              "dataset_id": "3369",
+              "sunnah_ref": "bukhari:3369",
+              "excerpt_ar": "اللهم صل على محمد وأزواجه وذريته كما صليت على آل إبراهيم وبارك على محمد وأزواجه وذريته كما باركت على آل إبراهيم إنك حميد مجيد",
+              "show": true
+            }
+          ]
+        },
+        {
+          "id": "salah_steps.24.c",
+          "text_ar": "حديث أبي مسعود الأنصاري",
+          "evidence": [
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "muslim",
+              "dataset_id": "907",
+              "sunnah_ref": "muslim:405",
+              "excerpt_ar": "اللهم صل على محمد وعلى آل محمد كما صليت على آل إبراهيم وبارك على محمد وعلى آل محمد كما باركت على آل إبراهيم في العالمين إنك حميد مجيد",
+              "show": true
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "bukhari",
+          "dataset_id": "3370",
+          "sunnah_ref": "bukhari:3370",
+          "excerpt_ar": "اللهم صل على محمد وعلى آل محمد كما صليت على إبراهيم وعلى آل إبراهيم إنك حميد مجيد اللهم بارك على محمد وعلى آل محمد كما باركت على إبراهيم وعلى آل إبراهيم إنك حميد مجيد",
+          "show": true
+        }
+      ],
+      "notes_ar": "اختلف أهل العلم في حكمه."
+    },
+    {
+      "id": "salah_steps.25",
+      "order": 25,
+      "text_ar": "يستعيذ بالله من أربع قبل السلام، ويدعو بما شاء.",
+      "ruling": "sunnah",
+      "status": "reviewed",
+      "variants": [
+        {
+          "id": "salah_steps.25.a",
+          "text_ar": "دعاء أبي بكر رضي الله عنه",
+          "evidence": [
+            {
+              "type": "hadith",
+              "dataset": "fawazahmed0",
+              "collection": "bukhari",
+              "dataset_id": "834",
+              "sunnah_ref": "bukhari:834",
+              "excerpt_ar": "اللهم إني ظلمت نفسي ظلما كثيرا لا يغفر الذنوب إلا أنت فاغفر لي مغفرة من عندك وارحمني إنك أنت الغفور الرحيم",
+              "show": true
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "muslim",
+          "dataset_id": "1324",
+          "sunnah_ref": "muslim:588a",
+          "excerpt_ar": "إذا تشهد أحدكم فليستعذ بالله من أربع"
+        },
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "muslim",
+          "dataset_id": "1324",
+          "sunnah_ref": "muslim:588a",
+          "excerpt_ar": "اللهم إني أعوذ بك من عذاب جهنم ومن عذاب القبر ومن فتنة المحيا والممات ومن شر فتنة المسيح الدجال",
+          "show": true
+        }
+      ]
+    },
+    {
+      "id": "salah_steps.26",
+      "order": 26,
+      "text_ar": "يسلّم عن يمينه ثم عن يساره.",
+      "ruling": "rukn",
+      "status": "reviewed",
+      "variants": [],
+      "evidence": [
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "muslim",
+          "dataset_id": "1315",
+          "sunnah_ref": "muslim:582",
+          "excerpt_ar": "كنت أرى رسول الله صلى الله عليه وسلم يسلم عن يمينه وعن يساره حتى أرى بياض خده"
+        },
+        {
+          "type": "hadith",
+          "dataset": "fawazahmed0",
+          "collection": "abudawud",
+          "dataset_id": "996",
+          "sunnah_ref": "abudawud:996",
+          "excerpt_ar": "السلام عليكم ورحمة الله السلام عليكم ورحمة الله",
+          "show": true
+        }
+      ],
+      "notes_ar": "اختلف أهل العلم في حكمه."
+    }
+  ]
+}

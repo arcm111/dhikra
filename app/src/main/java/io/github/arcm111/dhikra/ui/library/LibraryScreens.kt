@@ -591,6 +591,14 @@ fun AboutScreen(onBack: () -> Unit) {
                         leading = { RowIcon(BeadsIcon) },
                         onClick = { uriHandler.openUri(adhkarUrl) },
                     )
+                    // The guide's hadith texts (fawazahmed0/hadith-api, Unlicense; text from sunnah.com).
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    SettingsRow(
+                        title = stringResource(R.string.guide_src_hadith),
+                        subtitle = stringResource(R.string.guide_src_hadith_details),
+                        leading = { RowIcon(io.github.arcm111.dhikra.ui.components.ScrollIcon) },
+                        onClick = { uriHandler.openUri("https://github.com/fawazahmed0/hadith-api") },
+                    )
                     // Hisn al-Muslim: its author, and the HisnElmoslem app's data (GPL-3.0).
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     SettingsRow(
