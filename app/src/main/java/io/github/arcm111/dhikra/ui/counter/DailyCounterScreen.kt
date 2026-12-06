@@ -3,6 +3,7 @@ package io.github.arcm111.dhikra.ui.counter
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -82,8 +83,9 @@ import io.github.arcm111.dhikra.ui.home.followHighlight
 
 /**
  * The daily counter of one dhikr, full screen on the night background of the reader: its text,
- * and the bead dial counting today's repetitions with no end. The dial's ring fills from one
- * target to the next (100, 300, 500, 1 000 … see [DailyCounter]); a tap anywhere counts.
+ * and the bead dial counting today's repetitions with no end: its beads go round 33 at a time
+ * (see [io.github.arcm111.dhikra.data.Beads]), the count heading for the next target under it
+ * (100, 300, 500, 1 000 … see [DailyCounter]); a tap anywhere counts.
  */
 @Composable
 fun DailyCounterScreen(
@@ -98,7 +100,12 @@ fun DailyCounterScreen(
     onReset: () -> Unit,
     onClose: () -> Unit,
 ) {
-    BackHandler(onBack = onClose)
+    // Open, it may show over the lock screen — in the lock screen's black and white, the wallpaper
+    // behind it; leaving it then asks to unlock first.
+    val lock = rememberLockScreenSession()
+    val unlockThen = lock.unlockThen
+    val locked = lock.locked
+    BackHandler(onBack = { unlockThen(onClose) })
     LightNavigationBarIcons()
     io.github.arcm111.dhikra.ui.components.LightStatusBarIcons()
     val haptic = LocalHapticFeedback.current
@@ -173,8 +180,28 @@ fun DailyCounterScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(palette.nightStart, palette.nightEnd)))
-            .starLattice(Color.White.copy(alpha = 0.035f), spacing = 58.dp, starRadius = 15.dp)
+            .then(
+                if (locked) {
+                    Modifier.blackAndWhite().background(LockScreenScrim)
+                } else {
+                    Modifier
+                        .background(Brush.verticalGradient(listOf(palette.nightStart, palette.nightEnd)))
+                        .starLattice(Color.White.copy(alpha = 0.035f), spacing = 58.dp, starRadius = 15.dp)
+                },
+            )
+            .pointerInput(locked) {
+                // Over the lock screen a swipe up opens the phone's unlock, as on the lock screen.
+                if (!locked) return@pointerInput
+                val threshold = 96.dp.toPx()
+                var travelled = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { travelled = 0f },
+                    onDragEnd = { if (travelled < -threshold) unlockThen {} },
+                ) { change, dy ->
+                    travelled += dy
+                    change.consume()
+                }
+            }
             .pointerInput(Unit) {
                 detectTapGestures(
                     onPress = {
@@ -193,27 +220,31 @@ fun DailyCounterScreen(
             modifier = Modifier.fillMaxSize().widthIn(max = 560.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClose) {
+            // Over the lock screen: the time and the day instead of the buttons (Back still asks to unlock).
+            if (locked) LockScreenClock(Modifier.padding(top = 20.dp, bottom = 4.dp))
+            else Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { unlockThen(onClose) }) {
                     Icon(Icons.Filled.Close, stringResource(R.string.close), tint = NightInk)
                 }
                 // No count up here: the dial below says it.
                 Spacer(Modifier.weight(1f))
                 // Sharing a picture of the day's count: small and faint, out of the way.
                 IconButton(onClick = {
-                    CounterShareCard.share(
-                        context = context,
-                        title = entry.title,
-                        text = entry.text,
-                        count = count,
-                        nightTop = palette.nightStart.toArgb(),
-                        nightBottom = palette.nightEnd.toArgb(),
-                    )
+                    unlockThen {
+                        CounterShareCard.share(
+                            context = context,
+                            title = entry.title,
+                            text = entry.text,
+                            count = count,
+                            nightTop = palette.nightStart.toArgb(),
+                            nightBottom = palette.nightEnd.toArgb(),
+                        )
+                    }
                 }) {
                     Icon(Icons.Filled.Share, stringResource(R.string.counter_share), tint = Color.White.copy(alpha = 0.55f), modifier = Modifier.size(20.dp))
                 }
                 // Floating the counter over other apps: as quiet as the share icon.
-                IconButton(onClick = { if (CounterOverlayService.canShow(context)) popOut() else explainOverlay = true }) {
+                IconButton(onClick = { unlockThen { if (CounterOverlayService.canShow(context)) popOut() else explainOverlay = true } }) {
                     Icon(
                         painterResource(R.drawable.ic_pop_out),
                         stringResource(R.string.overlay_pop_out),
@@ -246,7 +277,9 @@ fun DailyCounterScreen(
                 complete = false,
                 pressed = pressed,
                 onCount = count1,
-                ringProgress = DailyCounter.stage(count),
+                // Over the lock screen: flat and a little smaller, plain on the wallpaper.
+                flat = locked,
+                maxDiameter = if (locked) 250.dp else androidx.compose.ui.unit.Dp.Unspecified,
             )
             Spacer(Modifier.height(24.dp))
             // The same bar as a counted step's, without its play button.
@@ -272,6 +305,7 @@ fun DailyCounterScreen(
             ) {
                 PlayToggle(playing = playing, onToggle = { playing = !playing })
             }
+            if (locked) SwipeUpToUnlock(onUnlock = { unlockThen {} }, Modifier.padding(top = 12.dp))
             Spacer(Modifier.height(8.dp))
         }
     }

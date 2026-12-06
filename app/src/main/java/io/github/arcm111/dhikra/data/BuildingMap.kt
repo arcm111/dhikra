@@ -11,8 +11,8 @@ import java.net.URLEncoder
 /** A point on the Earth (degrees). */
 data class LatLon(val latitude: Double, val longitude: Double)
 
-/** A street near the user: its [name] and its line. */
-data class Street(val name: String, val points: List<LatLon>)
+/** A street near the user: its [name], its line, and its [kind] (OpenStreetMap's highway: "residential" …; "" unknown). */
+data class Street(val name: String, val points: List<LatLon>, val kind: String = "")
 
 /** The buildings around [center] (each its outline, closed) and the named streets among them. */
 data class BuildingArea(val center: LatLon, val buildings: List<List<LatLon>>, val streets: List<Street>)
@@ -67,21 +67,73 @@ object BuildingMap {
         val query = "[out:json][timeout:25];(" +
             "way[\"building\"](around:$BUILDINGS_RADIUS_M,$at);" +
             "way[\"highway\"][\"name\"](around:$STREETS_RADIUS_M,$at););out geom;"
+        return parseOverpass(overpass(query), center)
+    }
+
+    /**
+     * Every road round [center] (within [radiusM]), named or not — not paths or tracks: their lines,
+     * a name where they have one. Throws [IOException] without a connection, [BusyException].
+     */
+    @WorkerThread
+    fun roadsAround(center: LatLon, radiusM: Int = ROADS_RADIUS_M): List<Street> {
+        val at = "${center.latitude},${center.longitude}"
+        val kinds = "motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road|pedestrian"
+        val query = "[out:json][timeout:25];way[\"highway\"~\"^($kinds)(_link)?$\"](around:$radiusM,$at);out geom;"
+        val elements = JSONObject(overpass(query)).optJSONArray("elements") ?: JSONArray()
+        val roads = mutableListOf<Street>()
+        for (i in 0 until elements.length()) {
+            val e = elements.getJSONObject(i)
+            if (e.optString("type") != "way") continue
+            val geometry = e.optJSONArray("geometry") ?: continue
+            val points = List(geometry.length()) { j -> geometry.getJSONObject(j).let { LatLon(it.getDouble("lat"), it.getDouble("lon")) } }
+            val tags = e.optJSONObject("tags")
+            if (points.size >= 2) roads += Street(tags?.optString("name").orEmpty(), points, tags?.optString("highway").orEmpty())
+        }
+        return roads
+    }
+
+    /** How far round the user the roads are fetched for the indoor compass's map (m). */
+    const val ROADS_RADIUS_M = 300
+
+    /** An Overpass [query]'s answer (JSON), from the first server that gives one. */
+    private fun overpass(query: String): String {
+        // The servers in turn, but not waiting on a slow one: one that has not answered within
+        // [HEDGE_MS] has the next asked beside it (a full one, at once); the first data wins.
         var answered = false
         var last: IOException? = null
-        OVERPASS.forEachIndexed { i, server ->
-            if (i > 0) Thread.sleep(500)
-            try {
-                val body = post(server, "data=" + enc(query))
-                answered = true
-                // A full server answers with a page of text, not data: on to the next.
-                if (body.trimStart().startsWith("{")) return parseOverpass(body, center)
-            } catch (e: IOException) {
-                last = e
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(OVERPASS.size)
+        val replies = java.util.concurrent.ExecutorCompletionService<String>(pool)
+        try {
+            var started = 0
+            var finished = 0
+            while (finished < OVERPASS.size) {
+                if (started < OVERPASS.size) {
+                    val server = OVERPASS[started++]
+                    replies.submit { post(server, "data=" + enc(query)) }
+                }
+                val reply = if (started < OVERPASS.size) {
+                    replies.poll(HEDGE_MS, java.util.concurrent.TimeUnit.MILLISECONDS) ?: continue
+                } else {
+                    replies.take()
+                }
+                finished++
+                try {
+                    val body = reply.get()
+                    answered = true
+                    // A full server answers with a page of text, not data: on to the next.
+                    if (body.trimStart().startsWith("{")) return body
+                } catch (e: java.util.concurrent.ExecutionException) {
+                    (e.cause as? IOException)?.let { last = it }
+                }
             }
+        } finally {
+            pool.shutdownNow()
         }
         throw if (answered) BusyException() else last ?: IOException("no server")
     }
+
+    /** How long a server is waited on alone before the next is asked too (ms). */
+    private const val HEDGE_MS = 6_000L
 
     /** A UK postcode, with or without its space ("M1 1AE", "SW1A1AA"). */
     private val UK_POSTCODE = Regex("^[A-Za-z]{1,2}\\d[A-Za-z\\d]?\\s*\\d[A-Za-z]{2}$")

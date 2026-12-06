@@ -131,6 +131,8 @@ object QiblaPlaces {
     private const val KEY_PLACES = "places"
     private const val KEY_SELECTED = "selected_place"
     private const val KEY_INDOOR = "indoor"
+    private const val KEY_HOME_LAT = "home_lat"
+    private const val KEY_HOME_LON = "home_lon"
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -168,4 +170,19 @@ object QiblaPlaces {
         prefs(context).takeIf { it.contains(KEY_INDOOR) }?.getBoolean(KEY_INDOOR, false)
 
     fun setIndoor(context: Context, indoor: Boolean) = prefs(context).edit { putBoolean(KEY_INDOOR, indoor) }
+
+    /** Where the user set themselves on the map, the indoor compass's map centred there; null until set. */
+    fun home(context: Context): io.github.arcm111.dhikra.data.LatLon? {
+        val p = prefs(context)
+        if (!p.contains(KEY_HOME_LAT) || !p.contains(KEY_HOME_LON)) return null
+        return io.github.arcm111.dhikra.data.LatLon(
+            java.lang.Double.longBitsToDouble(p.getLong(KEY_HOME_LAT, 0L)),
+            java.lang.Double.longBitsToDouble(p.getLong(KEY_HOME_LON, 0L)),
+        )
+    }
+
+    fun setHome(context: Context, at: io.github.arcm111.dhikra.data.LatLon) = prefs(context).edit {
+        putLong(KEY_HOME_LAT, java.lang.Double.doubleToRawLongBits(at.latitude))
+        putLong(KEY_HOME_LON, java.lang.Double.doubleToRawLongBits(at.longitude))
+    }
 }

@@ -1,5 +1,7 @@
 package io.github.arcm111.dhikra.ui.components
 
+import io.github.arcm111.dhikra.data.Beads
+
 import androidx.compose.foundation.layout.wrapContentSize
 import android.app.Activity
 import android.content.Context
@@ -100,9 +102,6 @@ import io.github.arcm111.dhikra.ui.theme.LocalDhikraPalette
 // The pieces of the night-time look shared by the full-screen reader: a misbaha-like counter dial,
 // the buttons and the dark palette of the texts.
 
-/** Up to this many repetitions, every one is drawn as its own bead around the dial. */
-private const val MAX_BEADS = 100
-
 private const val PEARL_RATIO = 0.58f
 /** The pearl's width from which its count and caption are shown at full size. */
 private val PEARL_TEXT_WIDTH = 140.dp
@@ -122,8 +121,10 @@ internal val NightTextColors = ElementColors(
 
 /**
  * The bead ring with the pearl in the middle. Mirrors its direction in right-to-left layouts.
- * Beads light up one by one with a soft wave out of the pearl, and reaching [target] bursts into
- * gold sparkles. The dial only draws the count: it reports taps through [onCount] when asked to
+ * The misbaha's string: a gold head bead and the beads after it (up to 33 places, see [Beads]) light
+ * up one by one with a soft wave out of the pearl, each round closing the circle on the head bead,
+ * and reaching [target] bursts into gold sparkles.
+ * [flat] draws it plainly, without glow or depth (over the lock screen). The dial only draws the count: it reports taps through [onCount] when asked to
  * count by accessibility services, the screen around it handles the touch itself.
  *
  * It is as wide as [modifier] lets it be, up to [maxDiameter]; by default no more than 44% of
@@ -138,11 +139,13 @@ internal fun CounterDial(
     onCount: () -> Unit,
     modifier: Modifier = Modifier.fillMaxWidth(),
     maxDiameter: Dp = Dp.Unspecified,
-    /** The ring's progress, when it is not [done] over [target] (the daily counter's stages). */
-    ringProgress: Float? = null,
+    flat: Boolean = false,
 ) {
+    val beads = Beads.of(target)
+    val litBeads = Beads.lit(done, beads)
+    // The arc runs from the head bead to the last bead lit, a round at a time.
     val progress by animateFloatAsState(
-        targetValue = ringProgress?.coerceIn(0f, 1f) ?: if (target <= 0) 0f else (done.toFloat() / target).coerceIn(0f, 1f),
+        targetValue = Beads.progress(done, beads),
         animationSpec = tween(durationMillis = 450, easing = FastOutSlowInEasing),
         label = "dialProgress",
     )
@@ -206,14 +209,16 @@ internal fun CounterDial(
                 val ring = outer - beadMax - 3.dp.toPx()
                 val pearl = size.minDimension * PEARL_RATIO / 2f
 
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(lit.copy(alpha = glow), Color.Transparent),
-                        center = center,
+                if (!flat) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(lit.copy(alpha = glow), Color.Transparent),
+                            center = center,
+                            radius = outer,
+                        ),
                         radius = outer,
-                    ),
-                    radius = outer,
-                )
+                    )
+                }
                 // The misbaha's string, and the progress travelling along it.
                 drawCircle(Color.White.copy(alpha = 0.10f), radius = ring, style = Stroke(1.5.dp.toPx()))
                 drawArc(
@@ -225,22 +230,28 @@ internal fun CounterDial(
                     size = Size(ring * 2, ring * 2),
                     style = Stroke(3.dp.toPx(), cap = StrokeCap.Round),
                 )
-                if (target in 1..MAX_BEADS) {
-                    val spacing = (2 * PI * ring / target).toFloat()
+                run {
+                    // The head bead at the top, where every round begins and ends, then the beads.
+                    val positions = beads
+                    val spacing = (2 * PI * ring / positions).toFloat()
                     val radius = (spacing * 0.3f).coerceIn(2.2.dp.toPx(), beadMax)
-                    for (i in 0 until target) {
-                        val angle = -PI / 2 + direction * 2 * PI * i / target
+                    for (i in 0 until positions) {
+                        val angle = -PI / 2 + direction * 2 * PI * i / positions
                         val point = Offset(
                             center.x + ring * cos(angle).toFloat(),
                             center.y + ring * sin(angle).toFloat(),
                         )
-                        val isLit = i < done
+                        if (i == 0) {
+                            drawCircle(MustardLight, radius = radius * 1.3f, center = point)
+                            continue
+                        }
+                        val isLit = i <= litBeads
                         drawCircle(
                             color = if (isLit) lit else Color.White.copy(alpha = 0.18f),
                             radius = if (isLit) radius else radius * 0.78f,
                             center = point,
                         )
-                        if (isLit && i == done - 1 && wave.value < 1f) {
+                        if (isLit && i == litBeads && wave.value < 1f) {
                             drawCircle(
                                 color = lit.copy(alpha = 0.45f * (1f - wave.value)),
                                 radius = radius * (1.4f + 1.6f * wave.value),
@@ -277,6 +288,7 @@ internal fun CounterDial(
                 done = done,
                 target = target,
                 complete = complete,
+                flat = flat,
                 modifier = Modifier
                     .size(diameter * PEARL_RATIO)
                     .graphicsLayer {
@@ -290,13 +302,13 @@ internal fun CounterDial(
 
 /** The glowing central bead: green while counting, mustard once the target is reached. */
 @Composable
-private fun Pearl(done: Int, target: Int, complete: Boolean, modifier: Modifier = Modifier) {
+private fun Pearl(done: Int, target: Int, complete: Boolean, modifier: Modifier = Modifier, flat: Boolean = false) {
     val light by animateColorAsState(if (complete) Color(0xFFF0DC9A) else Color(0xFF2F7A57), tween(600), label = "pearlLight")
     val deep by animateColorAsState(if (complete) Color(0xFFA88A2E) else Color(0xFF0F3524), tween(600), label = "pearlDeep")
     val ink by animateColorAsState(if (complete) GoldInk else Color.White, tween(600), label = "pearlInk")
     BoxWithConstraints(
         modifier = modifier
-            .shadow(elevation = 24.dp, shape = CircleShape, ambientColor = light, spotColor = light)
+            .then(if (flat) Modifier else Modifier.shadow(elevation = 24.dp, shape = CircleShape, ambientColor = light, spotColor = light))
             .drawWithCache {
                 val body = Brush.radialGradient(
                     colors = listOf(light, deep),
@@ -314,6 +326,12 @@ private fun Pearl(done: Int, target: Int, complete: Boolean, modifier: Modifier 
                 )
                 val rimStroke = Stroke(1.5.dp.toPx())
                 onDrawBehind {
+                    if (flat) {
+                        // Flat: one even tone and a thin even rim, no light or depth.
+                        drawCircle(deep.copy(alpha = 0.55f))
+                        drawCircle(Color.White.copy(alpha = 0.35f), radius = size.minDimension / 2f - rimStroke.width / 2f, style = rimStroke)
+                        return@onDrawBehind
+                    }
                     drawCircle(body)
                     drawCircle(shine, radius = size.width * 0.3f, center = shineCenter)
                     drawCircle(rim, radius = size.minDimension / 2f - rimStroke.width / 2f, style = rimStroke)

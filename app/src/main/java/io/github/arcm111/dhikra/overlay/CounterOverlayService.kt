@@ -89,6 +89,8 @@ class CounterOverlayService : Service() {
     private var text: String = ""
     private var count = 0
     private var snap: ValueAnimator? = null
+    /** Tucked away at a side of the screen: -1 left, 1 right; 0 when shown. */
+    private var tuckedSide = 0
 
     // Reading along.
     private var playing = false
@@ -101,7 +103,8 @@ class CounterOverlayService : Service() {
     // Left alone, the bubble fades (as set in the app's settings); not while reading along.
     private var fade = OverlayFade()
     private val dim = Runnable {
-        if (fade.enabled && !playing) bubble?.animate()?.alpha(fade.opacity)?.setDuration(400)?.start()
+        // The tab at the edge never fades: it is what says the counter is still there.
+        if (fade.enabled && !playing && tuckedSide == 0) bubble?.animate()?.alpha(fade.opacity)?.setDuration(400)?.start()
     }
     private val endConfirm = Runnable { setConfirmReset(false) }
     private val ticker = Choreographer.FrameCallback { tick() }
@@ -190,7 +193,7 @@ class CounterOverlayService : Service() {
     private fun showBubble(): Boolean {
         val view = OverlayCounterView(
             context = ui,
-            onTap = ::countOne,
+            onTap = { if (tuckedSide != 0) untuck() else countOne() },
             onLongPress = ::expand,
             onDrag = ::moveBy,
             onDragEnd = ::dropped,
@@ -213,10 +216,15 @@ class CounterOverlayService : Service() {
             x = prefs.getInt(KEY_X, metrics.widthPixels - size).coerceIn(0, metrics.widthPixels - size)
             y = prefs.getInt(KEY_Y, metrics.heightPixels / 3).coerceIn(0, metrics.heightPixels - size)
         }
+        // Tucked away when it was closed: it comes back as the tab.
+        val side = prefs.getInt(KEY_TUCKED, 0)
+        if (side != 0) params.x = tuckedX(side, size)
         return runCatching { windows.addView(view, params) }
             .onSuccess {
                 bubble = view
                 bubbleParams = params
+                setTucked(side)
+                place(view, params)
                 wake()
             }
             .isSuccess
@@ -328,7 +336,7 @@ class CounterOverlayService : Service() {
         view.removeCallbacks(dim)
         view.animate().cancel()
         view.alpha = 1f
-        if (fade.enabled) view.postDelayed(dim, fade.delaySeconds * 1_000L)
+        if (fade.enabled && tuckedSide == 0) view.postDelayed(dim, fade.delaySeconds * 1_000L)
     }
 
     /** A new size from the settings: against the right side it stays there, elsewhere it stays on screen. */
@@ -340,9 +348,19 @@ class CounterOverlayService : Service() {
         val size = OverlayCounterView.sizePx(metrics.density, scale)
         val atRight = params.x + old >= metrics.widthPixels - 2
         view.scale = scale
-        params.x = if (atRight) metrics.widthPixels - size else params.x.coerceIn(0, metrics.widthPixels - size)
         params.y = params.y.coerceIn(0, metrics.heightPixels - size)
-        runCatching { windows.updateViewLayout(view, params) }
+        if (tuckedSide != 0) {
+            // Tucked away it stays so, at the new size.
+            params.x = tuckedX(tuckedSide, size)
+            place(view, params)
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit {
+                putInt(KEY_X, if (tuckedSide < 0) 0 else metrics.widthPixels - size)
+                putInt(KEY_Y, params.y)
+            }
+            return
+        }
+        params.x = if (atRight) metrics.widthPixels - size else params.x.coerceIn(0, metrics.widthPixels - size)
+        place(view, params)
         getSharedPreferences(PREFS, MODE_PRIVATE).edit {
             putInt(KEY_X, params.x)
             putInt(KEY_Y, params.y)
@@ -350,46 +368,147 @@ class CounterOverlayService : Service() {
         wake()
     }
 
+    /**
+     * The bubble follows the finger, and may go past a side of the screen, into the edge, until
+     * only the tab shows. Crossing the point where letting go tucks it away (or brings it back out)
+     * gives a tick.
+     */
     private fun moveBy(dx: Float, dy: Float) {
         val view = bubble ?: return
         val params = bubbleParams ?: return
         wake()
         snap?.cancel()
         val metrics = resources.displayMetrics
-        params.x = (params.x + dx.toInt()).coerceIn(0, metrics.widthPixels - view.width)
-        params.y = (params.y + dy.toInt()).coerceIn(0, metrics.heightPixels - view.height)
-        runCatching { windows.updateViewLayout(view, params) }
+        val size = bubbleSize(view)
+        val tab = tabPx()
+        val before = view.edgeProgress >= TUCK_AT
+        params.x = (params.x + dx.toInt()).coerceIn(tab - size, metrics.widthPixels - tab)
+        params.y = (params.y + dy.toInt()).coerceIn(0, metrics.heightPixels - size)
+        place(view, params)
+        if (before != view.edgeProgress >= TUCK_AT) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
     }
 
     /**
-     * Let go: it stays where it was put, unless that is close to a side of the screen — then it
-     * slides against it. Its place is kept for next time.
+     * Let go: far enough into a side of the screen, it tucks away there, leaving the tab; else it
+     * stays where it was put, unless that is close to a side — then it slides against it. Its place
+     * is kept for next time.
      */
     private fun dropped() {
         val view = bubble ?: return
         val params = bubbleParams ?: return
+        val side = view.edgeSide
+        if (side != 0 && view.edgeProgress >= TUCK_AT) {
+            tuckInto(side)
+            return
+        }
+        setTucked(0)
         val width = resources.displayMetrics.widthPixels
+        val size = bubbleSize(view)
         val zone = SNAP_ZONE_DP * resources.displayMetrics.density
         val target = when {
             params.x < zone -> 0
-            width - (params.x + view.width) < zone -> width - view.width
+            width - (params.x + size) < zone -> width - size
             else -> params.x
         }
-        if (target != params.x) {
-            snap = ValueAnimator.ofInt(params.x, target).apply {
-                duration = 160
-                addUpdateListener {
-                    params.x = it.animatedValue as Int
-                    runCatching { windows.updateViewLayout(view, params) }
-                }
-                start()
-            }
-        }
+        if (target != params.x) slideTo(view, params, target)
         getSharedPreferences(PREFS, MODE_PRIVATE).edit {
             putInt(KEY_X, target)
             putInt(KEY_Y, params.y)
+            remove(KEY_TUCKED)
         }
         wake()
+    }
+
+    // ---------------------------------------------------------------- Tucked away at the edge
+
+    private fun bubbleSize(view: OverlayCounterView) = OverlayCounterView.sizePx(resources.displayMetrics.density, view.scale)
+
+    /** How much of the window shows (and can be touched) while tucked away: the tab and a little room round it. */
+    private fun tabPx() = (TAB_VISIBLE_DP * resources.displayMetrics.density).toInt()
+
+    /** The window's x tucked away at [side]: all but the tab past that side of the screen. */
+    private fun tuckedX(side: Int, size: Int) = if (side < 0) tabPx() - size else resources.displayMetrics.widthPixels - tabPx()
+
+    /** Moves the window to [params], and tells the bubble how far it is into a side of the screen. */
+    private fun place(view: OverlayCounterView, params: WindowManager.LayoutParams) {
+        runCatching { windows.updateViewLayout(view, params) }
+        val width = resources.displayMetrics.widthPixels
+        val size = bubbleSize(view)
+        val travel = (size - tabPx()).coerceAtLeast(1).toFloat()
+        when {
+            params.x < 0 -> view.setEdge(-1, -params.x.toFloat(), (-params.x / travel).coerceIn(0f, 1f))
+            params.x + size > width -> view.setEdge(1, (width - params.x).toFloat(), ((params.x + size - width) / travel).coerceIn(0f, 1f))
+            else -> view.setEdge(0, 0f, 0f)
+        }
+    }
+
+    /** Slides the window to [target], the bubble melting into an edge or coming out of it on the way. */
+    private fun slideTo(view: OverlayCounterView, params: WindowManager.LayoutParams, target: Int, then: () -> Unit = {}) {
+        snap?.cancel()
+        var cancelled = false
+        snap = ValueAnimator.ofInt(params.x, target).apply {
+            duration = 200
+            interpolator = android.view.animation.DecelerateInterpolator()
+            addUpdateListener {
+                params.x = it.animatedValue as Int
+                place(view, params)
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationCancel(animation: android.animation.Animator) {
+                    cancelled = true
+                }
+
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (!cancelled) then()
+                }
+            })
+            start()
+        }
+    }
+
+    /** Tucks the bubble away at [side], leaving the tab; reading along stops, nothing to read along with. */
+    private fun tuckInto(side: Int) {
+        val view = bubble ?: return
+        val params = bubbleParams ?: return
+        if (playing) setPlaying(false)
+        val size = bubbleSize(view)
+        setTucked(side)
+        slideTo(view, params, tuckedX(side, size))
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit {
+            // Where it comes back: against that side.
+            putInt(KEY_X, if (side < 0) 0 else resources.displayMetrics.widthPixels - size)
+            putInt(KEY_Y, params.y)
+            putInt(KEY_TUCKED, side)
+        }
+    }
+
+    /** A tap on the tab: the bubble comes back out, against the side it was tucked into. */
+    private fun untuck() {
+        val view = bubble ?: return
+        val params = bubbleParams ?: return
+        val side = tuckedSide
+        if (side == 0) return
+        setTucked(0)
+        val target = if (side < 0) 0 else resources.displayMetrics.widthPixels - bubbleSize(view)
+        slideTo(view, params, target)
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit {
+            putInt(KEY_X, target)
+            putInt(KEY_Y, params.y)
+            remove(KEY_TUCKED)
+        }
+        wake()
+    }
+
+    private fun setTucked(side: Int) {
+        tuckedSide = side
+        val view = bubble ?: return
+        view.tucked = side != 0
+        if (side != 0) {
+            // Never faded while tucked away.
+            view.removeCallbacks(dim)
+            view.animate().cancel()
+            view.alpha = 1f
+        }
     }
 
     // ---------------------------------------------------------------- Reading along
@@ -713,6 +832,12 @@ class CounterOverlayService : Service() {
         private const val PREFS = "dhikra"
         private const val KEY_X = "overlay_x"
         private const val KEY_Y = "overlay_y"
+        /** Tucked away at a side of the screen when last left: -1 left, 1 right (absent when shown). */
+        private const val KEY_TUCKED = "overlay_tucked"
+        /** How much of the bubble's window shows while tucked away (the tab and room to touch it). */
+        private const val TAB_VISIBLE_DP = 24
+        /** How far into the edge it must go for letting go to tuck it away (a share of the way). */
+        private const val TUCK_AT = 0.45f
         /** The bubble's size, a share of the default; written by the app's settings. */
         const val KEY_SCALE = "overlay_scale"
         private const val DISABLED_ALPHA = 0.35f

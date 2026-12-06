@@ -330,13 +330,13 @@ private fun NextPrayerCard(
                 Icon(Icons.Outlined.Settings, stringResource(R.string.prayer_settings), tint = Color.White.copy(alpha = 0.9f))
             }
         }
-        // The qibla: the Kaaba turns the card into the compass, ✕ turns it back.
+        // The qibla: the compass turns the card into the compass, ✕ turns it back.
         if (latitude != null && longitude != null) {
             IconButton(onClick = { compass = !compass }, modifier = Modifier.align(Alignment.TopStart).padding(6.dp)) {
                 if (compass) {
                     Icon(Icons.Filled.Close, stringResource(R.string.qibla_close), tint = Color.White.copy(alpha = 0.9f))
                 } else {
-                    Icon(io.github.arcm111.dhikra.ui.components.KaabaIcon, stringResource(R.string.qibla_title), tint = Color.White.copy(alpha = 0.9f))
+                    Icon(io.github.arcm111.dhikra.ui.components.CompassIcon, stringResource(R.string.qibla_title), tint = Color.White.copy(alpha = 0.9f))
                 }
             }
         }

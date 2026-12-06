@@ -95,6 +95,32 @@ val KaabaIcon: ImageVector = lineIcon(
     "M4.6,13.6L12,17.2l7.4,-3.6",
 )
 
+/**
+ * A compass: its ring and a needle across it, the north half filled — the qibla compass's button.
+ */
+val CompassIcon: ImageVector = run {
+    val builder = ImageVector.Builder(
+        name = "DhikraCompass",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    )
+    val ink = SolidColor(Color.Black)
+    // The ring.
+    builder.addPath(
+        pathData = addPathNodes("M12,2.8a9.2,9.2 0 1 1 -0.01,0z"),
+        fill = null, stroke = ink, strokeLineWidth = 1.8f, strokeLineJoin = StrokeJoin.Round,
+    )
+    // The needle, tilted as on a compass at rest: the north half filled, the south half drawn.
+    builder.addPath(pathData = addPathNodes("M15.6,8.4L13.3,13.3L10.7,10.7z"), fill = ink)
+    builder.addPath(
+        pathData = addPathNodes("M8.4,15.6L10.7,10.7L13.3,13.3z"),
+        fill = null, stroke = ink, strokeLineWidth = 1.4f, strokeLineJoin = StrokeJoin.Round,
+    )
+    builder.build()
+}
+
 /** Crescent moon: a generic section. */
 val CrescentIcon: ImageVector = lineIcon(
     "DhikraCrescent",

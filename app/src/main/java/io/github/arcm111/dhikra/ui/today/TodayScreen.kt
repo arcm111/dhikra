@@ -1411,27 +1411,35 @@ private fun CounterDialRow(entry: LibraryEntry, count: Int, onOpen: () -> Unit, 
 }
 
 /**
- * The counter screen's dial in small: the string with the day's progress in mint (mirrored right
- * to left), round the green pearl lit from the upper left, with today's count.
+ * The counter screen's dial in small: the string with its head bead and 33 beads, the round lit in
+ * mint (mirrored right to left, see [io.github.arcm111.dhikra.data.Beads]), round the green pearl
+ * lit from the upper left, with today's count.
  */
 @Composable
 private fun MiniDial(count: Int, modifier: Modifier = Modifier) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val stage = DailyCounter.stage(count)
-    val target = DailyCounter.target(count)
+    val beads = io.github.arcm111.dhikra.data.Beads.MAX
+    val litBeads = io.github.arcm111.dhikra.data.Beads.lit(count, beads)
+    val round = io.github.arcm111.dhikra.data.Beads.progress(count, beads)
     val digits = uiDigits(count)
     Box(modifier, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val outer = size.minDimension / 2f
             val ring = outer - 3.dp.toPx()
             drawCircle(Color.White.copy(alpha = 0.10f), radius = ring, style = Stroke(1.dp.toPx()))
-            // While the target is a hundred or less, its beads, as on the counter screen.
-            if (target in 1..100) {
-                val spacing = (2 * PI * ring / target).toFloat()
+            // The head bead and the round's beads, as on the counter screen.
+            run {
+                // The head bead is the round's last place: the circle closes on it.
+                val positions = beads
+                val spacing = (2 * PI * ring / positions).toFloat()
                 val bead = (spacing * 0.3f).coerceIn(0.6.dp.toPx(), 1.6.dp.toPx())
-                for (i in 0 until target) {
-                    val angle = -PI / 2 + (if (rtl) -1 else 1) * 2 * PI * i / target
-                    val lit = i < count
+                for (i in 0 until positions) {
+                    val angle = -PI / 2 + (if (rtl) -1 else 1) * 2 * PI * i / positions
+                    if (i == 0) {
+                        drawCircle(MustardLight, radius = bead * 1.4f, center = Offset(center.x + ring * cos(angle).toFloat(), center.y + ring * sin(angle).toFloat()))
+                        continue
+                    }
+                    val lit = i <= litBeads
                     drawCircle(
                         color = if (lit) ForestLight else Color.White.copy(alpha = 0.18f),
                         radius = if (lit) bead else bead * 0.78f,
@@ -1442,7 +1450,7 @@ private fun MiniDial(count: Int, modifier: Modifier = Modifier) {
             drawArc(
                 color = ForestLight.copy(alpha = 0.9f),
                 startAngle = -90f,
-                sweepAngle = 360f * stage * if (rtl) -1f else 1f,
+                sweepAngle = 360f * round * if (rtl) -1f else 1f,
                 useCenter = false,
                 topLeft = Offset(center.x - ring, center.y - ring),
                 size = Size(ring * 2, ring * 2),

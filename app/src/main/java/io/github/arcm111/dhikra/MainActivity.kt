@@ -26,6 +26,12 @@ class MainActivity : ComponentActivity() {
     /** The app's own language (Arabic or English), whatever the device's, see [AppLanguage]. */
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(newBase.localized())
 
+    /** Any touch or key: the daily counter tells a screen that slept by itself from the power key by it. */
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        io.github.arcm111.dhikra.ui.counter.LockScreenCounter.touched()
+    }
+
     override fun onResume() {
         super.onResume()
         // Reminders tapped or cleared meanwhile: the group's summary only while two or more show.

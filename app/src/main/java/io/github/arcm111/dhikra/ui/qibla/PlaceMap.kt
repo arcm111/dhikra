@@ -512,7 +512,7 @@ private fun SatellitePlaceMap(pointer: LatLon, arrow: Float?, onMove: (LatLon) -
 }
 
 /** True when a Google Maps key came with the build. */
-private fun hasMapsKey(context: Context): Boolean = runCatching {
+internal fun hasMapsKey(context: Context): Boolean = runCatching {
     val info = context.packageManager.getApplicationInfo(context.packageName, PackageManager.GET_META_DATA)
     !info.metaData?.getString("com.google.android.geo.API_KEY").isNullOrBlank()
 }.getOrDefault(false)
@@ -534,7 +534,7 @@ fun hasLocationPermission(context: Context): Boolean =
  * for good, or the phone's location off — the way to its settings. [onLocated] gets the position.
  */
 @Composable
-private fun rememberCurrentLocation(onLocated: (LatLon) -> Unit, onBusy: (Boolean) -> Unit, onError: (String) -> Unit): () -> Unit {
+internal fun rememberCurrentLocation(onLocated: (LatLon) -> Unit, onBusy: (Boolean) -> Unit, onError: (String) -> Unit): () -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var explain by remember { mutableStateOf(false) }

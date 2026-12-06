@@ -532,7 +532,7 @@ private fun StepCard(guide: Guide, step: GuideStep, cards: StepCallbacks, highli
 private fun LinkButton(link: String, onLink: (String) -> Unit) {
     if (link != "qibla") return
     OutlinedButton(onClick = { onLink(link) }, modifier = Modifier.heightIn(min = 48.dp)) {
-        Icon(io.github.arcm111.dhikra.ui.components.KaabaIcon, null, modifier = Modifier.size(18.dp))
+        Icon(io.github.arcm111.dhikra.ui.components.CompassIcon, null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text(stringResource(R.string.guide_open_qibla))
     }

@@ -18,6 +18,7 @@ import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import androidx.core.content.res.ResourcesCompat
 import io.github.arcm111.dhikra.R
+import io.github.arcm111.dhikra.data.Beads
 import io.github.arcm111.dhikra.data.DailyCounter
 import io.github.arcm111.dhikra.ui.AppLanguage
 import io.github.arcm111.dhikra.ui.uiDigits
@@ -29,12 +30,16 @@ import kotlin.math.sin
 
 /**
  * The floating counter's dial, after the app's counter dial: in a dish of the night green curved
- * inward, the misbaha's string — a gold head bead and 33 beads lit in mint one by one, starting again at 1 after each 33 —
+ * inward, the misbaha's string — a gold head bead and the beads after it (33 places) lit in mint one by one, the circle closing on the head bead, then starting again at the first bead (see [Beads]) —
  * round a nearly flat green button with today's count. While reading along ([cycle] set) the
  * string fills in gold once per repetition instead, and the bubble pulses when the repetition is
  * read ([awaiting]) until a tap counts it.
  *
  * A tap counts, a drag moves it, a long press expands it. Its size is [scale] times [DIAMETER_DP].
+ *
+ * Pushed into a side of the screen it melts into that edge ([setEdge]): the dial squeezes and
+ * fades while a slim tab grows out of the edge. Tucked away ([tucked]) only the tab shows, and a
+ * tap on it brings the bubble back instead of counting.
  */
 @SuppressLint("ViewConstructor")
 class OverlayCounterView(
@@ -58,9 +63,39 @@ class OverlayCounterView(
             // One more: a wave leaves the pearl, as on the app's dial.
             if (value == field + 1) wave.start()
             field = value
-            contentDescription = uiDigits("$value/${targetOf(value)}")
+            describe()
             invalidate()
         }
+
+    /** The side of the screen it is pushed into: -1 left, 1 right, 0 clear of both. */
+    var edgeSide: Int = 0
+        private set
+
+    /** Where that side of the screen is, in the view (px). */
+    private var edgeX = 0f
+
+    /** How far into the edge it has gone: 0 clear, 1 all the way (only the tab shows). */
+    var edgeProgress: Float = 0f
+        private set
+
+    fun setEdge(side: Int, x: Float, progress: Float) {
+        if (side == edgeSide && x == edgeX && progress == edgeProgress) return
+        edgeSide = side
+        edgeX = x
+        edgeProgress = progress
+        invalidate()
+    }
+
+    /** Tucked away at the edge: a tap brings it back (it does not count), and there is no long press. */
+    var tucked: Boolean = false
+        set(value) {
+            field = value
+            describe()
+        }
+
+    private fun describe() {
+        contentDescription = if (tucked) context.getString(R.string.overlay_tucked) else uiDigits("$count/${targetOf(count)}")
+    }
 
     /** How far the repetition being read along is (0 to 1); null when not reading along. */
     var cycle: Float? = null
@@ -169,6 +204,15 @@ class OverlayCounterView(
         setMeasuredDimension(size, size)
     }
 
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        // Against a side of the screen (or tucked into it), a sideways drag starts at the screen's
+        // edge, where gesture navigation would take it as "back": the bubble keeps its own drags.
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            systemGestureExclusionRects = listOf(android.graphics.Rect(0, 0, width, height))
+        }
+    }
+
     override fun onDetachedFromWindow() {
         pulse.cancel()
         wave.cancel()
@@ -177,6 +221,58 @@ class OverlayCounterView(
     }
 
     override fun onDraw(canvas: Canvas) {
+        val p = edgeProgress
+        if (edgeSide == 0 || p <= 0f) {
+            drawDial(canvas)
+            return
+        }
+        // Going into the edge: the dial squeezes against it and fades …
+        if (p < 1f) {
+            val save = canvas.saveLayerAlpha(0f, 0f, width.toFloat(), height.toFloat(), ((1f - p) * 255).toInt())
+            canvas.scale(1f - 0.45f * p, 1f - 0.2f * p, edgeX, height / 2f)
+            drawDial(canvas)
+            canvas.restoreToCount(save)
+        }
+        // … as the tab grows out of it.
+        drawTab(canvas, p)
+    }
+
+    private val tabRect = RectF()
+
+    /**
+     * The tab left at the edge: a slim half-pill of the night green, sliding out of the edge as the
+     * bubble goes in, with a gold head bead between two mint beads — the counter, still there.
+     */
+    private fun drawTab(canvas: Canvas, progress: Float) {
+        val eased = progress * progress * (3f - 2f * progress)
+        val tab = TAB_WIDTH_DP * density
+        val radius = tab
+        val shown = tab * eased
+        val half = minOf(TAB_HEIGHT_DP * density, height - 2 * MARGIN_DP * density) / 2f
+        val cy = height / 2f
+        val left = edgeSide < 0
+        if (left) tabRect.set(edgeX - radius, cy - half, edgeX + shown, cy + half)
+        else tabRect.set(edgeX - shown, cy - half, edgeX + radius, cy + half)
+        val save = canvas.saveLayerAlpha(0f, 0f, width.toFloat(), height.toFloat(), (eased * 255).toInt())
+        paint.color = OPAQUE
+        paint.shader = LinearGradient(0f, tabRect.top, 0f, tabRect.bottom, NIGHT_TOP, NIGHT_BOTTOM, Shader.TileMode.CLAMP)
+        canvas.drawRoundRect(tabRect, radius, radius, paint)
+        paint.shader = null
+        stroke.shader = null
+        stroke.strokeWidth = 1f * density
+        stroke.color = 0x40FFFFFF
+        canvas.drawRoundRect(tabRect, radius, radius, stroke)
+        val bx = if (left) edgeX + shown / 2f else edgeX - shown / 2f
+        val gap = 9f * density
+        paint.color = MINT
+        canvas.drawCircle(bx, cy - gap, 2f * density, paint)
+        canvas.drawCircle(bx, cy + gap, 2f * density, paint)
+        paint.color = GOLD
+        canvas.drawCircle(bx, cy, 2.8f * density, paint)
+        canvas.restoreToCount(save)
+    }
+
+    private fun drawDial(canvas: Canvas) {
         val cx = width / 2f
         val cy = height / 2f
         val outer = width / 2f - MARGIN_DP * density
@@ -204,20 +300,21 @@ class OverlayCounterView(
             canvas.drawCircle(cx, cy, outer - stroke.strokeWidth / 2f, stroke)
         }
 
-        // The misbaha's string: a head bead at the top and 33 beads round it, lit one by one;
-        // after the 33rd the round starts again at 1 — the count itself goes on in the middle.
-        // The arc runs from the head bead to the last bead lit. Mirrored right to left, as the
-        // app's dial.
+        // The misbaha's string: a head bead at the top and the beads round it (33 places in all),
+        // lit one by one, the round's last count closing the circle on the head bead; then the
+        // round starts again at the first bead (see [Beads]) — the count itself goes on in the middle. The arc
+        // runs from the head bead to the last bead lit. Mirrored right to left, as the app's dial.
         val ring = outer * 0.84f
         val direction = if (AppLanguage.current.isRtl) -1f else 1f
-        val positions = BEADS + 1
+        val beads = Beads.of(target)
+        val positions = beads
         stroke.shader = null
         stroke.strokeWidth = maxOf(0.6f * density, 0.7f * unit)
         stroke.color = 0x17FFFFFF
         canvas.drawCircle(cx, cy, ring, stroke)
         val reading = cycle
-        val round = roundOf(count)
-        val progress = (reading ?: (round / positions.toFloat())).coerceIn(0f, 1f)
+        val round = Beads.lit(count, beads)
+        val progress = (reading ?: Beads.progress(count, beads)).coerceIn(0f, 1f)
         arc.set(cx - ring, cy - ring, cx + ring, cy + ring)
         stroke.strokeWidth = maxOf(1f * density, 1.2f * unit)
         stroke.strokeCap = Paint.Cap.ROUND
@@ -298,8 +395,10 @@ class OverlayCounterView(
                 lastX = downX; lastY = downY
                 dragging = false
                 longPressed = false
-                postDelayed(longPress, longPressTimeout)
-                pressTo(PRESSED_SCALE, 90, overshoot = false)
+                if (!tucked) {
+                    postDelayed(longPress, longPressTimeout)
+                    pressTo(PRESSED_SCALE, 90, overshoot = false)
+                }
                 onTouched()
             }
             MotionEvent.ACTION_MOVE -> {
@@ -315,9 +414,14 @@ class OverlayCounterView(
             }
             MotionEvent.ACTION_UP -> {
                 removeCallbacks(longPress)
-                if (!dragging) pressTo(1f, 260, overshoot = true)
+                if (!dragging && !tucked) pressTo(1f, 260, overshoot = true)
                 when {
                     dragging -> onDragEnd()
+                    // Tucked away: a tap brings it back.
+                    tucked && abs(event.rawX - downX) <= slop && abs(event.rawY - downY) <= slop -> {
+                        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        onTap()
+                    }
                     !longPressed && abs(event.rawX - downX) <= slop && abs(event.rawY - downY) <= slop -> {
                         // Reaching a target is felt more strongly than the other taps.
                         val reaches = count + 1 == targetOf(count)
@@ -345,13 +449,11 @@ class OverlayCounterView(
         /** The dial's diameter at the default size. */
         const val DIAMETER_DP = 100
         private const val MARGIN_DP = 4
+        /** The tab left at the edge: how much shows, and how tall it is. */
+        private const val TAB_WIDTH_DP = 14
+        private const val TAB_HEIGHT_DP = 56
         const val MIN_SCALE = 0.6f
         const val MAX_SCALE = 1.6f
-        /** The beads round the string: a round of 33, as on a misbaha. */
-        const val BEADS = 33
-
-        /** The beads lit for [count]: 1 to 33, starting again at 1 after each 33 (none at 0). */
-        fun roundOf(count: Int): Int = if (count <= 0) 0 else (count - 1) % BEADS + 1
         private const val PRESSED_SCALE = 0.88f
         private const val PEARL_RATIO = 0.58f
         const val NIGHT_TOP = 0xFF20523C.toInt()
