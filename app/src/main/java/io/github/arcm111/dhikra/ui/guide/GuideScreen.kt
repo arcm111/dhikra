@@ -1,8 +1,6 @@
 package io.github.arcm111.dhikra.ui.guide
 
-import android.content.Context
 import android.content.Intent
-import android.content.pm.ApplicationInfo
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -204,7 +202,6 @@ private class StepCallbacks(
     val onLink: (String) -> Unit = {},
 )
 
-private fun isDebug(context: Context) = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
 
 /** The app's text size (saved, and used by every reader). */
 @Composable
@@ -439,7 +436,6 @@ private val COLLECTION_AR = mapOf(
 @Composable
 private fun StepCard(guide: Guide, step: GuideStep, cards: StepCallbacks, highlighted: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
-    val context = LocalContext.current
     val bookmarked = step.id in cards.bookmarks
     var variantsOpen by rememberSaveable(step.id) { mutableStateOf(false) }
     Surface(
@@ -471,7 +467,7 @@ private fun StepCard(guide: Guide, step: GuideStep, cards: StepCallbacks, highli
                         color = scheme.primary,
                     )
                 }
-                Chips(step, isDebug(context))
+                Chips(step)
                 if (step.notes.isNotBlank()) {
                     Row(verticalAlignment = Alignment.Top) {
                         Icon(NoteIcon, null, tint = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp).size(16.dp))
@@ -599,9 +595,9 @@ private fun PrayersTable(rows: List<PrayerRow>, rawatib: Boolean) {
     }
 }
 
-/** The ruling (its colour and its name), how many times, and — in debug builds — the review state. */
+/** The ruling (its colour and its name), how many times, and the review state of a step not yet reviewed. */
 @Composable
-private fun Chips(step: GuideStep, debug: Boolean) {
+private fun Chips(step: GuideStep) {
     val scheme = MaterialTheme.colorScheme
     val palette = LocalDhikraPalette.current
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -620,7 +616,7 @@ private fun Chips(step: GuideStep, debug: Boolean) {
         }
         if (step.repeat > 1) Chip("×" + uiDigits(step.repeat), scheme.onSurfaceVariant, scheme.surfaceVariant.copy(alpha = 0.6f))
         if (step.status == StepStatus.NEEDS_EVIDENCE) Chip(stringResource(R.string.guide_needs_evidence), scheme.error, scheme.errorContainer.copy(alpha = 0.4f))
-        else if (debug && step.status != StepStatus.REVIEWED) Chip(stringResource(R.string.guide_draft), palette.doneText, palette.done.copy(alpha = 0.14f))
+        else if (step.status != StepStatus.REVIEWED) Chip(stringResource(R.string.guide_draft), palette.doneText, palette.done.copy(alpha = 0.14f))
     }
 }
 
@@ -715,7 +711,6 @@ private fun EvidenceSheet(guide: Guide, title: String, refs: List<EvidenceRef>, 
 @Composable
 private fun Walkthrough(guide: Guide, section: GuideSection, cards: StepCallbacks, onBack: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val context = LocalContext.current
     val pager = rememberPagerState { section.steps.size }
     val scope = rememberCoroutineScope()
     Scaffold(
@@ -770,7 +765,7 @@ private fun Walkthrough(guide: Guide, section: GuideSection, cards: StepCallback
                 guide.words(step.shown)?.let { words ->
                     Text(words, fontFamily = MushafFont, fontSize = (26 * cards.textScale).sp, lineHeight = (46 * cards.textScale).sp, color = scheme.primary, textAlign = TextAlign.Center)
                 }
-                Chips(step, isDebug(context))
+                Chips(step)
                 if (step.notes.isNotBlank()) Text(step.notes, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 if (step.evidence.isNotEmpty()) {
                     OutlinedButton(onClick = { cards.onEvidence(step.text, step.evidence) }, modifier = Modifier.heightIn(min = 48.dp)) {

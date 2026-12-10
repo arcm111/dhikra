@@ -1,0 +1,18 @@
+<en-US>
+• The Holy Quran: a full mushaf reader with bookmarks
+• Qibla compass, with an indoor mode and the sun as a guide
+• Adhkar and du'a from Hisn al-Muslim
+• Purification and prayer guide, step by step with its evidence
+• Islamic occasions and recommended fasts in the calendar, with reminders
+• Daily counter over the lock screen; tuck the floating counter away
+• Fixes and refinements
+</en-US>
+<ar>
+• القرآن الكريم: مصحف كامل مع العلامات
+• بوصلة القبلة، مع وضع داخل المباني والاهتداء بالشمس
+• الأذكار والأدعية من «حصن المسلم»
+• دليل الطهارة والصلاة، خطوة بخطوة مع الأدلة
+• المناسبات الإسلامية والصيام المستحب في التقويم، مع تذكير
+• العدّاد اليومي فوق شاشة القفل، وإخفاء العدّاد العائم على الحافة
+• إصلاحات وتحسينات
+</ar>

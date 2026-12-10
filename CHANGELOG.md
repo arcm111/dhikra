@@ -2,6 +2,41 @@
 
 All notable changes to Dhikra. Versions follow the app's `versionName` (`versionCode` in brackets).
 
+## 1.2 (3) — 2026-12-06
+
+### New
+
+- **The Holy Quran.** A full mushaf reader: find a surah by name or number (sorted by letter or by
+  number), continue where you left off, and bookmark pages.
+- **Qibla compass.** The direction and distance to Makkah, how far to turn, and how well the
+  compass is working (calibrate with a figure 8, or with the sun). Without a compass, the sun
+  guides you: the time it stands toward the qibla, and the time shadows point to it.
+- **Indoor qibla.** Indoors, where wiring and steel disturb a compass, save your places (home,
+  mosque, work) and align the phone once — with a wall picked on a map of building outlines or a
+  satellite image, or with a known qibla such as the prayer mat; the gyroscope then keeps the
+  direction. The internet and location are used only while setting up a place, and the location
+  permission can be given up from the compass once done.
+- **Adhkar and du'a** from «Hisn al-Muslim»: browse and search by occasion or text, and add any
+  dhikr to your favourites or to a section of your program.
+- **Purification and prayer guide.** Wudu, ghusl, tayammum, wiping over khuffs, the prayer's
+  conditions, pillars and steps, prostration of forgetfulness, the rawatib, witr, qiyam al-layl,
+  Jumu'ah and istikhara — step by step, each with its ruling and its evidence from the Quran and
+  hadith (with grading). Follow the steps one by one, bookmark, search, copy and share, and, if
+  you allow it, fetch a hadith's explanation from HadeethEnc.com. Steps still being reviewed are
+  marked «Under review».
+- **Occasions in the calendar.** The Islamic year's occasions and the recommended fasts are marked
+  on the calendar, with this month's and the coming occasions listed. Expected dates (set by moon
+  sighting) are marked as such, and occasions not all Muslims observe can be hidden.
+- **Occasion reminders**, the evening before each occasion.
+- **Adjust the Hijri date** by a day, where the month begins earlier or later by moon sighting.
+- **Daily counter over the lock screen.** While the counter is open, a screen that sleeps by itself
+  wakes back onto it, still locked, to carry on counting.
+
+### Improved
+
+- **Floating counter** can be tucked away at the edge of the screen, and brought back with a tap.
+- **Grouped notifications:** several Dhikra reminders at once are gathered into one.
+
 ## 1.1 (2) — 2026-11-28
 
 ### New

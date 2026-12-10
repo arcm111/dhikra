@@ -28,8 +28,8 @@ is copied by script from a pinned hadith dataset, never typed in.
    again to fold the links in. Each link is shown in the report ("HadeethEnc <id>") for review.
    The app fetches an entry's explanation only when the user asks, after agreeing once.
 
-The Gradle task `:app:verifyGuideReviewed` runs before every release build and fails while any step
-is not `reviewed`. `GuideTest` (unit tests) repeats the evidence checks on what the app bundles.
+Steps not `reviewed` ship with a «قيد المراجعة» (under review) badge, and steps without evidence
+with «بلا دليل بعد»; the release build does not wait for them. `GuideTest` (unit tests) repeats the evidence checks on what the app bundles.
 
 ## Schema notes (beyond the brief)
 
