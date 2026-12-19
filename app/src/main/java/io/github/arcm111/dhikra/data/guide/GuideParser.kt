@@ -45,6 +45,7 @@ object GuideParser {
             repeat = o.optInt("repeat", 0),
             notes = o.optString("notes_ar"),
             link = o.optString("link").ifEmpty { null },
+            figure = o.optString("figure").ifEmpty { null },
             evidence = refs(o.optJSONArray("evidence")),
             variants = List(variants.length()) { i ->
                 val v = variants.getJSONObject(i)

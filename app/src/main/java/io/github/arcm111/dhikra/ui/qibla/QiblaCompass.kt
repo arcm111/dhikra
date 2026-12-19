@@ -7,8 +7,8 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.foundation.BorderStroke
@@ -100,21 +100,32 @@ private val NorthRed = Color(0xFFFF8A80)
 @Composable
 fun QiblaCompass(latitude: Double, longitude: Double, timeZone: String?, modifier: Modifier = Modifier, countryCode: String? = null) {
     val context = LocalContext.current
-    val qibla = remember(latitude, longitude) { QiblaMath.bearing(latitude, longitude).toFloat() }
-    val distanceKm = remember(latitude, longitude) { QiblaMath.distanceToKaaba(latitude, longitude) }
+    val city = remember(latitude, longitude) { io.github.arcm111.dhikra.data.LatLon(latitude, longitude) }
+    val compassThere = remember { hasCompass(context) }
+    val gyroThere = remember { hasGyro(context) }
+    var indoor by remember { mutableStateOf(QiblaPlaces.indoor(context) ?: (!compassThere && gyroThere)) }
+    // Indoors, the qibla from the location in use (set on the map), more exact than the city's.
+    var indoorSpot by remember { mutableStateOf<io.github.arcm111.dhikra.data.LatLon?>(null) }
+    val at = indoorSpot?.takeIf { indoor && gyroThere } ?: city
+    val qibla = remember(at) { QiblaMath.bearing(at.latitude, at.longitude).toFloat() }
+    val distanceKm = remember(at) { QiblaMath.distanceToKaaba(at.latitude, at.longitude) }
     // The world round the user, under the dial (read once, off the main thread).
     val worldMap by produceState<io.github.arcm111.dhikra.data.WorldMap?>(null) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching { io.github.arcm111.dhikra.data.WorldMap.load(context) }.getOrNull()
         }
     }
-    val compassThere = remember { hasCompass(context) }
-    val gyroThere = remember { hasGyro(context) }
-    var indoor by remember { mutableStateOf(QiblaPlaces.indoor(context) ?: (!compassThere && gyroThere)) }
-    val face = QiblaFaceData(qibla, worldMap, latitude, longitude, distanceKm, countryCode)
+    val face = QiblaFaceData(qibla, worldMap, at.latitude, at.longitude, distanceKm, countryCode)
 
-    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+    // Three parts, spread down its height: the switch at the top; the bearing and the compass
+    // (its buttons and words) in the middle; what is done with it (Done, the sun's guide) at the bottom.
+    Column(
+        modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
         ModeSwitch(indoor = indoor, onChange = { indoor = it; QiblaPlaces.setIndoor(context, it) })
+        val bearing: @Composable () -> Unit = {
         Spacer(Modifier.height(12.dp))
         Text(
             stringResource(R.string.qibla_bearing, uiDigits(qibla.roundToInt())),
@@ -128,13 +139,25 @@ fun QiblaCompass(latitude: Double, longitude: Double, timeZone: String?, modifie
             color = Color.White.copy(alpha = 0.7f),
         )
         Spacer(Modifier.height(8.dp))
+        }
         when {
-            indoor && gyroThere -> IndoorQibla(face)
-            indoor -> Hint(stringResource(R.string.qibla_no_gyro))
-            compassThere -> OutdoorQibla(face, latitude, longitude, timeZone)
+            indoor && gyroThere -> IndoorQibla(face, city, onSpot = { indoorSpot = it }, top = bearing)
+            indoor -> {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    bearing()
+                    Hint(stringResource(R.string.qibla_no_gyro))
+                }
+                Spacer(Modifier.height(0.dp))
+            }
+            compassThere -> OutdoorQibla(face, latitude, longitude, timeZone, top = bearing)
             else -> {
-                Hint(stringResource(R.string.qibla_no_compass))
-                OutdoorSun(latitude, longitude, timeZone, compass = null, onCalibrated = {})
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    bearing()
+                    Hint(stringResource(R.string.qibla_no_compass))
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    OutdoorSun(latitude, longitude, timeZone, compass = null, onCalibrated = {})
+                }
             }
         }
     }
@@ -198,7 +221,7 @@ private fun Hint(text: String) {
 
 /** Outdoors: the magnetic compass in the dial, the field's gauge, and the sun's guidance. */
 @Composable
-private fun OutdoorQibla(face: QiblaFaceData, latitude: Double, longitude: Double, timeZone: String?) {
+private fun OutdoorQibla(face: QiblaFaceData, latitude: Double, longitude: Double, timeZone: String?, top: @Composable () -> Unit) {
     val context = LocalContext.current
     val reading by rememberCompass(latitude, longitude)
     // Set by pointing the phone at the sun: what the compass is off by (cleared on interference).
@@ -224,6 +247,8 @@ private fun OutdoorQibla(face: QiblaFaceData, latitude: Double, longitude: Doubl
         }
         (if (spread != null) words + "  ·  ±" + uiDigits(spread) + "°" else words) to tone
     } ?: ("" to Color.White)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    top()
     QiblaDial(
         face = face,
         heading = heading,
@@ -249,15 +274,18 @@ private fun OutdoorQibla(face: QiblaFaceData, latitude: Double, longitude: Doubl
             modifier = Modifier.padding(top = 4.dp),
         )
     }
-    Spacer(Modifier.height(12.dp))
-    OutdoorSun(
-        latitude,
-        longitude,
-        timeZone,
-        compass = reading,
-        calibrated = sunCalibrated,
-        onCalibrated = { sunOffset = it },
-    )
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Spacer(Modifier.height(12.dp))
+        OutdoorSun(
+            latitude,
+            longitude,
+            timeZone,
+            compass = reading,
+            calibrated = sunCalibrated,
+            onCalibrated = { sunOffset = it },
+        )
+    }
 }
 
 @Composable
@@ -307,37 +335,39 @@ private fun OutdoorSun(
 }
 
 /** An alignment of the gyroscope: in its [session], its azimuth plus [offset] is true north's; made at [at]. */
-private data class GyroAlignment(val session: Int, val offset: Float, val at: Long, val place: String)
+private data class GyroAlignment(val session: Int, val offset: Float, val at: Long)
 
 /**
- * Indoors: the gyroscope's heading, given its direction by aligning the phone — on the map round
- * where the user set themselves (turned until it lies as the streets do, north up), or with a saved
- * place's known direction; its likely error grows with the time since (drift), so re-aligning now
- * and then. Not aligned, the dial gives way to that map.
+ * Indoors: the gyroscope's heading, given its direction by aligning the phone on the map round the
+ * location in use — turned until it lies as the streets do round the user; its likely error grows
+ * with the time since (drift), so re-aligning now and then. Over it, the saved locations to choose
+ * from (or a new one); the map tapped, the location changed, full screen. No location yet: a circle
+ * to tap to set one. While aligned, the screen is kept on (a while), so the alignment isn't lost.
  */
 @Composable
-private fun IndoorQibla(face: QiblaFaceData) {
+private fun IndoorQibla(
+    face: QiblaFaceData,
+    city: io.github.arcm111.dhikra.data.LatLon,
+    onSpot: (io.github.arcm111.dhikra.data.LatLon?) -> Unit,
+    top: @Composable () -> Unit,
+) {
     val context = LocalContext.current
     val gyro by rememberGyroHeading()
-    var places by remember { mutableStateOf(QiblaPlaces.load(context)) }
+    val homeName = stringResource(R.string.indoor_home_default)
+    // Every place kept (older ones set without a spot too), and the locations among them.
+    var places by remember { mutableStateOf(QiblaPlaces.locations(context, homeName).let { QiblaPlaces.load(context) }) }
+    val locations = places.filter { it.spot != null }
     var selectedId by remember { mutableStateOf(QiblaPlaces.selected(context)) }
-    // The place in use: the one chosen (by default the last set up), else the first.
-    val selected = places.firstOrNull { it.id == selectedId } ?: places.firstOrNull()
+    // The location in use: the one chosen (by default the last set), else the first.
+    val selected = locations.firstOrNull { it.id == selectedId } ?: locations.firstOrNull()
+    val spot = selected?.spot
+    LaunchedEffect(spot) { onSpot(spot) }
     var alignment by remember { mutableStateOf<GyroAlignment?>(null) }
-    // Lost when the sensor starts again (its frame with it) or another place is chosen (an
-    // alignment on the map of the user's location holds whichever place is chosen).
-    val live = alignment?.takeIf { a -> a.session == gyro?.session && (a.place == selected?.id || a.place == HOME_ALIGNMENT) }
-    // Where the user set themselves, for the map; the map shown while not aligned, or asked for again.
-    var home by remember { mutableStateOf(QiblaPlaces.home(context)) }
+    // Lost when the sensor starts again (its frame with it).
+    val live = alignment?.takeIf { a -> a.session == gyro?.session }
     var realign by remember { mutableStateOf(false) }
-    var setHome by remember { mutableStateOf(false) }
-    // Where the map starts: the location set for it, or else the place in use's spot on the map.
-    val placeSpot = selected?.let { p -> p.latitude?.let { lat -> p.longitude?.let { io.github.arcm111.dhikra.data.LatLon(lat, it) } } }
-    val mapStart = home ?: placeSpot
-    // Asked for once, the first time indoors with no location known.
-    LaunchedEffect(Unit) {
-        if (mapStart == null) setHome = true
-    }
+    // The location's screen open: for a saved one ([LocationTask.id]), or a new one (null).
+    var task by remember { mutableStateOf<LocationTask?>(null) }
     val now by produceState(android.os.SystemClock.elapsedRealtime()) {
         while (true) {
             delay(5_000)
@@ -347,16 +377,20 @@ private fun IndoorQibla(face: QiblaFaceData) {
     val minutes = live?.let { ((now - it.at).coerceAtLeast(0) / 60_000f) }
     val drift = minutes?.let { GYRO_BASE_ERROR + GYRO_DRIFT_PER_MINUTE * it }
     val heading = gyro?.let { g -> live?.let { (g.azimuth + it.offset + 360f) % 360f } }
-    // The map open: for a new place (null), or to align [selected] again.
-    var mapFor by remember { mutableStateOf<MapTask?>(null) }
+    // Aligned, the screen stays on (the sensor, and the alignment, with it) — for a while only.
+    val view = androidx.compose.ui.platform.LocalView.current
+    val keepOn = live != null && (minutes ?: 0f) < KEEP_SCREEN_ON_MINUTES
+    androidx.compose.runtime.DisposableEffect(view, keepOn) {
+        view.keepScreenOn = keepOn
+        onDispose { view.keepScreenOn = false }
+    }
 
-    fun choose(id: String) {
+    fun choose(id: String?) {
         selectedId = id
         QiblaPlaces.select(context, id)
     }
 
-    val mapHome = mapStart
-    val onMap = mapHome != null && (live == null || realign)
+    val onMap = spot != null && (live == null || realign)
     // The map's turn: the gyroscope's heading plus [mapOffset] — first the magnetic compass's guess
     // (or the alignment in use), then turned by hand until the map lies as round the user.
     var mapOffset by remember { mutableStateOf<Float?>(null) }
@@ -382,172 +416,147 @@ private fun IndoorQibla(face: QiblaFaceData) {
         }
     }
     val mapHeading = gyro?.let { g -> mapOffset?.let { ((g.azimuth + it) % 360f + 360f) % 360f } }
-    if (mapHome != null && onMap) {
-        // The map round the user, turning with the phone; turned by hand until it lies as around them, «Done».
-        BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            MapAlignFace(mapHome, mapHeading, minOf(maxWidth, 330.dp), onTurn = { by -> mapOffset = (mapOffset ?: 0f) + by })
+
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    top()
+    when {
+        spot == null -> {
+            SetupCircle(onClick = { task = LocationTask(null) })
+            Hint(stringResource(R.string.qibla_indoor_intro))
         }
-        Text(
-            stringResource(R.string.indoor_align_map_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = Color.White.copy(alpha = 0.85f),
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 8.dp),
-        )
-        Spacer(Modifier.height(8.dp))
-        androidx.compose.material3.Button(
-            onClick = {
-                val g = gyro
-                val offset = mapOffset
-                if (g != null && offset != null) {
-                    // The map lies as round the user: its heading is the compass's from now on.
-                    alignment = GyroAlignment(g.session, offset, android.os.SystemClock.elapsedRealtime(), HOME_ALIGNMENT)
-                    realign = false
-                }
+        onMap -> {
+            // The map round the location, turning with the phone; turned by hand until it lies as
+            // around the user, «Done». Tapped: the location changed.
+            BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                MapAlignFace(
+                    spot,
+                    mapHeading,
+                    minOf(maxWidth, 330.dp),
+                    onTurn = { by -> mapOffset = (mapOffset ?: 0f) + by },
+                    onEdit = { task = LocationTask(selected.id) },
+                )
+            }
+        }
+        else -> {
+            QiblaDial(
+                face = face,
+                heading = heading,
+                sunAzimuth = null,
+                accuracy = drift,
+                status = if (live != null) stringResource(R.string.qibla_indoor_status, uiDigits(drift!!.roundToInt())) else stringResource(R.string.qibla_indoor_align_first),
+                statusTone = if (live != null && (drift ?: 0f) <= 6f) GoodGreen else MustardLight,
+                layFlat = gyro?.tilt?.let { it in 25f..55f } == true,
+                // Aligning again, on the map: a small round button in the dial's corner.
+                onEdit = { realign = true },
+            )
+        }
+    }
+    }
+    // At the bottom: on the map, how to align it, and «Done».
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        if (onMap) {
+            Text(
+                stringResource(R.string.indoor_align_map_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = 0.85f),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 8.dp),
+            )
+            Spacer(Modifier.height(8.dp))
+            androidx.compose.material3.Button(
+                onClick = {
+                    val g = gyro
+                    val offset = mapOffset
+                    if (g != null && offset != null) {
+                        // The map lies as round the user: its heading is the compass's from now on.
+                        alignment = GyroAlignment(g.session, offset, android.os.SystemClock.elapsedRealtime())
+                        realign = false
+                    }
+                },
+                enabled = mapHeading != null,
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF14382A)),
+            ) { Text(stringResource(R.string.indoor_align_done)) }
+        }
+    }
+    task?.let { open ->
+        LocationScreen(
+            places = locations,
+            startId = open.id,
+            last = spot,
+            fallback = city,
+            countryCode = face.countryCode,
+            onDismiss = { task = null },
+            onSave = { id, name, at ->
+                val saved = places.firstOrNull { it.id == id }?.copy(latitude = at.latitude, longitude = at.longitude)
+                    ?: QiblaPlace(java.util.UUID.randomUUID().toString(), name, 0f, latitude = at.latitude, longitude = at.longitude)
+                places = if (places.any { it.id == saved.id }) places.map { if (it.id == saved.id) saved else it } else places + saved
+                QiblaPlaces.save(context, places)
+                choose(saved.id)
+                // Aligned on its map next.
+                realign = true
+                task = null
             },
-            enabled = mapHeading != null,
-            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF14382A)),
-        ) { Text(stringResource(R.string.indoor_align_done)) }
-    } else {
-        QiblaDial(
-            face = face,
-            heading = heading,
-            sunAzimuth = null,
-            accuracy = drift,
-            status = when {
-                live != null -> stringResource(R.string.qibla_indoor_status, uiDigits(drift!!.roundToInt()))
-                selected == null -> stringResource(R.string.qibla_indoor_add_first)
-                else -> stringResource(R.string.qibla_indoor_align_first)
+            onDelete = { id ->
+                places = places.filterNot { it.id == id }
+                QiblaPlaces.save(context, places)
+                if (selected?.id == id) choose(places.firstOrNull { it.spot != null }?.id)
             },
-            statusTone = if (live != null && (drift ?: 0f) <= 6f) GoodGreen else MustardLight,
-            layFlat = gyro?.tilt?.let { it in 25f..55f } == true,
         )
     }
-    Spacer(Modifier.height(10.dp))
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = Color.White.copy(alpha = 0.07f),
-        contentColor = Color.White,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            // The map of where the user is: to align on it again, or to set (change) that place.
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (mapStart != null && live != null && !realign) {
-                    androidx.compose.material3.Button(
-                        onClick = { realign = true },
-                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF14382A)),
-                    ) { Text(stringResource(R.string.indoor_align_again)) }
-                }
-                OutlinedButton(
-                    onClick = { setHome = true },
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.5f)),
-                ) { Text(stringResource(if (home == null) R.string.indoor_home_set else R.string.indoor_home_change), color = Color.White) }
-            }
-            if (places.isEmpty()) {
-                Text(stringResource(R.string.qibla_indoor_intro), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f))
-            }
-            // The places set up, to switch between; then one to set up another.
-            androidx.compose.foundation.layout.FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                places.forEach { place -> PlaceChip(place.name, place.id == selected?.id) { choose(place.id) } }
-                PlaceChip("+ " + stringResource(R.string.qibla_place_add), false) { mapFor = MapTask(null) }
-            }
-            selected?.let { place ->
-                Text(
-                    stringResource(if (live == null) R.string.place_align_how else R.string.place_realign_how),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.8f),
-                )
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // On the map, from the place's spot.
-                    androidx.compose.material3.Button(
-                        onClick = { mapFor = MapTask(place) },
-                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF14382A)),
-                    ) { Text(stringResource(R.string.place_align_map)) }
-                    // The phone laid as when last aligned here.
-                    OutlinedButton(
-                        onClick = {
-                            gyro?.let { g ->
-                                val bearing = if (place.qibla) face.qibla else place.bearing
-                                alignment = GyroAlignment(g.session, bearing - g.azimuth, android.os.SystemClock.elapsedRealtime(), place.id)
-                            }
-                        },
-                        enabled = gyro != null,
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.5f)),
-                    ) { Text(stringResource(R.string.place_align_same), color = Color.White) }
-                    Spacer(Modifier.weight(1f))
-                    androidx.compose.material3.IconButton(onClick = {
-                        places = places.filterNot { it.id == place.id }
-                        QiblaPlaces.save(context, places)
-                        if (alignment?.place == place.id) alignment = null
-                        places.firstOrNull()?.let { choose(it.id) }
-                    }) {
-                        androidx.compose.material3.Icon(
-                            androidx.compose.material.icons.Icons.Outlined.Delete,
-                            stringResource(R.string.qibla_place_delete),
-                            tint = Color.White.copy(alpha = 0.7f),
-                        )
-                    }
-                }
-                if (minutes != null) {
-                    Text(
-                        stringResource(R.string.qibla_aligned_ago, uiDigits(minutes.roundToInt())) +
-                            if (minutes >= 3f) "  ·  " + stringResource(R.string.qibla_drift_hint) else "",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.65f),
+}
+
+/** No location yet: the dial's rings round a call to set one, the whole circle to tap. */
+@Composable
+private fun SetupCircle(onClick: () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val size = minOf(maxWidth, 330.dp)
+        Box(
+            Modifier
+                .size(size)
+                .clip(CircleShape)
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Canvas(Modifier.size(size)) {
+                val center = Offset(this.size.width / 2, this.size.height / 2)
+                val outer = this.size.minDimension / 2 - 14.dp.toPx()
+                val ring = 32.dp.toPx()
+                val groove = 9.dp.toPx()
+                drawCircle(Color.Black.copy(alpha = 0.18f), outer + 3.dp.toPx(), center + Offset(0f, 3.dp.toPx()))
+                drawCircle(DialRing, outer, center)
+                drawCircle(DialGroove, outer - ring, center)
+                drawCircle(DialGrooveDeep, outer - ring - groove * 0.35f, center, style = Stroke(groove * 0.3f))
+                drawCircle(DialGrooveDeep, outer - ring - groove, center)
+                // The ring's scale, faint: a dial waiting for its place.
+                for (deg in 0 until 360 step 10) {
+                    val a = Math.toRadians(deg.toDouble())
+                    val o = outer - 1.5.dp.toPx()
+                    val i = o - 7.dp.toPx()
+                    drawLine(
+                        Color.White.copy(alpha = 0.35f),
+                        Offset(center.x + o * cos(a).toFloat(), center.y + o * sin(a).toFloat()),
+                        Offset(center.x + i * cos(a).toFloat(), center.y + i * sin(a).toFloat()),
+                        strokeWidth = 1.dp.toPx(),
                     )
                 }
             }
-            RemoveLocationPermission()
-        }
-    }
-    if (setHome) {
-        HomeLocationDialog(
-            countryCode = face.countryCode,
-            start = mapStart,
-            onDismiss = { setHome = false },
-            onSave = { at ->
-                QiblaPlaces.setHome(context, at)
-                home = at
-                setHome = false
-                // Aligned on the new map next.
-                realign = true
-            },
-        )
-    }
-    mapFor?.let { task ->
-        // A first guess for the arrow: the magnetic compass's heading (fine-tuned on the map).
-        val compass by rememberCompass(face.latitude, face.longitude)
-        PlaceMapDialog(
-            place = task.place,
-            countryCode = face.countryCode,
-            cityCenter = io.github.arcm111.dhikra.data.LatLon(face.latitude, face.longitude),
-            gyro = gyro,
-            guessHeading = compass?.heading,
-            onDismiss = { mapFor = null },
-            onSave = { setup ->
-                val g = gyro
-                val id = task.place?.id ?: java.util.UUID.randomUUID().toString()
-                val saved = QiblaPlace(
-                    id = id,
-                    name = task.place?.name ?: setup.name,
-                    bearing = setup.bearing,
-                    latitude = setup.position.latitude,
-                    longitude = setup.position.longitude,
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(size * 0.5f)) {
+                androidx.compose.material3.Icon(
+                    androidx.compose.material.icons.Icons.Filled.LocationOn,
+                    null,
+                    tint = MustardLight,
+                    modifier = Modifier.size(44.dp),
                 )
-                // Kept (replacing it when aligned again: its spot and the way the phone lay), in use.
-                places = if (task.place == null) places + saved else places.map { if (it.id == id) saved else it }
-                QiblaPlaces.save(context, places)
-                choose(id)
-                if (g != null) {
-                    alignment = GyroAlignment(g.session, setup.bearing - setup.gyroAzimuth, android.os.SystemClock.elapsedRealtime(), id)
-                }
-                mapFor = null
-            },
-        )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    stringResource(R.string.indoor_tap_to_set),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
     }
 }
 
@@ -558,32 +567,15 @@ private fun rememberCompassWhile(on: Boolean, latitude: Double, longitude: Doubl
     return rememberCompass(latitude, longitude)
 }
 
-/** An alignment made on the map of the user's location (not with a saved place). */
-private const val HOME_ALIGNMENT = "home"
-
-/** The map open: to set up a new place ([place] null), or to align [place] again. */
-private class MapTask(val place: QiblaPlace?)
+/** The location's screen open: for the saved location [id], or a new one (null). */
+private class LocationTask(val id: String?)
 
 /** The gyroscope's likely error just after aligning (±°), and how much it grows a minute. */
 private const val GYRO_BASE_ERROR = 1.5f
 private const val GYRO_DRIFT_PER_MINUTE = 1.5f
 
-@Composable
-private fun PlaceChip(text: String, on: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .clip(CircleShape)
-            .background(if (on) Color.White else Color.White.copy(alpha = 0.1f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 7.dp),
-    ) {
-        Text(
-            text,
-            style = MaterialTheme.typography.labelLarge,
-            color = if (on) Color(0xFF14382A) else Color.White,
-        )
-    }
-}
+/** Aligned, the screen is kept on this long (minutes): past it, the drift wants a new alignment anyway. */
+private const val KEEP_SCREEN_ON_MINUTES = 10f
 
 /** [millis]'s time of day in [zone] (minutes from midnight). */
 private fun minutesIn(millis: Long, zone: TimeZone): Int =
@@ -611,6 +603,8 @@ private fun QiblaDial(
     status: String,
     statusTone: Color,
     layFlat: Boolean,
+    /** Indoors: aligning again (an edit button in the dial's corner); null: none. */
+    onEdit: (() -> Unit)? = null,
 ) {
     val haptic = LocalHapticFeedback.current
     val delta = heading?.let { QiblaMath.signedDelta(face.qibla.toDouble(), it.toDouble()).toFloat() }
@@ -626,13 +620,32 @@ private fun QiblaDial(
     }
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val size = minOf(maxWidth, 330.dp)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(size), contentAlignment = Alignment.Center) {
             DialCanvas(face, heading, sunAzimuth, accuracy, aligned, size)
-            // Inside, below the rose: how far to turn, and how far it can be trusted.
-            Column(
+            onEdit?.let { edit ->
+                Box(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.16f))
+                        .clickable(onClickLabel = stringResource(R.string.indoor_align_again), onClick = edit),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    androidx.compose.material3.Icon(
+                        io.github.arcm111.dhikra.ui.components.StreetIcon,
+                        stringResource(R.string.indoor_align_again),
+                        tint = Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.size(17.dp),
+                    )
+                }
+            }
+        }
+            // Below the dial: how far to turn, and how far it can be trusted.
+            if (turn.isNotEmpty() || status.isNotEmpty() || layFlat) Column(
                 Modifier
-                    .align(Alignment.Center)
-                    .padding(top = size * 0.34f)
+                    .padding(top = 6.dp)
                     .clip(MaterialTheme.shapes.medium)
                     .background(Color(0xFF1E3B30).copy(alpha = 0.78f))
                     .padding(horizontal = 12.dp, vertical = 5.dp),
@@ -676,11 +689,17 @@ private fun DialCanvas(
     val ringPx = with(density) { 32.dp.toPx() }
     val groovePx = with(density) { 9.dp.toPx() }
     val facePx = outerPx - ringPx - groovePx
-    // The map's reach: a little past the Kaaba, so Makkah and Saudi Arabia show whole on the face
-    // (not under 1,000 km, nor past 13,000 — beyond, the world is too bent to read).
-    val viewKm = (face.distanceKm * MAP_ZOOM_OUT).coerceIn(MAP_MIN_KM, MAP_MAX_KM)
-    val mapPaths = remember(face.map, face.latitude, face.longitude, sizePx) {
-        face.map?.let { worldPaths(it, face.latitude, face.longitude, (facePx / viewKm).toFloat()) }
+    // The world as a globe seen from above the user (orthographic): as large as puts Makkah about
+    // two thirds of the way to the face's edge — the globe's own edge out of sight when Makkah is
+    // near, the whole globe on the face when it is far. Past a quarter of the Earth, Makkah is on
+    // its far side: marked on its edge, the way to it.
+    val distanceRad = face.distanceKm / QiblaMath.EARTH_RADIUS_KM
+    val globePx = (MAKKAH_AT * facePx / sin(distanceRad.coerceIn(MIN_VIEW_RAD, Math.PI / 2))).toFloat()
+    val makkahAt = (globePx * sin(distanceRad.coerceAtMost(Math.PI / 2))).toFloat()
+    val makkahBehind = distanceRad > Math.PI / 2
+    val globeR = minOf(globePx, facePx)
+    val mapPaths = remember(face.map, face.latitude, face.longitude, globePx) {
+        face.map?.let { worldPaths(it, face.latitude, face.longitude, globePx) }
     }
     val makkahLabel = stringResource(R.string.qibla_makkah)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -703,7 +722,13 @@ private fun DialCanvas(
         // The groove, a darker band, and the face inside it.
         drawCircle(DialGroove, ringInner, center)
         drawCircle(DialGrooveDeep, ringInner - groovePx * 0.35f, center, style = Stroke(groovePx * 0.3f))
-        drawCircle(DialFace, facePx, center)
+        // The face: the globe's ocean on the dark round it (the map yet to come: the face plain).
+        if (mapPaths != null) {
+            drawCircle(DialSpace, facePx, center)
+            drawCircle(DialOcean, globeR, center)
+        } else {
+            drawCircle(DialFace, facePx, center)
+        }
         // The course: on the ring, from where the phone points round to the qibla (how far to turn).
         heading?.let {
             val gap = QiblaMath.signedDelta(face.qibla.toDouble(), it.toDouble()).toFloat()
@@ -721,14 +746,14 @@ private fun DialCanvas(
             }
         }
         rotate(turnDeg, center) {
-            // The world round the user on the face: land a shade darker, Saudi Arabia in gold.
+            // The globe round the user on the face: the land lighter than the sea, no borders, and
+            // the meridians and parallels faint over it.
             mapPaths?.let { paths ->
-                clipPath(Path().apply { addOval(androidx.compose.ui.geometry.Rect(center, facePx)) }) {
+                clipPath(Path().apply { addOval(androidx.compose.ui.geometry.Rect(center, globeR)) }) {
                     translate(center.x, center.y) {
-                        drawPath(paths.land, DialLand)
-                        drawPath(paths.borders, Color.White.copy(alpha = 0.10f), style = Stroke(0.7.dp.toPx()))
-                        drawPath(paths.saudi, gold.copy(alpha = 0.45f))
-                        drawPath(paths.saudi, gold, style = Stroke(1.2.dp.toPx()))
+                        drawPath(paths.land, DialLandLight)
+                        drawPath(paths.saudi, DialLandLight)
+                        drawPath(paths.graticule, Color.White.copy(alpha = 0.07f), style = Stroke(0.6.dp.toPx()))
                     }
                 }
             }
@@ -747,7 +772,6 @@ private fun DialCanvas(
             }
             // The qibla across the face: gold from the user to Makkah, then dashed to the face's edge.
             val qa = Math.toRadians(face.qibla.toDouble() - 90)
-            val makkahAt = (face.distanceKm / viewKm * facePx).toFloat().coerceAtMost(facePx)
             fun along(r: Float) = Offset(center.x + r * cos(qa).toFloat(), center.y + r * sin(qa).toFloat())
             drawLine(gold, center, along(makkahAt), strokeWidth = 3.5.dp.toPx(), cap = StrokeCap.Round)
             if (makkahAt < facePx) {
@@ -759,6 +783,29 @@ private fun DialCanvas(
                     pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx())),
                 )
             }
+        }
+        // The globe made round: a soft light above, to one side, and its edge shaded (still as the
+        // map turns: the light is the room's).
+        if (mapPaths != null) {
+            drawCircle(
+                androidx.compose.ui.graphics.Brush.radialGradient(
+                    listOf(Color.White.copy(alpha = 0.12f), Color.Transparent),
+                    center = center + Offset(-0.35f * globeR, -0.4f * globeR),
+                    radius = globeR * 0.95f,
+                ),
+                globeR,
+                center,
+            )
+            drawCircle(
+                androidx.compose.ui.graphics.Brush.radialGradient(
+                    0.55f to Color.Transparent,
+                    1f to Color.Black.copy(alpha = 0.3f),
+                    center = center,
+                    radius = globeR,
+                ),
+                globeR,
+                center,
+            )
         }
         // The degrees every 10°, along the ring inside the scale, never upside down — but for 0, 90,
         // 180 and 270, where the four directions stand.
@@ -796,12 +843,16 @@ private fun DialCanvas(
             val p = at(45f + i * 90f, faceEdge)
             drawText(layout, topLeft = Offset(p.x - layout.size.width / 2f, p.y - layout.size.height / 2f))
         }
-        // Makkah on the map: a gold point with a halo, named.
+        // Makkah on the globe: a gold point with a halo, named (on its far side: a ring on its edge).
         if (mapPaths != null) {
-            val m = at(face.qibla, (face.distanceKm / viewKm * facePx).toFloat().coerceAtMost(facePx - 8.dp.toPx()))
+            val m = at(face.qibla, makkahAt)
             drawCircle(gold.copy(alpha = 0.35f), 11.dp.toPx(), m)
-            drawCircle(gold, 6.dp.toPx(), m)
-            drawCircle(DialGrooveDeep, 2.dp.toPx(), m)
+            if (makkahBehind) {
+                drawCircle(gold, 5.dp.toPx(), m, style = Stroke(2.dp.toPx()))
+            } else {
+                drawCircle(gold, 6.dp.toPx(), m)
+                drawCircle(DialGrooveDeep, 2.dp.toPx(), m)
+            }
             val label = measurer.measure(makkahLabel, TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White))
             drawText(label, topLeft = Offset(m.x - label.size.width / 2f, m.y + 12.dp.toPx()))
         }
@@ -853,55 +904,76 @@ private val DialRing = Color(0xFF5B7D70)
 private val DialFace = Color(0xFF5B7D70)
 private val DialGroove = Color(0xFF45665A)
 private val DialGrooveDeep = Color(0xFF2E4D41)
-private val DialLand = Color(0xFF46685B)
 
-/** The map reaches at least this far, and no farther than [MAP_MAX_KM] (km). */
-private const val MAP_MIN_KM = 1_000.0
-private const val MAP_MAX_KM = 13_000.0
+/** The globe's sea and land, and the dark round it when the whole globe is on the face. */
+private val DialOcean = Color(0xFF46685B)
+private val DialLandLight = Color(0xFF5E8273)
+private val DialSpace = Color(0xFF2E4D41)
 
-/** How far past the Kaaba the map reaches (its distance times this). */
-private const val MAP_ZOOM_OUT = 1.35
+/** How far Makkah is from the middle, a share of the face's radius. */
+private const val MAKKAH_AT = 0.66
 
-/** The map's paths, around (0, 0): the land, the borders, and Saudi Arabia. */
-private class WorldPaths(val land: Path, val borders: Path, val saudi: Path)
+/** Makkah nearer than this (radians of the Earth, ~700 km): the globe no larger, Makkah nearer the middle. */
+private const val MIN_VIEW_RAD = 700.0 / QiblaMath.EARTH_RADIUS_KM
 
-/** Outlines this far round (near the far side of the Earth, where the map tears) are left out (km). */
-private const val MAP_TEAR_KM = 17_000.0
+/** The globe's paths, around (0, 0): the land, Saudi Arabia (drawn as land), and the meridians and parallels. */
+private class WorldPaths(val land: Path, val saudi: Path, val graticule: Path)
 
 /**
- * The [map] seen from ([latitude], [longitude]), as paths around (0, 0) — north up, [pxPerKm] —
- * on the azimuthal equidistant projection: every place at its true bearing and distance, so the
- * straight line to the Kaaba is the qibla. The land's coasts (closed) and the borders.
+ * The [map] on a globe seen from right above ([latitude], [longitude]) — the orthographic
+ * projection, [globePx] the globe's radius — as paths around (0, 0), north up: a place at angle c
+ * round the Earth from the user lies at globePx·sin(c) along its bearing, so the great circle to
+ * Makkah is the straight line to it. Land on the far side is laid on the globe's edge (its outline
+ * following the horizon); the meridians and parallels every 15°, on the near side only.
  */
-private fun worldPaths(map: io.github.arcm111.dhikra.data.WorldMap, latitude: Double, longitude: Double, pxPerKm: Float): WorldPaths {
+private fun worldPaths(map: io.github.arcm111.dhikra.data.WorldMap, latitude: Double, longitude: Double, globePx: Float): WorldPaths {
     // (Even-odd: a hole in the land, as an inland sea, stays open whichever way it winds.)
     val land = Path().apply { fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd }
-    val borders = Path()
     val saudi = Path().apply { fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd }
+    val graticule = Path()
+    val quarter = Math.PI / 2
+    /** Where ([lat], [lon]) is on the globe; on the far side, on its edge; and whether it is near. */
+    fun place(lat: Double, lon: Double): Pair<Offset, Boolean> {
+        val p = QiblaMath.project(latitude, longitude, lat, lon)
+        val c = p.distanceKm / QiblaMath.EARTH_RADIUS_KM
+        val r = globePx * sin(c.coerceAtMost(quarter)).toFloat()
+        val b = Math.toRadians(p.bearing)
+        return Offset(r * sin(b).toFloat(), -r * cos(b).toFloat()) to (c <= quarter)
+    }
     val xs = FloatArray(4096)
     val ys = FloatArray(4096)
     rings@ for (ring in map.rings) {
+        if (!ring.land && !ring.saudi) continue
         val n = ring.latitudes.size
         val px = if (n <= xs.size) xs else FloatArray(n)
         val py = if (n <= ys.size) ys else FloatArray(n)
+        var near = false
         for (i in 0 until n) {
-            val p = QiblaMath.project(latitude, longitude, ring.latitudes[i].toDouble(), ring.longitudes[i].toDouble())
-            if (p.distanceKm > MAP_TEAR_KM) continue@rings
-            val b = Math.toRadians(p.bearing)
-            val d = (p.distanceKm * pxPerKm).toFloat()
-            px[i] = d * sin(b).toFloat()
-            py[i] = -d * cos(b).toFloat()
+            val (o, front) = place(ring.latitudes[i].toDouble(), ring.longitudes[i].toDouble())
+            px[i] = o.x
+            py[i] = o.y
+            near = near || front
         }
-        val path = when {
-            ring.land -> land
-            ring.saudi -> saudi
-            else -> borders
-        }
+        // All of it on the far side: not seen.
+        if (!near) continue
+        val path = if (ring.saudi) saudi else land
         path.moveTo(px[0], py[0])
         for (i in 1 until n) path.lineTo(px[i], py[i])
-        if (ring.land || ring.saudi) path.close()
+        path.close()
     }
-    return WorldPaths(land, borders, saudi)
+    // A meridian or a parallel, drawn where it is on the near side.
+    fun line(points: List<Pair<Double, Double>>) {
+        var pen = false
+        for ((lat, lon) in points) {
+            val (o, front) = place(lat, lon)
+            if (!front) { pen = false; continue }
+            if (pen) graticule.lineTo(o.x, o.y) else graticule.moveTo(o.x, o.y)
+            pen = true
+        }
+    }
+    for (lon in -180 until 180 step 15) line((-90..90 step 3).map { it.toDouble() to lon.toDouble() })
+    for (lat in -75..75 step 15) line((-180..180 step 3).map { lat.toDouble() to it.toDouble() })
+    return WorldPaths(land, saudi, graticule)
 }
 
 /** The Kaaba icon, [size] square, centred on [center], in [tint]. */

@@ -70,6 +70,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.arcm111.dhikra.overlay.CounterOverlayService
+import io.github.arcm111.dhikra.overlay.FloatWhenLeaving
 import io.github.arcm111.dhikra.ui.components.findActivity
 import android.os.SystemClock
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -141,11 +142,15 @@ fun DailyCounterScreen(
     val activity = context.findActivity()
     var explainOverlay by remember { mutableStateOf(false) }
     var awaitingOverlay by remember { mutableStateOf(false) }
-    val popOut = {
+    val float = {
         playing = false
         CounterOverlayService.start(context, entry.id)
+    }
+    val popOut = {
+        float()
         activity?.moveTaskToBack(true)
     }
+    FloatWhenLeaving(entry.id, float)
     LifecycleResumeEffect(awaitingOverlay) {
         if (awaitingOverlay && CounterOverlayService.canShow(context)) {
             awaitingOverlay = false

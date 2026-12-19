@@ -35,7 +35,11 @@ data class GyroReading(val azimuth: Float, val tilt: Float, val session: Int)
 fun hasGyro(context: Context): Boolean =
     context.getSystemService(SensorManager::class.java)?.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR) != null
 
-/** The gyroscope's heading while the screen is shown (the sensor only while the page is in front). */
+/**
+ * The gyroscope's heading while the screen is shown. Left behind — the screen off, another app in
+ * front — the sensor keeps running a while ([GYRO_GRACE_MS]), so that its frame, and an alignment
+ * made in it, is still there on coming back; stopped after that (an alignment then is lost).
+ */
 @Composable
 fun rememberGyroHeading(): State<GyroReading?> {
     val context = LocalContext.current
@@ -43,10 +47,15 @@ fun rememberGyroHeading(): State<GyroReading?> {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
         val gyro = Gyro(context, state)
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        val stop = Runnable { gyro.stop() }
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_RESUME -> gyro.start()
-                Lifecycle.Event.ON_PAUSE -> gyro.stop()
+                Lifecycle.Event.ON_RESUME -> {
+                    handler.removeCallbacks(stop)
+                    gyro.start()
+                }
+                Lifecycle.Event.ON_STOP -> handler.postDelayed(stop, GYRO_GRACE_MS)
                 else -> Unit
             }
         }
@@ -54,11 +63,15 @@ fun rememberGyroHeading(): State<GyroReading?> {
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) gyro.start()
         onDispose {
             lifecycle.removeObserver(observer)
+            handler.removeCallbacks(stop)
             gyro.stop()
         }
     }
     return state
 }
+
+/** How long the gyroscope keeps running once the app is left (the screen off, say). */
+private const val GYRO_GRACE_MS = 3 * 60_000L
 
 private class Gyro(context: Context, private val out: MutableState<GyroReading?>) : SensorEventListener {
     private val manager = context.getSystemService(SensorManager::class.java)
@@ -68,17 +81,22 @@ private class Gyro(context: Context, private val out: MutableState<GyroReading?>
     private val orientation = FloatArray(3)
     private var session = 0
     private var started = false
+    private var running = false
     private var sinSmooth = 0.0
     private var cosSmooth = 0.0
 
+    /** Starts it (a new frame, a new session); running already, it goes on in its frame. */
     fun start() {
         val s = sensor ?: return
+        if (running) return
+        running = true
         session += 1
         started = false
         manager?.registerListener(this, s, SensorManager.SENSOR_DELAY_GAME)
     }
 
     fun stop() {
+        running = false
         manager?.unregisterListener(this)
     }
 
@@ -124,6 +142,10 @@ data class QiblaPlace(
     val latitude: Double? = null,
     val longitude: Double? = null,
 )
+
+/** Where the place is on the map; null for an older place set without one. */
+val QiblaPlace.spot: io.github.arcm111.dhikra.data.LatLon?
+    get() = latitude?.let { lat -> longitude?.let { io.github.arcm111.dhikra.data.LatLon(lat, it) } }
 
 /** The saved places, the one chosen, and the compass's mode (outdoor or indoor), kept on the phone. */
 object QiblaPlaces {
@@ -181,8 +203,24 @@ object QiblaPlaces {
         )
     }
 
-    fun setHome(context: Context, at: io.github.arcm111.dhikra.data.LatLon) = prefs(context).edit {
-        putLong(KEY_HOME_LAT, java.lang.Double.doubleToRawLongBits(at.latitude))
-        putLong(KEY_HOME_LON, java.lang.Double.doubleToRawLongBits(at.longitude))
+    /**
+     * The saved locations (places with a spot on the map), after making the location set before
+     * there were several (the "home") one of them, named [homeName], in use when none was chosen.
+     */
+    fun locations(context: Context, homeName: String): List<QiblaPlace> {
+        val places = load(context)
+        val home = home(context)
+        if (home != null) {
+            val moved = if (places.any { it.spot == home }) places
+            else places + QiblaPlace(java.util.UUID.randomUUID().toString(), homeName, 0f, latitude = home.latitude, longitude = home.longitude)
+            save(context, moved)
+            if (moved.none { it.id == selected(context) && it.spot != null }) select(context, moved.first { it.spot == home }.id)
+            prefs(context).edit {
+                remove(KEY_HOME_LAT)
+                remove(KEY_HOME_LON)
+            }
+            return moved.filter { it.spot != null }
+        }
+        return places.filter { it.spot != null }
     }
 }

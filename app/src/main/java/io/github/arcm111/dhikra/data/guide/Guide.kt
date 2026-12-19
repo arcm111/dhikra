@@ -77,6 +77,8 @@ data class GuideStep(
     val notes: String = "",
     /** Somewhere else in the app the step points to, e.g. "qibla" (the compass). */
     val link: String? = null,
+    /** Its drawing (what is done, e.g. "salah.ruku"); null: none. */
+    val figure: String? = null,
 ) {
     /** The evidence whose words the step shows (a text cut by an aside is shown in its parts). */
     val shown: List<EvidenceRef> get() = evidence.filter { it.show }

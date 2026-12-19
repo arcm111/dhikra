@@ -209,6 +209,11 @@ class ProgramRepository(
 
     fun saveOverlayScale(scale: Float) = prefs.edit { putFloat(KEY_OVERLAY_SCALE, scale) }
 
+    /** Whether a counter open on the whole screen goes on floating when the app is left. */
+    fun loadOverlayAuto(): Boolean = prefs.getBoolean(KEY_OVERLAY_AUTO, true)
+
+    fun saveOverlayAuto(enabled: Boolean) = prefs.edit { putBoolean(KEY_OVERLAY_AUTO, enabled) }
+
     /** How the floating counter fades while left alone (the bubble follows a change at once). */
     fun loadOverlayFade(): OverlayFade = OverlayFade(
         enabled = prefs.getBoolean(OverlayFade.KEY_ENABLED, true),
@@ -308,6 +313,7 @@ class ProgramRepository(
         private const val KEY_DEFAULT_SPEED = "default_reading_speed"
         private const val KEY_TEXT_SCALE = "text_scale"
         private const val KEY_OVERLAY_SCALE = "overlay_scale"
+        private const val KEY_OVERLAY_AUTO = "overlay_auto"
         private const val KEY_PRAYER_CITY = "prayer_city"
         private const val KEY_CITY_ASKED = "city_asked"
         private const val KEY_YESTERDAY_DISMISSED = "yesterday_dismissed"

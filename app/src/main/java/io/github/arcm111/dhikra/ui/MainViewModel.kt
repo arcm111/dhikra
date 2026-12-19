@@ -108,6 +108,8 @@ data class UiState(
     val overlayScale: Float = 1f,
     /** How the floating counter fades while left alone. */
     val overlayFade: OverlayFade = OverlayFade(),
+    /** Leaving the app with a counter open floats it over the other apps. */
+    val overlayAuto: Boolean = true,
     /** The first launch: no city yet, and the user was not asked for one. */
     val askCity: Boolean = false,
     /** A daily counter to show at once (a widget's counter was tapped); cleared once shown. */
@@ -198,6 +200,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     textScale = repository.loadTextScale(),
                     overlayScale = repository.loadOverlayScale(),
                     overlayFade = repository.loadOverlayFade(),
+                    overlayAuto = repository.loadOverlayAuto(),
                     prayerTimes = timetable,
                     sectionSound = repository.loadSectionSound(),
                     prayerAlerts = repository.loadPrayerAlerts(),
@@ -604,6 +607,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setOverlayFade(fade: OverlayFade) {
         _state.update { it.copy(overlayFade = fade) }
         viewModelScope.launch(Dispatchers.IO) { repository.saveOverlayFade(fade) }
+    }
+
+    fun setOverlayAuto(enabled: Boolean) {
+        _state.update { it.copy(overlayAuto = enabled) }
+        viewModelScope.launch(Dispatchers.IO) { repository.saveOverlayAuto(enabled) }
     }
 
     fun setOverlayScale(scale: Float) {

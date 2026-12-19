@@ -141,4 +141,29 @@ class QuranTest {
         val passage = Quran.passage(QuranRef(2, 255, word = 6), listOf(text))!!
         assertEquals("ٱلْحَىُّ ٱلْقَيُّومُ (255)", passage.text)
     }
+
+    @Test
+    fun ref_endsAtAWordOfItsLastAyah() {
+        assertEquals("2:255@5-257@8", QuranRef(2, 255, 257, word = 5, end = 8).toString())
+        assertEquals("2:255-255@8", QuranRef(2, 255, end = 8).toString())
+        assertEquals(QuranRef(2, 255, 257, word = 5, end = 8), QuranRef.parse("2:255@5-257@8"))
+        assertEquals(QuranRef(2, 255, end = 8), QuranRef.parse("٢:٢٥٥-٢٥٥@٨"))
+        assertEquals(QuranRef(2, 255, 256, word = 5), QuranRef.parse("2:255@5-256"))
+        // One ayah: the end not before the start.
+        assertEquals(null, QuranRef.parse("2:255@5-255@3"))
+        assertEquals(QuranRef(2, 255, 256), QuranRef(2, 255, 256, word = 3, end = 2).whole)
+    }
+
+    @Test
+    fun wordRange_keepsTheWordsFromFirstToLast() {
+        val text = "ٱللَّهُ لَآ إِلَـٰهَ إِلَّا هُوَ ۚ ٱلْحَىُّ ٱلْقَيُّومُ"
+        assertEquals("ٱللَّهُ لَآ إِلَـٰهَ", Quran.wordRange(text, 1, 3))
+        assertEquals("إِلَـٰهَ إِلَّا", Quran.wordRange(text, 3, 4))
+        assertEquals(text, Quran.wordRange(text, 1, 0))
+        assertEquals(text, Quran.wordRange(text, 1, 7))
+        val passage = Quran.passage(QuranRef(2, 255, word = 2, end = 3), listOf(text))!!
+        assertEquals("لَآ إِلَـٰهَ", passage.ayat.single().text)
+        val two = Quran.passage(QuranRef(2, 255, 256, word = 6, end = 1), listOf(text, "لَآ إِكْرَاهَ"))!!
+        assertEquals(listOf("ٱلْحَىُّ ٱلْقَيُّومُ", "لَآ"), two.ayat.map { it.text })
+    }
 }

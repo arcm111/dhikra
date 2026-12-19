@@ -23,7 +23,7 @@
     },
     {
       "id": "wudu_steps.03", "order": 3, "text_ar": "يغسل كفيه.",
-      "ruling": "sunnah", "repeat": 3, "status": "reviewed", "variants": [],
+      "ruling": "sunnah", "repeat": 3, "status": "reviewed", "figure": "wudu.hands", "variants": [],
       "evidence": [
         { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "159", "sunnah_ref": "bukhari:159",
           "excerpt_ar": "دعا بإناء فأفرغ على كفيه ثلاث مرار فغسلهما" }
@@ -31,7 +31,7 @@
     },
     {
       "id": "wudu_steps.04", "order": 4, "text_ar": "يتمضمض ويستنشق ويستنثر بثلاث غرفات.",
-      "ruling": null, "repeat": 3, "status": "reviewed", "variants": [],
+      "ruling": null, "repeat": 3, "status": "reviewed", "figure": "wudu.mouth", "variants": [],
       "notes_ar": "اختلف أهل العلم في وجوب المضمضة والاستنشاق.",
       "evidence": [
         { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "186", "sunnah_ref": "bukhari:186",
@@ -40,7 +40,7 @@
     },
     {
       "id": "wudu_steps.05", "order": 5, "text_ar": "يغسل وجهه.",
-      "ruling": "fard", "repeat": 3, "status": "reviewed", "variants": [],
+      "ruling": "fard", "repeat": 3, "status": "reviewed", "figure": "wudu.face", "variants": [],
       "evidence": [
         { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "159", "sunnah_ref": "bukhari:159",
           "excerpt_ar": "ثم غسل وجهه ثلاثا" },
@@ -49,7 +49,7 @@
     },
     {
       "id": "wudu_steps.06", "order": 6, "text_ar": "يغسل يده اليمنى إلى المرفق، ثم اليسرى مثلها.",
-      "ruling": "fard", "repeat": 3, "status": "reviewed", "variants": [],
+      "ruling": "fard", "repeat": 3, "status": "reviewed", "figure": "wudu.arms", "variants": [],
       "evidence": [
         { "type": "hadith", "dataset": "fawazahmed0", "collection": "muslim", "dataset_id": "538", "sunnah_ref": "muslim:226a",
           "excerpt_ar": "ثم غسل يده اليمنى إلى المرفق ثلاث مرات ثم غسل يده اليسرى مثل ذلك" },
@@ -58,7 +58,7 @@
     },
     {
       "id": "wudu_steps.07", "order": 7, "text_ar": "يمسح رأسه بيديه: يبدأ بمقدّمه حتى يذهب بهما إلى قفاه، ثم يردّهما إلى حيث بدأ.",
-      "ruling": "fard", "status": "reviewed", "variants": [],
+      "ruling": "fard", "status": "reviewed", "figure": "wudu.head", "variants": [],
       "evidence": [
         { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "185", "sunnah_ref": "bukhari:185",
           "excerpt_ar": "ثم مسح رأسه بيديه فأقبل بهما وأدبر بدأ بمقدم رأسه حتى ذهب بهما إلى قفاه ثم ردهما إلى المكان الذي بدأ منه" },
@@ -67,7 +67,7 @@
     },
     {
       "id": "wudu_steps.08", "order": 8, "text_ar": "يمسح أذنيه ظاهرهما وباطنهما.",
-      "ruling": null, "status": "reviewed", "variants": [],
+      "ruling": null, "status": "reviewed", "figure": "wudu.ears", "variants": [],
       "notes_ar": "اختلف أهل العلم في حكم مسح الأذنين.",
       "evidence": [
         { "type": "hadith", "dataset": "fawazahmed0", "collection": "abudawud", "dataset_id": "121", "sunnah_ref": "abudawud:121",
@@ -76,7 +76,7 @@
     },
     {
       "id": "wudu_steps.09", "order": 9, "text_ar": "يغسل رجله اليمنى إلى الكعبين، ثم اليسرى مثلها.",
-      "ruling": "fard", "repeat": 3, "status": "reviewed", "variants": [],
+      "ruling": "fard", "repeat": 3, "status": "reviewed", "figure": "wudu.feet", "variants": [],
       "evidence": [
         { "type": "hadith", "dataset": "fawazahmed0", "collection": "muslim", "dataset_id": "538", "sunnah_ref": "muslim:226a",
           "excerpt_ar": "ثم غسل رجله اليمنى إلى الكعبين ثلاث مرات ثم غسل اليسرى مثل ذلك" },
@@ -86,7 +86,7 @@
     },
     {
       "id": "wudu_steps.10", "order": 10, "text_ar": "يتشهّد بعد الفراغ منه.",
-      "ruling": "sunnah", "status": "reviewed", "variants": [],
+      "ruling": "sunnah", "status": "reviewed", "figure": "wudu.raised_finger", "variants": [],
       "evidence": [
         { "type": "hadith", "dataset": "fawazahmed0", "collection": "muslim", "dataset_id": "553", "sunnah_ref": "muslim:234a",
           "excerpt_ar": "أشهد أن لا إله إلا الله وأن محمدا عبد الله ورسوله", "show": true }
@@ -94,7 +94,7 @@
     },
     {
       "id": "wudu_steps.11", "order": 11, "text_ar": "يصلي ركعتين لا يحدّث فيهما نفسه.",
-      "ruling": "sunnah", "status": "reviewed", "variants": [],
+      "ruling": "sunnah", "status": "reviewed", "figure": "salah.qiyam", "variants": [],
       "evidence": [
         { "type": "hadith", "dataset": "fawazahmed0", "collection": "bukhari", "dataset_id": "164", "sunnah_ref": "bukhari:164",
           "excerpt_ar": "من توضأ نحو وضوئي هذا ثم صلى ركعتين لا يحدث فيهما نفسه غفر الله له ما تقدم من ذنبه" }

@@ -59,6 +59,13 @@ class HisnDatabase private constructor(context: Context) {
             .use { c -> buildList { while (c.moveToNext()) add(text(c)) } }
     }
 
+    /** Every text, by occasion. */
+    @WorkerThread
+    fun allTexts(): List<HisnText> = read {
+        rawQuery("SELECT id, chapter, type, content, count, fadl, source, grade FROM text ORDER BY chapter, ord", null)
+            .use { c -> buildList { while (c.moveToNext()) add(text(c)) } }
+    }
+
     /** The texts whose words hold [key] (a search key: marks and hamza forms set aside), up to [limit]. */
     @WorkerThread
     fun search(key: String, limit: Int = 60): List<HisnText> = if (key.isBlank()) emptyList() else read {

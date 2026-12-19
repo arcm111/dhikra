@@ -99,6 +99,8 @@ fun EditorPopup(
     bottomBar: (@Composable ColumnScope.() -> Unit)? = null,
     /** A dot on the save button while [dirty]: there are unsaved changes. */
     unsavedDot: Boolean = false,
+    /** The [content] alone, without the header and the buttons: while it is typed in and the keyboard leaves little room. */
+    contentOnly: Boolean = false,
     /** More of the header, under the title row and as wide as the card (a section's time...). */
     headerExtra: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -139,7 +141,7 @@ fun EditorPopup(
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}),
             ) {
                 Column {
-                    Column(Modifier.fillMaxWidth().background(bars).padding(top = 14.dp, bottom = 12.dp)) {
+                    if (!contentOnly) Column(Modifier.fillMaxWidth().background(bars).padding(top = 14.dp, bottom = 12.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -152,10 +154,10 @@ fun EditorPopup(
                             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp), content = headerExtra)
                         }
                     }
-                    HorizontalDivider(color = line)
+                    if (!contentOnly) HorizontalDivider(color = line)
                     content()
-                    HorizontalDivider(color = line)
-                    Column(Modifier.fillMaxWidth().background(footer)) {
+                    if (!contentOnly) HorizontalDivider(color = line)
+                    if (!contentOnly) Column(Modifier.fillMaxWidth().background(footer)) {
                         if (bottomBar != null) {
                             Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp), content = bottomBar)
                         }

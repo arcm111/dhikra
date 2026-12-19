@@ -95,6 +95,38 @@ object BuildingMap {
     /** How far round the user the roads are fetched for the indoor compass's map (m). */
     const val ROADS_RADIUS_M = 300
 
+    /**
+     * The buildings and roads round [center] (within [radiusM]) in one request, for the indoor
+     * compass's map: the buildings' outlines, and every road (as [roadsAround]). Throws
+     * [IOException] without a connection, [BusyException].
+     */
+    @WorkerThread
+    fun areaAround(center: LatLon, radiusM: Int = AREA_RADIUS_M): BuildingArea {
+        val at = "${center.latitude},${center.longitude}"
+        val kinds = "motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road|pedestrian"
+        val query = "[out:json][timeout:25];(" +
+            "way[\"highway\"~\"^($kinds)(_link)?$\"](around:$radiusM,$at);" +
+            "way[\"building\"](around:$radiusM,$at););out geom;"
+        val elements = JSONObject(overpass(query)).optJSONArray("elements") ?: JSONArray()
+        val buildings = mutableListOf<List<LatLon>>()
+        val roads = mutableListOf<Street>()
+        for (i in 0 until elements.length()) {
+            val e = elements.getJSONObject(i)
+            if (e.optString("type") != "way") continue
+            val geometry = e.optJSONArray("geometry") ?: continue
+            val points = List(geometry.length()) { j -> geometry.getJSONObject(j).let { LatLon(it.getDouble("lat"), it.getDouble("lon")) } }
+            val tags = e.optJSONObject("tags")
+            when {
+                tags?.has("building") == true -> if (points.size >= 3) buildings += points
+                points.size >= 2 -> roads += Street(tags?.optString("name").orEmpty(), points, tags?.optString("highway").orEmpty())
+            }
+        }
+        return BuildingArea(center, buildings, roads)
+    }
+
+    /** How far round the user the indoor compass's map is fetched (m): past its edge at its widest. */
+    const val AREA_RADIUS_M = 350
+
     /** An Overpass [query]'s answer (JSON), from the first server that gives one. */
     private fun overpass(query: String): String {
         // The servers in turn, but not waiting on a slow one: one that has not answered within

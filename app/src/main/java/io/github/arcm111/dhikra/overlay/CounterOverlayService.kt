@@ -185,6 +185,7 @@ class CounterOverlayService : Service() {
         bubble?.let { runCatching { windows.removeView(it) } }
         bubble = null
         if (shownEntryId == entryId) shownEntryId = null
+        if (floatingKey == (stepId ?: entryId)) floatingKey = null
         super.onDestroy()
     }
 
@@ -855,6 +856,11 @@ class CounterOverlayService : Service() {
         var shownEntryId: String? = null
             private set
 
+        /** What is floating, or about to: a daily counter's text, or the step counted; null for nothing. */
+        @Volatile
+        var floatingKey: String? = null
+            private set
+
         /** Whether the app may draw over other apps ("Display over other apps"). */
         fun canShow(context: Context): Boolean =
             Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
@@ -865,6 +871,7 @@ class CounterOverlayService : Service() {
                 context,
                 Intent(context, CounterOverlayService::class.java).putExtra(EXTRA_ENTRY_ID, entryId),
             )
+            floatingKey = entryId
         }
 
         /**
@@ -881,6 +888,15 @@ class CounterOverlayService : Service() {
                     .putExtra(EXTRA_STEP_DAY, day)
                     .putExtra(EXTRA_SECTION_ID, sectionId),
             )
+            floatingKey = stepId
+        }
+
+        /**
+         * Closes it from the app in front, after whatever it was asked before: one only just started
+         * must first show its notification, or Android takes the app down.
+         */
+        fun close(context: Context) {
+            runCatching { context.startService(Intent(context, CounterOverlayService::class.java).setAction(ACTION_CLOSE)) }
         }
 
         fun stop(context: Context) {

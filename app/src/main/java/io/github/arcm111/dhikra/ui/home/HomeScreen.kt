@@ -175,6 +175,15 @@ class HomeActions(
     val onOpenAdhkar: () -> Unit = {},
     /** Opens the purification and prayer guide. */
     val onOpenGuide: () -> Unit = {},
+    /** Opens the library hub (in trial, beside the screens it is to replace). */
+    val onOpenHub: () -> Unit = {},
+    /** Opens a text or group from the collections (its originals locked: copied to edit). */
+    val onOpenHubItem: (String) -> Unit = {},
+    /** Opens the Quran's reader at a place. */
+    val onOpenQuranAt: (io.github.arcm111.dhikra.data.QuranPlace) -> Unit = {},
+    /** Opens the favourites, and the library, as screens of their own (from the menu). */
+    val onOpenFavourites: () -> Unit = {},
+    val onOpenLibrary: () -> Unit = {},
     /** Opens the qibla compass (the prayer times page, its card turned into the compass). */
     val onOpenQibla: () -> Unit = {},
     /** The progress over a week, month or year (from the days' records), for the progress card. */

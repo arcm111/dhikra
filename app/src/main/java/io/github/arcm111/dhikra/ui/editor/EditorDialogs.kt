@@ -2,7 +2,6 @@ package io.github.arcm111.dhikra.ui.editor
 
 import androidx.compose.material.icons.materialIcon
 import androidx.compose.material.icons.materialPath
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.vector.ImageVector
 import io.github.arcm111.dhikra.ui.components.CompactTextField
@@ -841,32 +840,16 @@ fun ItemEditorDialog(
     }
 }
 
-/** A new step to add, as picked in [StepTypePickerDialog]. */
-internal sealed interface NewStep {
-    /** A step of this kind: its editor opens next. */
-    data class Of(val type: ItemType) : NewStep
-
-    /** A new subsection: a title over steps of its own, which other sections can read too. */
-    data object Subsection : NewStep
-
-    /** One of the library's subsections, read by a new step. */
-    data object ExistingSubsection : NewStep
-}
-
 /**
- * The first move of adding a step: what kind of step — a Quran passage, a hadith, a du'a or a dhikr
- * (a text or a group of texts, chosen next), a task, a heading, a message — or, in a section, a
- * subsection (new, or one of the library's when it has any), each with a line saying what it is.
- * The step's editor then opens on that kind.
+ * The first move of adding a step to a subsection: what kind of step — a Quran passage, a du'a or a
+ * dhikr (a text or a group of texts, chosen next), a task, a heading, a message — each with a line
+ * saying what it is. The step's editor then opens on that kind. (A section finds its steps in its
+ * panel, [StepPanel].)
  */
 @Composable
 internal fun StepTypePickerDialog(
-    onPick: (NewStep) -> Unit,
+    onPick: (ItemType) -> Unit,
     onDismiss: () -> Unit,
-    /** Whether subsections are offered (not inside a subsection: they do not nest). */
-    allowSubsection: Boolean = false,
-    /** Whether the library has subsections to read. */
-    hasSubsections: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     @Composable
@@ -891,18 +874,7 @@ internal fun StepTypePickerDialog(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 StepTypes.forEach { type ->
-                    Row(type.icon, type.colors().accent, stringResource(type.label), stringResource(type.pickDetail)) { onPick(NewStep.Of(type)) }
-                }
-                if (allowSubsection) {
-                    HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                    Row(SubsectionIcon, scheme.primary, stringResource(R.string.type_subsection), stringResource(R.string.pick_subsection_detail)) {
-                        onPick(NewStep.Subsection)
-                    }
-                    if (hasSubsections) {
-                        Row(SubsectionIcon, scheme.secondary, stringResource(R.string.type_existing_subsection), stringResource(R.string.pick_existing_subsection_detail)) {
-                            onPick(NewStep.ExistingSubsection)
-                        }
-                    }
+                    Row(type.icon, type.colors().accent, stringResource(type.label), stringResource(type.pickDetail)) { onPick(type) }
                 }
             }
         },

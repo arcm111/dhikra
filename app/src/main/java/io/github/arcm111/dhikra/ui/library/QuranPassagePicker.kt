@@ -1,5 +1,6 @@
 package io.github.arcm111.dhikra.ui.library
 
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -10,6 +11,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.FlowRow
 import io.github.arcm111.dhikra.ui.components.CompactTextField
 import android.content.res.Resources
@@ -261,73 +263,115 @@ private fun AyahField(label: Int, value: String, error: String?, modifier: Modif
 }
 
 /**
- * A reminder's passage ([passage], whole) on the Quran's card, its start picked in the text itself:
- * the words of its first ayah each tappable, the start ([word]) marked by a gold pointer above it
- * and lit, the words before it faded; then its number and the next ayat. A tap on a word starts
- * the reminder there (the first word: the whole ayah).
+ * A reminder's passage ([passage], whole) on the Quran's card, its start and end picked in the text
+ * itself: the words of its first ayah each tappable, the start ([word]) marked by a gold pointer
+ * above it and lit; the ayat between; the words of its last ayah each tappable too, the end ([end],
+ * 0: the whole ayah) marked the same way. The words left out are faded. Two taps: the first picks
+ * the word it starts at, the second the word it ends at — the first word of the first ayah, or the
+ * last of the last: all of it; a third starts again. The hint says which the next tap picks.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun StartWordPassage(passage: QuranPassage, word: Int, onWord: (Int) -> Unit) {
+fun StartWordPassage(passage: QuranPassage, word: Int, end: Int, onStart: (Int) -> Unit, onEnd: (Int) -> Unit) {
     val colors = ItemType.QURAN.colors()
     val first = passage.ayat.firstOrNull() ?: return
-    val words = remember(first) { Quran.words(first.text) }
-    val rest = passage.ayat.drop(1).take(PREVIEW_AYAT - 1)
-    val restText = remember(passage) { if (rest.isEmpty()) "" else ArabicText.withAyahMarkers(QuranPassage(passage.ref, rest).text) }
+    val last = passage.ayat.last()
+    val single = passage.ayat.size == 1
+    val firstWords = remember(first) { Quran.words(first.text) }
+    val lastWords = remember(last) { Quran.words(last.text) }
+    // Between the two: the ayat in the middle (the first ones only, when they are many).
+    val middle = passage.ayat.drop(1).dropLast(1)
+    val shownMiddle = middle.take(PREVIEW_AYAT - 2)
+    val middleText = remember(passage) {
+        if (shownMiddle.isEmpty()) "" else ArabicText.withAyahMarkers(QuranPassage(passage.ref, shownMiddle).text) +
+            if (shownMiddle.size < middle.size) " …" else ""
+    }
     val readingStyle = ReadingStyles.quran(0.85f)
+    // Whether the next tap picks the end (after the start was picked).
+    var pickingEnd by rememberSaveable { mutableStateOf(false) }
+    val endAt = if (end in 1 until lastWords.size) end else lastWords.size
+
+    @Composable
+    fun Hint(text: Int, active: Boolean = true) = Text(
+        stringResource(text),
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+        color = if (active) colors.accent else colors.ink.copy(alpha = 0.5f),
+    )
+
+    @Composable
+    fun Words(ayah: io.github.arcm111.dhikra.data.Ayah, words: List<String>, isFirst: Boolean, isLast: Boolean) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            words.forEachIndexed { index, text ->
+                val number = index + 1
+                val from = if (isFirst) word else 1
+                val to = if (isLast) endAt else words.size
+                val marked = (isFirst && number == word) || (isLast && end > 0 && number == endAt)
+                val kept = number in from..to
+                // What a tap picks: in one ayah, the start then the end (a word before the start: a
+                // new start); else the first ayah's words the start, the last's the end.
+                val movesEnd = if (single) pickingEnd && number >= word else isLast
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .clip(MaterialTheme.shapes.small)
+                        .background(if (marked) colors.accent.copy(alpha = 0.14f) else Color.Transparent)
+                        .clickable(onClickLabel = text) {
+                            if (movesEnd) {
+                                onEnd(if (number >= words.size) 0 else number)
+                                pickingEnd = false
+                            } else {
+                                onStart(number)
+                                // One ayah: its end picked next, from the ayah's own end till then.
+                                if (single) onEnd(0)
+                                pickingEnd = true
+                            }
+                        }
+                        .padding(horizontal = 3.dp),
+                ) {
+                    // The pointer; the others keep its room, so the line stays even.
+                    Icon(
+                        Icons.Filled.ArrowDropDown,
+                        null,
+                        tint = if (marked) MustardDeep else Color.Transparent,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(text, style = readingStyle, color = if (kept) colors.ink else colors.ink.copy(alpha = 0.28f))
+                }
+            }
+            // The ayah's number, in its rosette's colour.
+            Text(
+                "﴿${uiDigits(ayah.number)}﴾",
+                style = readingStyle,
+                color = colors.accent,
+                modifier = Modifier.align(Alignment.Bottom).padding(horizontal = 3.dp),
+            )
+        }
+    }
+
     Surface(shape = MaterialTheme.shapes.large, color = colors.container, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                stringResource(R.string.reminder_start_word_hint),
-                style = MaterialTheme.typography.labelMedium,
-                color = colors.ink.copy(alpha = 0.7f),
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                words.forEachIndexed { index, text ->
-                    val number = index + 1
-                    val start = number == word
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
-                            .clip(MaterialTheme.shapes.small)
-                            .background(if (start) colors.accent.copy(alpha = 0.14f) else Color.Transparent)
-                            .clickable(onClickLabel = text) { onWord(number) }
-                            .padding(horizontal = 3.dp),
-                    ) {
-                        // The start's pointer; the others keep its room, so the line stays even.
-                        Icon(
-                            Icons.Filled.ArrowDropDown,
-                            null,
-                            tint = if (start) MustardDeep else Color.Transparent,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Text(
-                            text,
-                            style = readingStyle,
-                            color = if (number < word) colors.ink.copy(alpha = 0.28f) else colors.ink,
-                        )
-                    }
+            if (single) {
+                Hint(if (pickingEnd) R.string.reminder_end_word_hint else R.string.reminder_start_word_hint)
+                Words(first, firstWords, isFirst = true, isLast = true)
+            } else {
+                Hint(R.string.reminder_start_word_hint, active = !pickingEnd)
+                Words(first, firstWords, isFirst = true, isLast = false)
+                if (middleText.isNotEmpty()) {
+                    ReaderText(
+                        text = middleText,
+                        style = readingStyle,
+                        colors = colors,
+                        ornamentalAyahMarkers = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
-                // The first ayah's number, in its rosette's colour.
-                Text(
-                    "﴿${uiDigits(first.number)}﴾",
-                    style = readingStyle,
-                    color = colors.accent,
-                    modifier = Modifier.align(Alignment.Bottom).padding(horizontal = 3.dp),
-                )
-            }
-            if (restText.isNotEmpty()) {
-                ReaderText(
-                    text = restText,
-                    style = readingStyle,
-                    colors = colors,
-                    ornamentalAyahMarkers = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                Hint(R.string.reminder_end_word_hint, active = pickingEnd)
+                Words(last, lastWords, isFirst = false, isLast = true)
             }
         }
     }

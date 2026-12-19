@@ -1,5 +1,7 @@
 package io.github.arcm111.dhikra.ui.components
 
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
@@ -146,4 +148,43 @@ private fun Modifier.bottomRim(color: Color): Modifier = drawBehind {
         lineTo(w + half, h - r - 6.dp.toPx())
     }
     drawPath(path, color, style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke))
+}
+
+/** A search on a green header: a light pill of its own (white text and icons), cleared by its ×. */
+@Composable
+fun HeaderSearchField(value: String, hint: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    val white = Color.White
+    androidx.compose.material3.OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        singleLine = true,
+        placeholder = { androidx.compose.material3.Text(hint, maxLines = 1) },
+        leadingIcon = { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.Search, null) },
+        trailingIcon = {
+            if (value.isNotEmpty()) androidx.compose.material3.IconButton(onClick = { onChange("") }) {
+                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Close, androidx.compose.ui.res.stringResource(io.github.arcm111.dhikra.R.string.close))
+            }
+        },
+        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+            focusedTextColor = white,
+            unfocusedTextColor = white,
+            cursorColor = io.github.arcm111.dhikra.ui.theme.MustardLight,
+            focusedContainerColor = white.copy(alpha = 0.16f),
+            unfocusedContainerColor = white.copy(alpha = 0.12f),
+            focusedBorderColor = io.github.arcm111.dhikra.ui.theme.MustardLight.copy(alpha = 0.8f),
+            unfocusedBorderColor = white.copy(alpha = 0.22f),
+            focusedLeadingIconColor = white.copy(alpha = 0.9f),
+            unfocusedLeadingIconColor = white.copy(alpha = 0.75f),
+            focusedTrailingIconColor = white.copy(alpha = 0.9f),
+            unfocusedTrailingIconColor = white.copy(alpha = 0.75f),
+            focusedPlaceholderColor = white.copy(alpha = 0.65f),
+            unfocusedPlaceholderColor = white.copy(alpha = 0.65f),
+            selectionColors = androidx.compose.foundation.text.selection.TextSelectionColors(
+                handleColor = io.github.arcm111.dhikra.ui.theme.MustardLight,
+                backgroundColor = io.github.arcm111.dhikra.ui.theme.MustardLight.copy(alpha = 0.35f),
+            ),
+        ),
+        shape = CircleShape,
+        modifier = modifier.fillMaxWidth(),
+    )
 }

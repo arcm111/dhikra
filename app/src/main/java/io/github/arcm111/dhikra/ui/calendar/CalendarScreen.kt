@@ -1,5 +1,7 @@
 package io.github.arcm111.dhikra.ui.calendar
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.border
 import androidx.compose.animation.togetherWith
 import io.github.arcm111.dhikra.data.EventKind
 import io.github.arcm111.dhikra.data.HijriDate
@@ -331,7 +333,7 @@ private const val CELL_ASPECT = 0.9f
 
 /** A month's days, week by week (six weeks' room). */
 @Composable
-private fun MonthGrid(month: HijriMonth, onDay: (CalendarDay) -> Unit) {
+private fun MonthGrid(month: HijriMonth, onDay: (CalendarDay) -> Unit, selected: Int? = null) {
     Column(Modifier.fillMaxSize().padding(8.dp)) {
         val weeks = month.days.chunked(7)
         (0 until 6).forEach { w ->
@@ -340,7 +342,7 @@ private fun MonthGrid(month: HijriMonth, onDay: (CalendarDay) -> Unit) {
                 (0 until 7).forEach { d ->
                     val day = week?.getOrNull(d)
                     Box(Modifier.weight(1f).aspectRatio(CELL_ASPECT).padding(2.dp), contentAlignment = Alignment.Center) {
-                        if (day != null) DayCell(day, onClick = { onDay(day) })
+                        if (day != null) DayCell(day, onClick = { onDay(day) }, selected = day.hijri == selected)
                     }
                 }
             }
@@ -500,9 +502,20 @@ private fun DaySheet(day: CalendarDay, onDismiss: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val palette = LocalDhikraPalette.current
     androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, containerColor = scheme.surface) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(day.hijriText, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = scheme.primary)
-            Text(day.gregorianText, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+        DayDetails(day, Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp))
+    }
+}
+
+/** A day's dates and what it holds: its occasions (an expected date said so) and recommended fasts. */
+@Composable
+internal fun DayDetails(day: CalendarDay, modifier: Modifier = Modifier, dates: Boolean = true) {
+    val scheme = MaterialTheme.colorScheme
+    val palette = LocalDhikraPalette.current
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (dates) {
+                Text(day.hijriText, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = scheme.primary)
+                Text(day.gregorianText, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+            }
             val occasions = IslamicEvents.occasions(day.events)
             val fasts = day.events.filter { it.kind == EventKind.FAST }
             if (day.expected && occasions.isNotEmpty()) {
@@ -552,6 +565,59 @@ private fun DaySheet(day: CalendarDay, onDismiss: () -> Unit) {
                     }
                 }
             }
+        }
+}
+
+/**
+ * The calendar's month card on its own, for the prayer tab: the month (swiped to another, or
+ * picked from its title), today first selected; a day tapped is selected ([onPick], also told of
+ * today at first). No legend, no month's list: those are the calendar's own page.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun CalendarPicker(timeZone: String?, onPick: (CalendarDay) -> Unit, modifier: Modifier = Modifier) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val zone = remember(timeZone) { TimeZone.getTimeZone(timeZone ?: TimeZone.getDefault().id) }
+    val pager = rememberPagerState(initialPage = TODAY_PAGE) { PAGES }
+    val scope = rememberCoroutineScope()
+    val offsetDays = remember { HijriDate.offsetDays(context) }
+    val showOptional = remember { HijriDate.showOptional(context) }
+    // The day selected: its page and Hijri day (null: today).
+    var selected by rememberSaveable { mutableStateOf<Pair<Int, Int>?>(null) }
+    var picking by rememberSaveable { mutableStateOf<Int?>(null) }
+    picking?.let { page ->
+        MonthPickerDialog(
+            offset = page - TODAY_PAGE,
+            zone = zone,
+            offsetDays = offsetDays,
+            onPick = { offset ->
+                picking = null
+                scope.launch { pager.scrollToPage((TODAY_PAGE + offset).coerceIn(0, PAGES - 1)) }
+            },
+            onDismiss = { picking = null },
+        )
+    }
+    val todayMonth = remember(zone, offsetDays, showOptional) { hijriMonth(0, zone, offsetDays, showOptional) }
+    val todayHijri = remember(todayMonth) { todayMonth.days.firstOrNull { it?.today == true }?.hijri }
+    val latestPick by androidx.compose.runtime.rememberUpdatedState(onPick)
+    LaunchedEffect(selected, zone, offsetDays, showOptional) {
+        val (page, hijri) = selected ?: (TODAY_PAGE to (todayHijri ?: return@LaunchedEffect))
+        val month = if (page == TODAY_PAGE) todayMonth else hijriMonth(page - TODAY_PAGE, zone, offsetDays, showOptional)
+        month.days.firstOrNull { it?.hijri == hijri }?.let(latestPick)
+    }
+    val shown = pager.currentPage
+    val month = remember(shown, zone, offsetDays, showOptional) { hijriMonth(shown - TODAY_PAGE, zone, offsetDays, showOptional) }
+    MonthFrame(
+        month = month,
+        page = shown,
+        onPickMonth = { picking = shown },
+        onStep = { by -> scope.launch { pager.animateScrollToPage((shown + by).coerceIn(0, PAGES - 1)) } },
+        modifier = modifier,
+    ) { gridHeight ->
+        HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth().height(gridHeight), beyondViewportPageCount = 1) { page ->
+            val pageMonth = remember(page, zone, offsetDays, showOptional) { hijriMonth(page - TODAY_PAGE, zone, offsetDays, showOptional) }
+            val selectedHere = selected?.takeIf { it.first == page }?.second ?: todayHijri.takeIf { selected == null && page == TODAY_PAGE }
+            MonthGrid(pageMonth, onDay = { day -> selected = page to day.hijri }, selected = selectedHere)
         }
     }
 }
@@ -677,7 +743,7 @@ private fun MonthPickerDialog(offset: Int, zone: TimeZone, offsetDays: Int, onPi
  * dashed gold edge, and a recommended fast a small green dot. Tapped, it says what it holds.
  */
 @Composable
-private fun DayCell(day: CalendarDay, onClick: () -> Unit) {
+private fun DayCell(day: CalendarDay, onClick: () -> Unit, selected: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
     val palette = LocalDhikraPalette.current
     val spoken = day.description
@@ -692,6 +758,7 @@ private fun DayCell(day: CalendarDay, onClick: () -> Unit) {
         Modifier
             .fillMaxSize()
             .clip(RoundedCornerShape(10.dp))
+            .then(if (selected) Modifier.border(2.dp, scheme.primary, RoundedCornerShape(10.dp)) else Modifier)
             .background(
                 when {
                     day.today -> gold
@@ -762,7 +829,7 @@ private fun DayCell(day: CalendarDay, onClick: () -> Unit) {
     }
 }
 
-private data class CalendarDay(
+internal data class CalendarDay(
     val hijri: Int,
     val gregorian: Int,
     val today: Boolean,

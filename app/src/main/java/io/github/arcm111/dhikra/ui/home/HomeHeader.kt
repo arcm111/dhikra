@@ -285,6 +285,8 @@ internal fun ProgramSwitcher(
     active: Program,
     onSelect: (String) -> Unit,
     onCreate: () -> Unit,
+    /** About how many minutes a day of a program takes, under its name in the list. */
+    minutesOf: (Program) -> Int = { 0 },
 ) {
     var open by remember { mutableStateOf(false) }
     val defaultName = stringResource(R.string.default_program_name)
@@ -308,8 +310,20 @@ internal fun ProgramSwitcher(
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             programs.forEach { program ->
                 val current = program.id == active.id
+                val minutes = remember(program) { minutesOf(program) }
                 DropdownMenuItem(
-                    text = { Text(program.name.ifBlank { defaultName }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    text = {
+                        Column(Modifier.padding(vertical = 4.dp)) {
+                            Text(program.name.ifBlank { defaultName }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (minutes > 0) {
+                                Text(
+                                    androidx.compose.ui.res.pluralStringResource(R.plurals.program_minutes, minutes, uiDigits(minutes)),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    },
                     leadingIcon = {
                         if (current) Icon(Icons.Filled.Check, contentDescription = null)
                         else Spacer(Modifier.size(24.dp))
@@ -361,11 +375,11 @@ internal fun OverflowMenu(
                 entry(R.string.action_edit, { Icon(Icons.Outlined.Edit, null) }, editProgram ?: actions.onEdit)
             }
             dayToggle?.let { (label, onClick) -> entry(label, { Icon(TodayIcon, null) }, onClick) }
-            entry(R.string.prayer_times, { Icon(PrayerIcon, null) }, actions.onOpenPrayerTimes)
-            entry(R.string.quran_title, { Icon(io.github.arcm111.dhikra.ui.components.QuranIcon, null) }, actions.onOpenQuran)
             entry(R.string.adhkar_title, { Icon(io.github.arcm111.dhikra.ui.components.BeadsIcon, null) }, actions.onOpenAdhkar)
             entry(R.string.guide_title, { Icon(io.github.arcm111.dhikra.ui.components.DropIcon, null) }, actions.onOpenGuide)
-            entry(R.string.calendar_title, { Icon(TodayIcon, null) }, actions.onOpenCalendar)
+            // The favourites and the library (the collections, the prayer times, the Quran and the calendar are in the bar).
+            entry(R.string.favourites_title, { Icon(io.github.arcm111.dhikra.ui.components.FavouriteIcon, null) }, actions.onOpenFavourites)
+            entry(R.string.library, { Icon(io.github.arcm111.dhikra.ui.components.LibraryIcon, null) }, actions.onOpenLibrary)
             // The program followed, as a Dhikra file for another phone.
             entry(R.string.share_program, { Icon(Icons.Outlined.Share, null) }, actions.onShareProgram)
             HorizontalDivider()

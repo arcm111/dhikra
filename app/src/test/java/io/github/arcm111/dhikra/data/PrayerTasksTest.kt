@@ -28,6 +28,14 @@ class PrayerTasksTest {
     }
 
     @Test
+    fun theSectionBeforeThePrayer_isNotIt_unlessItNamesIt() {
+        val qiyam = section("qiyam", null, task("witr", "صلاة الوتر")).copy(anchor = SectionAnchor(Prayer.FAJR, -60))
+        assertEquals(emptyList<PrayerTask>(), prayerTasks(listOf(qiyam), Prayer.FAJR))
+        val named = qiyam.copy(items = qiyam.items + task("fajr", "صلاة الفجر"))
+        assertEquals(listOf("fajr"), prayerTasks(listOf(named), Prayer.FAJR).map { it.step.id })
+    }
+
+    @Test
     fun noTasks_nothing() {
         assertEquals(emptyList<PrayerTask>(), prayerTasks(listOf(section("isha", Prayer.ISHA)), Prayer.ISHA))
         assertEquals(emptyList<PrayerTask>(), prayerTasks(listOf(section("duha", Prayer.SUNRISE, task("d", "صلاة الضحى"))), Prayer.SUNRISE))

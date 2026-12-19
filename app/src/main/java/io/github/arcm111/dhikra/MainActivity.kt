@@ -32,6 +32,12 @@ class MainActivity : ComponentActivity() {
         io.github.arcm111.dhikra.ui.counter.LockScreenCounter.touched()
     }
 
+    /** Leaving for another app: a counter open on the whole screen goes on floating. */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        io.github.arcm111.dhikra.overlay.AutoFloat.leaving(this)
+    }
+
     override fun onResume() {
         super.onResume()
         // Reminders tapped or cleared meanwhile: the group's summary only while two or more show.
@@ -57,6 +63,7 @@ class MainActivity : ComponentActivity() {
     /** Back in front: what a home-screen widget counted meanwhile is read again, and the widgets redrawn. */
     override fun onStart() {
         super.onStart()
+        io.github.arcm111.dhikra.overlay.AutoFloat.returned(this)
         viewModel.reloadFromStorage()
         Widgets.refresh(this)
     }

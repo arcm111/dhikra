@@ -1,10 +1,12 @@
 package io.github.arcm111.dhikra.data
 
 /**
- * The app's built-in program, the starter «الأذكار اليومية» ([STARTER_ID]) followed on first launch,
- * with its library: the morning and evening adhkar (from the open dataset
+ * The app's built-in programs, three levels by how long a day takes (see [ProgramDuration]), each
+ * adding to the one before: the beginner's ([BEGINNER_ID], followed on first launch) after the five
+ * prayers; the intermediate ([STARTER_ID]) the morning, evening and sleep adhkar too; the advanced
+ * ([ADVANCED_ID]) Duha, thanks, a Quran wird and the night prayer too. With their library: the morning and evening adhkar (from the open dataset
  * Morning-And-Evening-Adhkar-DB, MIT), the adhkar after each prayer and before sleep, as single texts
- * and as groups of texts read one after the other. The program only references its texts, and the
+ * and as groups of texts read one after the other. The programs only reference their texts, and the
  * Quran passages are themselves references to their ayat: their text comes from the bundled Quran
  * text.
  *
@@ -18,7 +20,7 @@ object DefaultProgram {
      * Version of this default content. On the next launch after data seeded from an older version,
      * the built-in programs are replaced by these (and added if missing), see [ProgramRepository.load].
      */
-    const val VERSION = 9
+    const val VERSION = 10
 
     /**
      * Id of the program of older versions: «برنامج المرحلة الثانية», built in up to version 8 (now
@@ -27,8 +29,14 @@ object DefaultProgram {
      */
     const val PROGRAM_ID = "default"
 
-    /** Id of the starter program «الأذكار اليومية»: the one a first launch follows. */
+    /** Id of the beginner's program: the one a first launch follows. */
+    const val BEGINNER_ID = "beginner"
+
+    /** Id of the intermediate program: «الأذكار اليومية», the only one built in up to version 9. */
     const val STARTER_ID = "starter"
+
+    /** Id of the advanced program. */
+    const val ADVANCED_ID = "advanced"
 
     private const val RESOURCE = "/default_program.json"
 
@@ -46,19 +54,20 @@ object DefaultProgram {
      */
     val reminderIds: List<String> by lazy { builtIn.library.reminders.map { it.id } }
 
-    /** The built-in program with its library, followed: what a first launch starts with. */
+    /** The built-in programs with their library, the beginner's followed: what a first launch starts with. */
     fun store(): ProgramStore = builtIn
 
-    /** The built-in programs (the starter alone). */
+    /** The built-in programs, the shortest first. */
     fun programs(): List<Program> = builtIn.programs
 
     /** The built-in program [id], if there is one. */
     fun program(id: String): Program? = builtIn.programs.firstOrNull { it.id == id }
 
-    /** The program a first launch follows (the starter) with the library. */
+    /** The program a first launch follows (the beginner's) with the library. */
     fun bundle(): ProgramBundle = builtIn.bundle
 
     fun library(): Library = builtIn.library
 
-    fun create(): Program = builtIn.active
+    /** The program put in place of one of the user's own when the default is restored: the intermediate. */
+    fun create(): Program = checkNotNull(program(STARTER_ID))
 }

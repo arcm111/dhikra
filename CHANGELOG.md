@@ -2,6 +2,31 @@
 
 All notable changes to Dhikra. Versions follow the app's `versionName` (`versionCode` in brackets).
 
+## Unreleased
+
+### New
+
+- **Follow a recitation.** Play a recitation in your browser or another app and tap the sound waves
+  in the Quran: the surah opens where it is being recited, its ayah lit and in it the word being
+  said, and the pages turn with it, on to the next surah. Turn a page yourself and it waits for you to go back. The recognition runs on
+  the phone: only other apps' sound is heard, and nothing is saved or sent. Needs Android 10, and an
+  app that lets its sound be heard. Listen to all apps, or only to the one you choose: tap its name in
+  the strip while listening to change it.
+
+- **Build a section by drag and drop.** A new section starts empty: tap + and a list opens under it,
+  with one search over your library, Hisn al-Muslim and whole surahs. Tap + to add, or hold an item
+  and drag it to its place. Tap several to gather them in a basket: set one count for all or one for
+  each, group them under a title, and add or drag them in together. Sections you already have are
+  edited the same way.
+- **The counter follows you.** Leave the app while counting and the counter goes on floating over
+  your other apps, then gives way to the full screen when you come back. It needs the permission to
+  show over other apps, and can be turned off in Settings.
+
+### Changed
+
+- **Collections.** Your favourites are now the first of the sections, and the row of texts opened last
+  is gone.
+
 ## 1.2 (3) — 2026-12-06
 
 ### New

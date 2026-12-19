@@ -35,6 +35,18 @@ class GuideTest {
     }
 
     @Test
+    fun everyStepFigureIsADrawingThatParses() {
+        val used = guide.sections.values.flatMap { it.steps }.mapNotNull { it.figure }
+        assertTrue("the prayer and wudu steps have drawings", used.size >= 30)
+        used.forEach { assertNotNull("drawing $it", io.github.arcm111.dhikra.ui.guide.GuideFigures[it]) }
+        io.github.arcm111.dhikra.ui.guide.GuideFigures.forEach { (name, figure) ->
+            figure.groups.flatMap { it.parts }.filterIsInstance<io.github.arcm111.dhikra.ui.guide.Bone>().forEach {
+                assertTrue("$name: ${it.path}", androidx.compose.ui.graphics.vector.PathParser().parsePathString(it.path).toNodes().isNotEmpty())
+            }
+        }
+    }
+
+    @Test
     fun parsesTheBundledGuide() {
         assertTrue(guide.topics.isNotEmpty())
         val wudu = guide.topics.first { it.id == "wudu" }

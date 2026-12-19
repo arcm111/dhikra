@@ -214,6 +214,16 @@ val BookmarksIcon: ImageVector = lineIcon(
     "M5.5,16.5v-12a1,1 0 0 1 1,-1h8.5",
 )
 
+/** A sound's waves: listening to the recitation another app plays. */
+val ListenIcon: ImageVector = lineIcon(
+    "DhikraListen",
+    "M4,10v4",
+    "M8,7v10",
+    "M12,4v16",
+    "M16,7v10",
+    "M20,10v4",
+)
+
 /** An index's lines: the surahs' list. */
 val IndexIcon: ImageVector = lineIcon(
     "DhikraIndex",
@@ -496,3 +506,47 @@ val SectionIconChoices: List<Pair<String, ImageVector>> = listOf(
     "🕋" to KaabaIcon,
     "✅" to CheckCircleIcon,
 )
+
+/** A globe: its rim, a meridian, the equator and two parallels — another place in the world. */
+val GlobeIcon: ImageVector = run {
+    val builder = ImageVector.Builder(
+        name = "DhikraGlobe",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    )
+    val ink = SolidColor(Color.Black)
+    builder.addPath(
+        pathData = addPathNodes("M12,2.8a9.2,9.2 0 1 1 -0.01,0z"),
+        fill = null, stroke = ink, strokeLineWidth = 1.7f, strokeLineJoin = StrokeJoin.Round,
+    )
+    builder.addPath(
+        pathData = addPathNodes("M12,2.8C8.4,5.8 8.4,18.2 12,21.2C15.6,18.2 15.6,5.8 12,2.8z"),
+        fill = null, stroke = ink, strokeLineWidth = 1.4f, strokeLineJoin = StrokeJoin.Round,
+    )
+    builder.addPath(pathData = addPathNodes("M2.8,12H21.2"), fill = null, stroke = ink, strokeLineWidth = 1.4f)
+    builder.addPath(pathData = addPathNodes("M4.3,7.6H19.7M4.3,16.4H19.7"), fill = null, stroke = ink, strokeLineWidth = 1.2f)
+    builder.build()
+}
+
+/** A road running away from the eye: its two edges closing in, and its middle line in dashes — aligning on the streets. */
+val StreetIcon: ImageVector = run {
+    val builder = ImageVector.Builder(
+        name = "DhikraStreet",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    )
+    val ink = SolidColor(Color.Black)
+    builder.addPath(
+        pathData = addPathNodes("M4.5,21.5L9.6,2.5M19.5,21.5L14.4,2.5"),
+        fill = null, stroke = ink, strokeLineWidth = 1.9f, strokeLineCap = StrokeCap.Round,
+    )
+    builder.addPath(
+        pathData = addPathNodes("M12,3.5V6M12,9V12.5M12,15.8V20.5"),
+        fill = null, stroke = ink, strokeLineWidth = 1.7f, strokeLineCap = StrokeCap.Round,
+    )
+    builder.build()
+}

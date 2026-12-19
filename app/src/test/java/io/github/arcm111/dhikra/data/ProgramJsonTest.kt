@@ -26,22 +26,23 @@ class ProgramJsonTest {
     }
 
     @Test
-    fun defaultProgram_referencesOnlyLibraryTextsAndGroups() {
-        val bundle = DefaultProgram.bundle()
-        val contentSteps = bundle.program.sections.flatMap { it.items }.filter { it.type.isContent }
-        assertTrue(contentSteps.isNotEmpty())
+    fun defaultPrograms_referenceOnlyLibraryTextsAndGroups() {
+        val library = DefaultProgram.library()
+        val subsections = library.blocks.flatMap { it.items }
+        val contentSteps = (DefaultProgram.programs().flatMap { it.sections }.flatMap { it.items } + subsections).filter { it.type.isContent }
         assertTrue(contentSteps.any { it.isGroup } && contentSteps.any { !it.isGroup })
         assertTrue(
             contentSteps.all { step ->
-                if (step.isGroup) bundle.library.group(step.groupId)?.type == step.type
-                else bundle.library.entry(step.entryId)?.type == step.type
+                if (step.isGroup) library.group(step.groupId)?.type == step.type
+                else library.entry(step.entryId)?.type == step.type
             }
         )
         // Every step still resolves to a text (or a group of texts) once displayed — a subsection's
         // step to its title and steps.
-        val shown = bundle.program.resolvedWith(bundle.library)
-        bundle.program.sections.zip(shown.sections).forEach { (section, withTexts) ->
-            assertEquals(section.title, section.shownCount(bundle.library), withTexts.items.size)
+        DefaultProgram.programs().forEach { program ->
+            program.sections.zip(program.resolvedWith(library).sections).forEach { (section, withTexts) ->
+                assertEquals(section.title, section.shownCount(library), withTexts.items.size)
+            }
         }
     }
 
@@ -118,7 +119,7 @@ class ProgramJsonTest {
         assertTrue(library.filter { it.getString("type") != "quran" }.all { it.has("text") && !it.has("quran") })
 
         // Read back, the passages are references again: their text comes from the Quran text.
-        assertEquals(DefaultProgram.bundle(), ProgramJson.decode(json).withProgramId(DefaultProgram.STARTER_ID))
+        assertEquals(DefaultProgram.bundle(), ProgramJson.decode(json).withProgramId(DefaultProgram.BEGINNER_ID))
     }
 
     @Test
@@ -197,7 +198,7 @@ class ProgramJsonTest {
 
     @Test
     fun resolve_dropsStepsWhoseEntryWasDeleted() {
-        val bundle = DefaultProgram.bundle()
+        val bundle = ProgramBundle(DefaultProgram.create(), DefaultProgram.library())
         // Read on its own (in the sessions' opening subsection) and in the group of the three Quls.
         assertTrue(bundle.program.reads("al_ikhlas", bundle.library))
         assertTrue(bundle.library.groupsWith("al_ikhlas").isNotEmpty())

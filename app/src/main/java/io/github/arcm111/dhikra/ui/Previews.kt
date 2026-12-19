@@ -83,10 +83,10 @@ private val previewQuran = QuranSource { ref ->
 }
 
 /**
- * The built-in program, with a preview-only section for the kinds of step it doesn't have: a task,
+ * The intermediate built-in program, with a preview-only section for the kinds of step it doesn't have: a task,
  * and a Quran passage whose text the previews carry (the first ten ayat of al-Kahf).
  */
-private val sample = DefaultProgram.bundle().let { bundle ->
+private val sample = ProgramBundle(DefaultProgram.create(), DefaultProgram.library()).let { bundle ->
     val kahf = LibraryEntry(id = "kahf_1_10", type = ItemType.QURAN, title = "سورة الكهف", text = "", quran = QuranRef(18, 1, 10))
     val extra = ProgramSection(
         id = "preview_extra",

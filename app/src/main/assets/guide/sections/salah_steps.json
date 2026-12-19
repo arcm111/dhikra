@@ -10,6 +10,7 @@
       "text_ar": "يستقبل القبلة وينوي الصلاة.",
       "ruling": "shart",
       "status": "reviewed",
+      "figure": "salah.standing",
       "link": "qibla",
       "variants": [],
       "evidence": [
@@ -37,6 +38,7 @@
       "text_ar": "يكبّر تكبيرة الإحرام رافعًا يديه.",
       "ruling": "rukn",
       "status": "reviewed",
+      "figure": "salah.takbir",
       "variants": [
         {
           "id": "salah_steps.02.a",
@@ -84,6 +86,7 @@
       "text_ar": "يضع يده اليمنى على اليسرى.",
       "ruling": "sunnah",
       "status": "reviewed",
+      "figure": "salah.qiyam",
       "variants": [],
       "evidence": [
         {
@@ -102,6 +105,7 @@
       "text_ar": "يستفتح بأحد أدعية الاستفتاح.",
       "ruling": "sunnah",
       "status": "reviewed",
+      "figure": "salah.qiyam",
       "variants": [
         {
           "id": "salah_steps.04.a",
@@ -182,6 +186,7 @@
       "text_ar": "يستعيذ بالله من الشيطان الرجيم.",
       "ruling": "sunnah",
       "status": "reviewed",
+      "figure": "salah.qiyam",
       "variants": [],
       "evidence": [
         {
@@ -197,6 +202,7 @@
       "text_ar": "يقرأ الفاتحة.",
       "ruling": "rukn",
       "status": "reviewed",
+      "figure": "salah.qiyam",
       "variants": [],
       "evidence": [
         {
@@ -216,6 +222,7 @@
       "text_ar": "يقول «آمين» بعدها.",
       "ruling": "sunnah",
       "status": "reviewed",
+      "figure": "salah.qiyam",
       "variants": [],
       "evidence": [
         {
@@ -234,6 +241,7 @@
       "text_ar": "يقرأ ما تيسّر من القرآن في الركعتين الأوليين.",
       "ruling": "sunnah",
       "status": "reviewed",
+      "figure": "salah.qiyam",
       "variants": [],
       "evidence": [
         {
@@ -252,6 +260,7 @@
       "text_ar": "يركع مكبّرًا رافعًا يديه.",
       "ruling": "wajib",
       "status": "reviewed",
+      "figure": "salah.ruku",
       "variants": [],
       "evidence": [
         {
@@ -271,6 +280,7 @@
       "text_ar": "يضع يديه على ركبتيه ويسوّي ظهره.",
       "ruling": "sunnah",
       "status": "reviewed",
+      "figure": "salah.ruku",
       "variants": [],
       "evidence": [
         {
@@ -297,6 +307,7 @@
       "text_ar": "يسبّح في ركوعه.",
       "ruling": "wajib",
       "status": "reviewed",
+      "figure": "salah.ruku",
       "variants": [
         {
           "id": "salah_steps.11.a",
@@ -362,6 +373,7 @@
       "text_ar": "يرفع رأسه قائلًا «سمع الله لمن حمده» رافعًا يديه.",
       "ruling": "wajib",
       "status": "reviewed",
+      "figure": "salah.itidal",
       "variants": [],
       "evidence": [
         {
@@ -380,6 +392,7 @@
       "text_ar": "يحمد الله قائمًا.",
       "ruling": "wajib",
       "status": "reviewed",
+      "figure": "salah.itidal",
       "variants": [
         {
           "id": "salah_steps.13.a",
@@ -444,6 +457,7 @@
       "text_ar": "يسجد مكبّرًا على أعضائه السبعة.",
       "ruling": "rukn",
       "status": "reviewed",
+      "figure": "salah.sujud",
       "variants": [],
       "evidence": [
         {
@@ -462,6 +476,7 @@
       "text_ar": "يجافي عضديه عن جنبيه.",
       "ruling": "sunnah",
       "status": "reviewed",
+      "figure": "salah.sujud",
       "variants": [],
       "evidence": [
         {
@@ -480,6 +495,7 @@
       "text_ar": "يسبّح في سجوده.",
       "ruling": "wajib",
       "status": "reviewed",
+      "figure": "salah.sujud",
       "variants": [
         {
           "id": "salah_steps.16.a",
@@ -530,6 +546,7 @@
       "text_ar": "يرفع مكبّرًا ويجلس بين السجدتين ويدعو.",
       "ruling": "rukn",
       "status": "reviewed",
+      "figure": "salah.jalsa",
       "variants": [],
       "evidence": [
         {
@@ -557,6 +574,7 @@
       "text_ar": "يسجد السجدة الثانية كالأولى.",
       "ruling": "rukn",
       "status": "reviewed",
+      "figure": "salah.sujud",
       "variants": [],
       "evidence": [
         {
@@ -575,6 +593,7 @@
       "text_ar": "ينهض إلى الركعة الثانية ويصلّيها كالأولى.",
       "ruling": "rukn",
       "status": "reviewed",
+      "figure": "salah.qiyam",
       "variants": [],
       "evidence": [
         {
@@ -602,6 +621,7 @@
       "text_ar": "يجلس للتشهد ويشير بسبابته.",
       "ruling": "wajib",
       "status": "reviewed",
+      "figure": "salah.tashahhud",
       "variants": [],
       "evidence": [
         {
@@ -620,6 +640,7 @@
       "text_ar": "يقرأ التشهد.",
       "ruling": "wajib",
       "status": "reviewed",
+      "figure": "salah.tashahhud",
       "variants": [
         {
           "id": "salah_steps.21.a",
@@ -704,6 +725,7 @@
       "text_ar": "في الثلاثية والرباعية: يقوم بعد التشهد الأول مكبّرًا رافعًا يديه، ويقتصر على الفاتحة.",
       "ruling": "sunnah",
       "status": "reviewed",
+      "figure": "salah.takbir",
       "variants": [],
       "evidence": [
         {
@@ -730,6 +752,7 @@
       "text_ar": "يجلس للتشهد الأخير متورّكًا في الصلاة ذات التشهدين.",
       "ruling": "sunnah",
       "status": "reviewed",
+      "figure": "salah.tashahhud",
       "variants": [],
       "evidence": [
         {
@@ -748,6 +771,7 @@
       "text_ar": "يصلّي على النبي ﷺ بعد التشهد الأخير.",
       "ruling": null,
       "status": "reviewed",
+      "figure": "salah.tashahhud",
       "variants": [
         {
           "id": "salah_steps.24.a",
@@ -814,6 +838,7 @@
       "text_ar": "يستعيذ بالله من أربع قبل السلام، ويدعو بما شاء.",
       "ruling": "sunnah",
       "status": "reviewed",
+      "figure": "salah.tashahhud",
       "variants": [
         {
           "id": "salah_steps.25.a",
@@ -857,6 +882,7 @@
       "text_ar": "يسلّم عن يمينه ثم عن يساره.",
       "ruling": "rukn",
       "status": "reviewed",
+      "figure": "salah.taslim",
       "variants": [],
       "evidence": [
         {

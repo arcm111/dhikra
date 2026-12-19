@@ -39,6 +39,10 @@ with «بلا دليل بعد»; the release build does not wait for them. `Guid
   its steps in the reader with the bead counter (each to its `repeat`), counts kept only meanwhile.
 - `"table": "prayers" | "rawatib"` shows `rawatib.json` above a section's steps.
 - A step's `"link": "qibla"` adds a button to the qibla compass.
+- A step's `"figure": "salah.ruku"` shows that drawing (faceless outline figures on a dark panel):
+  large in the step-by-step mode, small on its card. The drawings are in
+  `app/src/main/java/.../ui/guide/GuideFigures.kt` (bones as SVG paths in a 120×120 box);
+  `validate_content.py` fails on a name it doesn't have.
 - Several `"show": true` excerpts of one step are shown joined (a text cut by an aside).
 - Quran evidence is `{ "type": "quran", "verse_key": "5:6" }`; its text comes from the app's
   `quran.db` (Tanzil). Excerpts are matched against the Uthmani spelling without marks (e.g.

@@ -3,13 +3,14 @@ package io.github.arcm111.dhikra.data
 /**
  * A passage of the Quran: ayat [from] to [to] of surah [sura], numbered like the Madinah mushaf
  * (Hafs, Kufan count) of the bundled Tanzil text, from the [word]th word of ayah [from] (1: the
- * whole ayah). A passage stays within one surah: texts spanning several surahs are a
+ * whole ayah) to the [end]th word of ayah [to] (0: the whole ayah). A passage stays within one surah: texts spanning several surahs are a
  * [LibraryGroup] of passages.
  */
-data class QuranRef(val sura: Int, val from: Int, val to: Int = from, val word: Int = 1) {
+data class QuranRef(val sura: Int, val from: Int, val to: Int = from, val word: Int = 1, val end: Int = 0) {
 
     val isValid: Boolean
-        get() = sura in 1..Quran.SURAH_COUNT && from >= 1 && to >= from && to <= Quran.ayahCount(sura) && word >= 1
+        get() = sura in 1..Quran.SURAH_COUNT && from >= 1 && to >= from && to <= Quran.ayahCount(sura) && word >= 1 &&
+            end >= 0 && (end == 0 || from != to || end >= word)
 
     val ayahCount: Int get() = to - from + 1
 
@@ -19,26 +20,31 @@ data class QuranRef(val sura: Int, val from: Int, val to: Int = from, val word: 
      */
     val opensWithBasmala: Boolean get() = from == 1 && word == 1 && sura != 1 && sura != 9
 
-    /** The passage from the start of its first ayah. */
-    val whole: QuranRef get() = copy(word = 1)
+    /** The passage from the start of its first ayah to the end of its last. */
+    val whole: QuranRef get() = copy(word = 1, end = 0)
 
     /**
-     * "2:255" or "3:190-200", and "2:255@5" or "2:255@5-257" from a word inside the first ayah:
-     * the form stored in program files.
+     * "2:255" or "3:190-200", "2:255@5" or "2:255@5-257" from a word inside the first ayah, and
+     * "2:255-255@8" or "2:255@5-257@8" to a word inside the last: the form stored in program files.
      */
     override fun toString(): String {
         val start = if (word > 1) "$from@$word" else "$from"
-        return if (from == to) "$sura:$start" else "$sura:$start-$to"
+        return when {
+            end > 0 -> "$sura:$start-$to@$end"
+            from == to -> "$sura:$start"
+            else -> "$sura:$start-$to"
+        }
     }
 
     companion object {
-        private val pattern = Regex("""^\s*(\d{1,3})\s*:\s*(\d{1,3})\s*(?:@\s*(\d{1,3})\s*)?(?:-\s*(\d{1,3})\s*)?$""")
+        private val pattern = Regex("""^\s*(\d{1,3})\s*:\s*(\d{1,3})\s*(?:@\s*(\d{1,3})\s*)?(?:-\s*(\d{1,3})\s*(?:@\s*(\d{1,3})\s*)?)?$""")
 
-        /** Parses "2:255", "3:190-200" or "2:255@5-257" (Latin or Arabic digits); null when malformed or out of range. */
+        /** Parses "2:255", "3:190-200", "2:255@5-257" or "2:255@5-257@8" (Latin or Arabic digits); null when malformed or out of range. */
         fun parse(value: String): QuranRef? {
             val match = pattern.find(ArabicText.toLatinDigits(value)) ?: return null
-            val (sura, from, word, to) = match.destructured
-            return QuranRef(sura.toInt(), from.toInt(), to.ifEmpty { from }.toInt(), word.ifEmpty { "1" }.toInt()).takeIf { it.isValid }
+            val (sura, from, word, to, end) = match.destructured
+            return QuranRef(sura.toInt(), from.toInt(), to.ifEmpty { from }.toInt(), word.ifEmpty { "1" }.toInt(), end.ifEmpty { "0" }.toInt())
+                .takeIf { it.isValid }
         }
     }
 }
@@ -108,7 +114,9 @@ object Quran {
             val number = ref.from + index
             // The basmala of a surah's first ayah is not part of it (left out whether or not the passage starts there).
             val own = if (number == 1 && ref.sura != 1 && ref.sura != 9) withoutBasmala(text) else text
-            Ayah(number, if (index == 0 && ref.word > 1) fromWord(own, ref.word) else own)
+            val first = if (index == 0) ref.word else 1
+            val last = if (index == texts.lastIndex) ref.end else 0
+            Ayah(number, if (first > 1 || last > 0) wordRange(own, first, last) else own)
         }
         return QuranPassage(ref, ayat)
     }
@@ -127,10 +135,18 @@ object Quran {
     }
 
     /** [text] from its [word]th word (1: all of it); all of it when it has fewer words. */
-    fun fromWord(text: String, word: Int): String {
+    fun fromWord(text: String, word: Int): String = wordRange(text, word, 0)
+
+    /**
+     * [text] from its [first]th word to its [last]th (0, or past its words: to its end); from its
+     * start when [first] is not one of its words.
+     */
+    fun wordRange(text: String, first: Int, last: Int): String {
         val words = words(text)
-        if (word <= 1 || word > words.size) return text
-        return words.drop(word - 1).joinToString(" ")
+        val start = if (first in 2..words.size) first else 1
+        val end = if (last in start until words.size) last else words.size
+        if (start == 1 && end == words.size) return text
+        return words.subList(start - 1, end).joinToString(" ")
     }
 
     /**

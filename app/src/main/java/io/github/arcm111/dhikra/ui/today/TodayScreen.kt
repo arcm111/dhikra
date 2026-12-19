@@ -1,5 +1,11 @@
 package io.github.arcm111.dhikra.ui.today
 
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.RowScope
 import io.github.arcm111.dhikra.ui.components.TaskIcon
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Edit
@@ -302,9 +308,13 @@ private fun DayView(
     val daysBack = remember(zone, state.day, clockMinutes) { daysSince(state.day, zone) }
     val hijriOffset = io.github.arcm111.dhikra.data.HijriDate.offsetDays(androidx.compose.ui.platform.LocalContext.current)
     val dateLine = remember(zone, state.day, daysBack, hijriOffset) { todayDates(zone, daysBack, hijriOffset).toList().filter { it.isNotEmpty() }.joinToString("  ·  ") }
-    // The day view's three tabs, also swiped between: the day, the program's sections, the library.
-    val pager = rememberPagerState { DayTab.entries.size }
-    // The program's tab: the program (to see, or to edit), or the day as one timeline.
+    // The main view's tabs, chosen in the bar at the bottom; the counters' panel unfolding from its middle.
+    var tab by rememberSaveable { mutableStateOf(MainTab.Program) }
+    var countersOpen by rememberSaveable { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = countersOpen || tab != MainTab.Program) {
+        if (countersOpen) countersOpen = false else tab = MainTab.Program
+    }
+    // The program's tab: the program (to see, or to edit).
     var planEditing by rememberSaveable { mutableStateOf(false) }
     // The program and its library as they were when editing began: put back if it is cancelled.
     var beforeEditing by remember { mutableStateOf<io.github.arcm111.dhikra.data.ProgramBundle?>(null) }
@@ -312,59 +322,69 @@ private fun DayView(
         beforeEditing = state.store.bundle
         planEditing = true
     }
-    val scope = rememberCoroutineScope()
-    // Each tab's list (its scroll position kept while another tab is shown).
-    val listStates = DayTab.entries.associateWith { rememberLazyListState() }
+    val programList = rememberLazyListState()
+    // Every tab's header the main view's green, a shade darker than the other screens'; the menu in each.
+    val headerPalette = LocalDhikraPalette.current
+    val headerColors = lerp(headerPalette.headerStart, Color.Black, 0.2f) to lerp(headerPalette.headerEnd, Color.Black, 0.2f)
+    val menu: @Composable () -> Unit = {
+        OverflowMenu(actions, editProgram = { tab = MainTab.Program; startEditing() })
+    }
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
-            // The main view's header a shade darker than the other screens', under its prayer card.
-            val headerPalette = LocalDhikraPalette.current
-            DhikraHeader(
-                bottomPadding = 10.dp,
-                colors = lerp(headerPalette.headerStart, Color.Black, 0.2f) to lerp(headerPalette.headerEnd, Color.Black, 0.2f),
-            ) {
-                TopAppBar(
-                    title = {
-                        // The program followed (tap to switch or start another), and today's date.
-                        Column {
-                            ProgramSwitcher(
-                                programs = state.programs,
-                                active = state.program,
-                                onSelect = actions.onSelectProgram,
-                                onCreate = actions.onCreateProgram,
-                            )
-                            // Today's date.
-                            if (dateLine.isNotEmpty()) {
-                                Text(
-                                    text = dateLine,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = Color.White.copy(alpha = 0.72f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+            when (tab) {
+                // The program followed (tap to switch or start another), today's date; the progress.
+                MainTab.Program -> DhikraHeader(bottomPadding = 12.dp, colors = headerColors) {
+                    TopAppBar(
+                        title = {
+                            Column {
+                                ProgramSwitcher(
+                                    programs = state.programs,
+                                    active = state.program,
+                                    onSelect = actions.onSelectProgram,
+                                    onCreate = actions.onCreateProgram,
+                                    minutesOf = { io.github.arcm111.dhikra.data.ProgramDuration.aboutMinutes(it, state.store.libraryOf(it.id)) },
                                 )
+                                if (dateLine.isNotEmpty()) {
+                                    Text(dateLine, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                             }
-                        }
-                    },
-                    // «تعديل البرنامج»: the program tab, in edit mode.
-                    actions = {
-                        OverflowMenu(
-                            actions,
-                            editProgram = {
-                                startEditing()
-                                scope.launch { pager.animateScrollToPage(DayTab.Calendar.ordinal) }
-                            },
-                        )
-                    },
-                    expandedHeight = 64.dp,
-                    windowInsets = WindowInsets(0, 0, 0, 0),
-                    colors = headerAppBarColors(),
-                )
-                // The prayer time going on, on the header's glass (always in view); without a city, the way to choose it.
-                run {
+                        },
+                        actions = { menu() },
+                        expandedHeight = 64.dp,
+                        windowInsets = WindowInsets(0, 0, 0, 0),
+                        colors = headerAppBarColors(),
+                    )
+                    ProgressCard(
+                        timeline = timeline,
+                        ordered = timeline.sectionsInOrder(sections),
+                        state = state,
+                        message = progressMessage(timeline, sections, state),
+                        onClick = {},
+                        light = false,
+                        onLoadPeriod = actions.onLoadPeriodProgress,
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
+                }
+                // Today's date; the prayer time going on (its countdown); the city, and the qibla.
+                MainTab.Prayer -> DhikraHeader(bottomPadding = 12.dp, colors = headerColors) {
+                    TopAppBar(
+                        title = {
+                            Column {
+                                Text(stringResource(R.string.prayer_times), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color.White)
+                                if (dateLine.isNotEmpty()) {
+                                    Text(dateLine, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        },
+                        actions = { menu() },
+                        expandedHeight = 64.dp,
+                        windowInsets = WindowInsets(0, 0, 0, 0),
+                        colors = headerAppBarColors(),
+                    )
                     val timetable = state.prayerTimes
                     val headerCard = Modifier.padding(horizontal = 12.dp)
                     if (timetable != null) {
-                        // The prayer time going on now, even while yesterday's program is followed.
                         val prayerTimeline = remember(timeline, timetable, clockMinutes) {
                             if (clockMinutes == nowMinutes) timeline else buildDayTimeline(emptyList(), timetable, clockMinutes)
                         }
@@ -378,27 +398,30 @@ private fun DayView(
                             timeZone = timetable.city.timeZone,
                             modifier = headerCard,
                         )
+                        LocationAndQibla(
+                            city = timetable.city.shownName,
+                            onCity = actions.onOpenPrayerTimes,
+                            onQibla = actions.onOpenQibla,
+                            modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp),
+                        )
                     } else {
                         ChooseCityCard(onClick = actions.onOpenPrayerTimes, inHeader = true, modifier = headerCard)
                     }
                 }
-                DayTabBar(
-                    selected = pager.targetPage,
-                    onSelect = { page -> scope.launch { pager.animateScrollToPage(page) } },
-                    modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp),
-                )
+                // The Quran's and the collections' screens draw the same header themselves.
+                MainTab.Quran, MainTab.Collections -> Unit
             }
+        },
+        bottomBar = {
+            MainNavBar(
+                selected = tab,
+                onSelect = { tab = it; countersOpen = false },
+                countersOpen = countersOpen,
+                onCounters = { countersOpen = !countersOpen },
+            )
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
-        val palette = LocalDhikraPalette.current
-        val scheme = MaterialTheme.colorScheme
-        // The calendar opens on the time going on: once, when the view is first shown, its list is
-        // put (without any scrolling animation) on the card of the period going on. After that it
-        // stays where the user leaves it.
-        // The first section still ahead today: «التالي».
-        val upNext = remember(timeline, state.progress) { timeline.firstAhead { isFinished(it, state) } }
-
         val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
         val side = ((windowWidth - MaxContentWidth) / 2).coerceAtLeast(0.dp)
         val layoutDirection = LocalLayoutDirection.current
@@ -407,84 +430,333 @@ private fun DayView(
             end = padding.calculateEndPadding(layoutDirection) + side + 16.dp,
             top = padding.calculateTopPadding() + 12.dp,
             // Room under the last row for the floating action button.
-            bottom = padding.calculateBottomPadding() + 96.dp,
+            bottom = padding.calculateBottomPadding() + 88.dp,
         )
-        HorizontalPager(
-            state = pager,
-            modifier = Modifier.fillMaxSize().consumeWindowInsets(padding),
-            beyondViewportPageCount = 1,
-            key = { DayTab.entries[it].name },
-        ) { page ->
-            when (DayTab.entries[page]) {
-                DayTab.Home -> LazyColumn(Modifier.fillMaxSize(), state = listStates.getValue(DayTab.Home), contentPadding = contentPadding) {
-                    // The focus of the view, each on its own card: the section(s) whose time it is,
-                    // the one(s) coming next, and those whose time has passed still unfinished.
-                    val period = timeline.periods.getOrNull(timeline.currentIndex)
-                    val group = period?.let { nowAndNext(sections, it.start, it.end, nowMinutes) } ?: NowAndNext(emptyList(), emptyList())
-                    val unfinished = timeline.periods
-                        .flatMap { it.entries.filterIsInstance<PeriodEntry.Section>() }
-                        .filter { it.passed && it.section !in group.now }
-                        .map { it.section }
-                        .filter { it.trackableItems.isNotEmpty() && !isFinished(it, state) }
-                    item(key = "now") {
-                        NowCard(
-                            sections = group.now,
-                            state = state,
-                            empty = period?.prayer?.let { stringResource(R.string.now_none_in, stringResource(it.label)) }
-                                ?: stringResource(if (sections.isEmpty()) R.string.home_now_no_program else R.string.home_now_empty),
-                            onOpenSection = onOpenSection,
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                    }
-                    if (group.next.isNotEmpty()) {
-                        item(key = "next") {
-                            FocusListCard(
-                                title = stringResource(R.string.home_next_tag),
-                                icon = TodayIcon,
-                                modifier = Modifier.padding(start = 8.dp, top = 12.dp),
-                            ) { group.next.forEach { UpcomingRow(it, nowMinutes, onClick = { onOpenSection(it.id) }) } }
-                        }
-                    }
-                    if (unfinished.isNotEmpty()) {
-                        item(key = "unfinished") {
-                            FocusListCard(
-                                title = stringResource(R.string.home_unfinished, uiDigits(unfinished.size)),
-                                // Calm, as the other cards: a reminder of what is left, not an alarm.
-                                icon = TaskIcon,
-                                tone = MaterialTheme.colorScheme.onSurfaceVariant,
-                                // Folded at first: a reminder, not the focus.
-                                collapsible = true,
-                                modifier = Modifier.padding(start = 8.dp, top = 12.dp),
-                            ) { unfinished.forEach { UnfinishedRow(it, state, onClick = { onOpenSection(it.id) }) } }
-                        }
-                    }
-                    item(key = "progress") {
-                        // The progress through the whole program, on a light card (opens the day).
-                        ProgressCard(
-                            timeline = timeline,
-                            ordered = timeline.sectionsInOrder(sections),
-                            state = state,
-                            message = progressMessage(timeline, sections, state),
-                            onClick = { scope.launch { pager.animateScrollToPage(DayTab.Calendar.ordinal) } },
-                            light = true,
-                            onLoadPeriod = actions.onLoadPeriodProgress,
-                            modifier = Modifier.padding(start = 8.dp, top = 12.dp),
-                        )
-                    }
-                    item(key = "counters") {
-                        // The daily counter, as the counter screen draws it: open-ended counts of
-                        // chosen adhkar, starting over each day.
-                        CounterCard(
-                            entries = state.counters.mapNotNull(state.library::entry),
-                            state = state,
-                            onAdd = { pickingCounter = true },
-                            onOpen = actions.onOpenCounter,
-                            onRemove = actions.onRemoveCounter,
-                            modifier = Modifier.padding(start = 8.dp, top = 12.dp),
-                        )
+        // Under the bar only (the screens with their own header take the top).
+        val underBar = Modifier
+            .fillMaxSize()
+            .padding(bottom = padding.calculateBottomPadding())
+            .consumeWindowInsets(PaddingValues(bottom = padding.calculateBottomPadding()))
+        when (tab) {
+            // The program: to see (a section opens), or to edit.
+            MainTab.Program -> Box(Modifier.fillMaxSize().consumeWindowInsets(padding)) {
+                ProgramTab(
+                    state = state,
+                    actions = actions,
+                    timeline = timeline,
+                    onEditProgram = onEditProgram,
+                    listState = programList,
+                    contentPadding = contentPadding,
+                    bottomInset = padding.calculateBottomPadding(),
+                    readOnly = !planEditing,
+                    onOpenSection = onOpenSection,
+                )
+                // Into editing, at hand in a lower corner; out of it, saved or cancelled (all put back).
+                val corner = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp, bottom = padding.calculateBottomPadding() + 16.dp)
+                if (planEditing) {
+                    SaveCancelButtons(
+                        onCancel = {
+                            beforeEditing?.takeIf { it != state.store.bundle }?.let(actions.onRestoreBundle)
+                            beforeEditing = null
+                            planEditing = false
+                        },
+                        onSave = {
+                            beforeEditing = null
+                            planEditing = false
+                        },
+                        modifier = corner,
+                    )
+                } else {
+                    MainActionButton(Icons.Outlined.Edit, stringResource(R.string.action_edit_short), onClick = startEditing, modifier = corner)
+                }
+            }
+            MainTab.Prayer -> PrayerTabBody(state, actions, contentPadding, clockMinutes, Modifier.fillMaxSize().consumeWindowInsets(padding))
+            MainTab.Quran -> Box(underBar) {
+                io.github.arcm111.dhikra.ui.quran.QuranScreen(
+                    state = state,
+                    actions = actions,
+                    onBack = { tab = MainTab.Program },
+                    header = { tabActions, below -> MainTabHeader(stringResource(R.string.quran_title), headerColors, below) { tabActions(); menu() } },
+                    onOpenSurah = actions.onOpenQuranAt,
+                )
+            }
+            MainTab.Collections -> Box(underBar) {
+                io.github.arcm111.dhikra.ui.hub.HubScreen(
+                    state = state,
+                    actions = actions,
+                    onBack = { tab = MainTab.Program },
+                    onOpenHisn = actions.onOpenAdhkar,
+                    onOpenGuide = actions.onOpenGuide,
+                    onOpenItem = actions.onOpenHubItem,
+                    header = { below -> MainTabHeader(stringResource(R.string.tab_collections), headerColors, below) { menu() } },
+                )
+            }
+        }
+    }
+    // The counters: unfolding from the bar's middle, over a dimmed screen (a tap outside folds them).
+    if (countersOpen) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.28f))
+                .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { countersOpen = false },
+        )
+    }
+    androidx.compose.animation.AnimatedVisibility(
+        visible = countersOpen,
+        enter = androidx.compose.animation.expandVertically(expandFrom = Alignment.Bottom) + androidx.compose.animation.fadeIn(),
+        exit = androidx.compose.animation.shrinkVertically(shrinkTowards = Alignment.Bottom) + androidx.compose.animation.fadeOut(),
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(start = 16.dp, end = 16.dp, bottom = NAV_BAR_HEIGHT + 12.dp),
+    ) {
+        Box(Modifier.widthIn(max = 560.dp).heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
+            CounterCard(
+                entries = state.counters.mapNotNull(state.library::entry),
+                state = state,
+                onAdd = { pickingCounter = true },
+                onOpen = { countersOpen = false; actions.onOpenCounter(it) },
+                onRemove = actions.onRemoveCounter,
+            )
+        }
+    }
+    }
+}
+
+/** The main view's tabs, in the bar's order (the counters, a button of their own, in the middle). */
+private enum class MainTab(val icon: ImageVector, val label: Int) {
+    Program(ProgramIcon, R.string.tab_my_program),
+    Prayer(io.github.arcm111.dhikra.ui.components.PrayerIcon, R.string.tab_prayer),
+    Quran(io.github.arcm111.dhikra.ui.components.QuranIcon, R.string.tab_quran),
+    Collections(LibraryIcon, R.string.tab_collections),
+}
+
+/** The bar's own height (over the system's navigation bar), the counters' button rising above it. */
+private val NAV_BAR_HEIGHT = 64.dp
+
+/**
+ * The main view's bar at the bottom, on its dark green: the program and the prayer times, the
+ * counters' round button in the middle — as the floating counter, gold ringed — then the Quran and
+ * the collections; the tab shown lit (gold, on a soft pill).
+ */
+@Composable
+private fun MainNavBar(selected: MainTab, onSelect: (MainTab) -> Unit, countersOpen: Boolean, onCounters: () -> Unit) {
+    val palette = LocalDhikraPalette.current
+    val bar = lerp(palette.headerEnd, Color.Black, 0.3f)
+    Box(Modifier.fillMaxWidth()) {
+        Surface(color = bar, shadowElevation = 8.dp, modifier = Modifier.fillMaxWidth().padding(top = 14.dp)) {
+            Row(
+                Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).height(NAV_BAR_HEIGHT).padding(horizontal = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                NavItem(MainTab.Program, selected, onSelect)
+                NavItem(MainTab.Prayer, selected, onSelect)
+                Spacer(Modifier.width(76.dp))
+                NavItem(MainTab.Quran, selected, onSelect)
+                NavItem(MainTab.Collections, selected, onSelect)
+            }
+        }
+        // The counters: a round, gold-ringed button standing out of the bar.
+        val label = stringResource(R.string.tab_counters)
+        Box(
+            Modifier
+                .align(Alignment.TopCenter)
+                .size(62.dp)
+                .shadow(6.dp, CircleShape)
+                .clip(CircleShape)
+                .background(Brush.verticalGradient(listOf(palette.headerStart, palette.headerEnd)))
+                .border(3.dp, MustardLight, CircleShape)
+                .clickable(onClickLabel = label, onClick = onCounters),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                if (countersOpen) Icons.Filled.Close else io.github.arcm111.dhikra.ui.components.BeadsIcon,
+                label,
+                tint = MustardLight,
+                modifier = Modifier.size(28.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun RowScope.NavItem(tab: MainTab, selected: MainTab, onSelect: (MainTab) -> Unit) {
+    val on = tab == selected
+    Column(
+        Modifier
+            .weight(1f)
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(onClickLabel = stringResource(tab.label)) { onSelect(tab) }
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier
+                .clip(CircleShape)
+                .background(if (on) Color.White.copy(alpha = 0.14f) else Color.Transparent)
+                .padding(horizontal = 14.dp, vertical = 3.dp),
+        ) { Icon(tab.icon, null, tint = if (on) MustardLight else Color.White.copy(alpha = 0.75f), modifier = Modifier.size(22.dp)) }
+        Text(
+            stringResource(tab.label),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (on) MustardLight else Color.White.copy(alpha = 0.75f),
+            maxLines = 1,
+        )
+    }
+}
+
+/** A tab's header: its title on the main view's green, its own buttons and the menu; under them, what the tab puts there. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MainTabHeader(
+    title: String,
+    colors: Pair<Color, Color>,
+    below: (@Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit,
+) {
+    DhikraHeader(bottomPadding = if (below != null) 14.dp else 10.dp, colors = colors) {
+        TopAppBar(
+            title = { Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color.White) },
+            actions = actions,
+            expandedHeight = 64.dp,
+            windowInsets = WindowInsets(0, 0, 0, 0),
+            colors = headerAppBarColors(),
+        )
+        below?.invoke(this)
+    }
+}
+
+/** The prayer times' city (to change it) and the qibla, standing out in gold. */
+@Composable
+private fun LocationAndQibla(city: String, onCity: () -> Unit, onQibla: () -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.clip(CircleShape).clickable(onClick = onCity).padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(androidx.compose.material.icons.Icons.Outlined.LocationOn, null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(city, style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.9f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Spacer(Modifier.weight(1f))
+        Surface(onClick = onQibla, shape = CircleShape, color = MustardLight, contentColor = Color(0xFF14382A), shadowElevation = 2.dp) {
+            Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(io.github.arcm111.dhikra.ui.components.CompassIcon, null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.qibla_title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+/**
+ * The prayer tab's page: the calendar (a day picked, today at first), that day's prayer times (the
+ * next one lit, today), and what the day holds (its occasions and fasts); the whole calendar a tap away.
+ */
+@Composable
+private fun PrayerTabBody(state: UiState, actions: HomeActions, contentPadding: PaddingValues, nowMinutes: Int, modifier: Modifier) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val timetable = state.prayerTimes
+    var picked by remember { mutableStateOf<io.github.arcm111.dhikra.ui.calendar.CalendarDay?>(null) }
+    val away = picked?.daysAway ?: 0
+    val zone = timetable?.city?.timeZone
+    val shownTimes by produceState(timetable, away, timetable, state.prayerSettings) {
+        value = when {
+            timetable == null -> null
+            away == 0 -> timetable
+            else -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { io.github.arcm111.dhikra.data.appPrayerTimes(context).timetable(timetable.city.id, dateFrom(zone, away)) }.getOrNull()
+            }
+        }
+    }
+    LazyColumn(modifier, contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item(key = "calendar") {
+            io.github.arcm111.dhikra.ui.calendar.CalendarPicker(zone, onPick = { picked = it }, modifier = Modifier.padding(start = 8.dp))
+        }
+        shownTimes?.let { times ->
+            item(key = "times") {
+                DayPrayerList(
+                    timetable = times,
+                    title = if (away == 0) stringResource(R.string.prayer_today) else picked?.gregorianText.orEmpty(),
+                    nextOf = if (away == 0) times.next(nowMinutes).prayer else null,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+        }
+        picked?.let { day ->
+            item(key = "occasions") {
+                Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLowest, border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)), modifier = Modifier.padding(start = 8.dp).fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(day.hijriText, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.height(8.dp))
+                        io.github.arcm111.dhikra.ui.calendar.DayDetails(day, dates = false)
                     }
                 }
-                DayTab.Favourites -> Box(Modifier.fillMaxSize()) {
+            }
+        }
+        item(key = "fullCalendar") {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                TextButton(onClick = actions.onOpenCalendar) { Text(stringResource(R.string.calendar_title)) }
+            }
+        }
+    }
+}
+
+/** [daysAway] days from today where [zone] is ("yyyy-MM-dd"). */
+private fun dateFrom(zone: String?, daysAway: Int): String {
+    val tz = java.util.TimeZone.getTimeZone(zone ?: java.util.TimeZone.getDefault().id)
+    val day = java.util.Calendar.getInstance(tz).apply { add(java.util.Calendar.DAY_OF_YEAR, daysAway) }
+    return java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).apply { timeZone = tz }.format(day.time)
+}
+
+/** A day's prayer times in a card, [nextOf] (the next one, today) lit in gold. */
+@Composable
+private fun DayPrayerList(timetable: PrayerTimetable, title: String, nextOf: io.github.arcm111.dhikra.data.Prayer?, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val palette = LocalDhikraPalette.current
+    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLowest, border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)), modifier = modifier.fillMaxWidth()) {
+        Column(Modifier.padding(vertical = 8.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = scheme.primary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+            io.github.arcm111.dhikra.data.Prayer.entries.forEach { prayer ->
+                val next = prayer == nextOf
+                Row(
+                    Modifier.fillMaxWidth().background(if (next) palette.done.copy(alpha = 0.14f) else Color.Transparent).padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(prayer.icon, null, tint = if (next) palette.doneText else scheme.primary, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Text(stringResource(prayer.label), style = MaterialTheme.typography.bodyLarge, fontWeight = if (next) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.weight(1f))
+                    Text(formatClock(timetable.at(prayer)), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = if (next) palette.doneText else scheme.onSurface)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The favourites, a screen of their own (from the menu): one collection at a time, switched in a
+ * bar at the bottom; each opened in the reader; all shared as a Dhikra file.
+ */
+@Composable
+internal fun FavouritesScreen(state: UiState, actions: HomeActions, onBack: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val layoutDirection = LocalLayoutDirection.current
+    val listState = rememberLazyListState()
+    Scaffold(
+        topBar = { io.github.arcm111.dhikra.ui.components.PageHeader(title = stringResource(R.string.favourites_title), onBack = onBack) },
+        containerColor = scheme.background,
+    ) { padding ->
+        val contentPadding = PaddingValues(
+            start = padding.calculateStartPadding(layoutDirection) + 8.dp,
+            end = padding.calculateEndPadding(layoutDirection) + 16.dp,
+            top = padding.calculateTopPadding() + 12.dp,
+            bottom = padding.calculateBottomPadding() + 96.dp,
+        )
+        Box(Modifier.fillMaxSize()) {
                 val library = state.library
                 // The favourites of one collection at a time, switched in a bar at the bottom (as the library's).
                 fun typeOf(ref: String): ItemType? {
@@ -495,7 +767,7 @@ private fun DayView(
                 var favouriteTypeKey by rememberSaveable { mutableStateOf<String?>(null) }
                 val favouriteType = favouriteTypeKey?.let(ItemType::fromKey)
                     ?: ItemType.CONTENT.firstOrNull { type -> withType.any { it.second == type } } ?: ItemType.QURAN
-                LazyColumn(Modifier.fillMaxSize(), state = listStates.getValue(DayTab.Favourites), contentPadding = contentPadding) {
+                LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = contentPadding) {
                     item(key = "favouritesTitle") {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             TabHeading(
@@ -558,59 +830,6 @@ private fun DayView(
                             bottom = padding.calculateBottomPadding() + 12.dp,
                         ),
                 )
-                }
-                // The library: one collection at a time, read and edited right here, switched in a bar at the bottom.
-                DayTab.Library -> LibraryTab(
-                    library = state.library,
-                    programs = state.libraryReaders,
-                    favourites = state.favourites,
-                    onSave = actions.onSaveEntry,
-                    onDelete = actions.onDeleteEntry,
-                    onSaveGroup = actions.onSaveGroup,
-                    onDeleteGroup = actions.onDeleteGroup,
-                    onSaveGroupCopy = actions.onSaveGroupCopy,
-                    onToggleFavourite = actions.onToggleFavourite,
-                    listState = listStates.getValue(DayTab.Library),
-                    contentPadding = contentPadding,
-                    bottomInset = padding.calculateBottomPadding(),
-                    onOpenItem = actions.onOpenItem,
-                    onShareItems = actions.onShareItems,
-                )
-                // The program: to see (a section opens), to edit, or the whole day as one timeline.
-                DayTab.Calendar -> Box(Modifier.fillMaxSize()) {
-                    ProgramTab(
-                        state = state,
-                        actions = actions,
-                        timeline = timeline,
-                        onEditProgram = onEditProgram,
-                        listState = listStates.getValue(DayTab.Calendar),
-                        contentPadding = contentPadding,
-                        bottomInset = padding.calculateBottomPadding(),
-                        readOnly = !planEditing,
-                        onOpenSection = onOpenSection,
-                    )
-                    // Into editing, at hand in a lower corner; out of it, saved or cancelled (all put back).
-                    val corner = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(end = 16.dp, bottom = padding.calculateBottomPadding() + 16.dp)
-                    if (planEditing) {
-                        SaveCancelButtons(
-                            onCancel = {
-                                beforeEditing?.takeIf { it != state.store.bundle }?.let(actions.onRestoreBundle)
-                                beforeEditing = null
-                                planEditing = false
-                            },
-                            onSave = {
-                                beforeEditing = null
-                                planEditing = false
-                            },
-                            modifier = corner,
-                        )
-                    } else {
-                        MainActionButton(Icons.Outlined.Edit, stringResource(R.string.action_edit_short), onClick = startEditing, modifier = corner)
-                    }
-                }
-            }
         }
     }
 }
@@ -1707,9 +1926,12 @@ private fun ProgressCard(
         modifier = modifier.fillMaxWidth(),
     ) {
       Column {
-        // The span read: the day, or the week, month or year it is in — one bar along the card's top.
-        PeriodTabs(period, light, onSelect = { periodName = it.name })
-        HorizontalDivider(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
+        // The span read: the day, or the week, month or year it is in — one bar along the card's top
+        // (in the header, under the card, on its glass).
+        if (light) {
+            PeriodTabs(period, light, onSelect = { periodName = it.name })
+            HorizontalDivider(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
+        }
         Row(Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(
@@ -1769,6 +1991,10 @@ private fun ProgressCard(
             if (period == ProgressPeriod.DAY) SectionTable(timeline, state, light, Modifier.padding(start = 8.dp))
             else shownLonger?.let { PeriodBars(it.parts, ring, light, Modifier.padding(start = 8.dp)) }
         }
+        if (!light) {
+            HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
+            PeriodTabs(period, light, onSelect = { periodName = it.name })
+        }
       }
     }
 }
@@ -1784,7 +2010,8 @@ private fun PeriodTabs(selected: ProgressPeriod, light: Boolean, onSelect: (Prog
         modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
-            .background(scheme.primary.copy(alpha = if (light) 0.05f else 0.2f))
+            .background(if (light) scheme.primary.copy(alpha = 0.05f) else Color.Transparent)
+            .padding(if (light) 0.dp else 6.dp)
             .selectableGroup(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1802,22 +2029,27 @@ private fun PeriodTabs(selected: ProgressPeriod, light: Boolean, onSelect: (Prog
                 Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .background(if (on) scheme.primary else Color.Transparent)
+                    .then(if (light) Modifier else Modifier.clip(CircleShape))
+                    .background(if (on) (if (light) scheme.primary else Color.White.copy(alpha = 0.18f)) else Color.Transparent)
                     .selectable(selected = on, role = Role.Tab) { onSelect(period) }
-                    .padding(vertical = 9.dp),
+                    .padding(vertical = if (light) 9.dp else 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     label,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (on) scheme.onPrimary else scheme.primary,
+                    color = when {
+                        !light -> if (on) Color.White else Color.White.copy(alpha = 0.7f)
+                        on -> scheme.onPrimary
+                        else -> scheme.primary
+                    },
                     maxLines = 1,
                 )
             }
             val nextOn = ProgressPeriod.entries.getOrNull(index + 1) == selected
             if (index < ProgressPeriod.entries.lastIndex) {
-                Box(Modifier.width(1.dp).height(18.dp).background(if (on || nextOn) Color.Transparent else scheme.primary.copy(alpha = 0.2f)))
+                Box(Modifier.width(1.dp).height(18.dp).background(if (on || nextOn) Color.Transparent else if (light) scheme.primary.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.12f)))
             }
         }
     }

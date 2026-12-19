@@ -1,5 +1,6 @@
 package io.github.arcm111.dhikra.ui.components
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -85,3 +86,45 @@ fun AyahMarker(number: String, colors: ElementColors, numberSize: TextUnit, modi
         )
     }
 }
+
+/**
+ * An ayah's rosette drawn straight on the canvas in [rect] (no composable of its own): the same
+ * as [AyahMarker]'s — a faint gold oval, eight gold petals round it, a gold ring and a finer one
+ * inside. Its number is drawn on it by the caller. Drawn for each ayah of a long surah at once,
+ * a composable (and a text layout) each made opening it slow.
+ */
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawAyahRosette(rect: Rect, gold: Color) {
+    val ring = 1.1.dp.toPx()
+    val petal = 1.2.dp.toPx()
+    val inset = petal + ring
+    val outerSize = Size(rect.width - inset * 2, rect.height - inset * 2)
+    val innerInset = inset + 2.4.dp.toPx()
+    val innerSize = Size(rect.width - innerInset * 2, rect.height - innerInset * 2)
+    val rx = outerSize.width / 2f
+    val ry = outerSize.height / 2f
+    val cx = rect.left + rect.width / 2f
+    val cy = rect.top + rect.height / 2f
+    drawOval(gold.copy(alpha = 0.12f), Offset(rect.left + inset, rect.top + inset), outerSize)
+    for (i in 0 until 8) {
+        val angle = (i * 45.0 + 22.5) * PI / 180
+        drawCircle(gold, petal, Offset(cx + rx * cos(angle).toFloat(), cy + ry * sin(angle).toFloat()))
+    }
+    drawOval(gold, Offset(rect.left + inset, rect.top + inset), outerSize, style = Stroke(ring))
+    drawOval(
+        color = gold.copy(alpha = 0.7f),
+        topLeft = Offset(rect.left + innerInset, rect.top + innerInset),
+        size = innerSize,
+        style = Stroke(0.6.dp.toPx()),
+    )
+}
+
+/** The style of the number on an ayah's rosette. */
+internal fun ayahNumberStyle(numberSize: TextUnit, ink: Color) = TextStyle(
+    fontFamily = MushafFont,
+    fontWeight = FontWeight.Bold,
+    fontSize = numberSize,
+    lineHeight = numberSize,
+    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
+    textAlign = TextAlign.Center,
+    color = ink,
+)

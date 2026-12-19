@@ -1,5 +1,6 @@
 package io.github.arcm111.dhikra.reminder
 
+import io.github.arcm111.dhikra.data.isBeforeItsPrayer
 import io.github.arcm111.dhikra.data.isCompleteIn
 import io.github.arcm111.dhikra.data.PrayerTask
 import kotlin.math.sin
@@ -115,7 +116,10 @@ object ReminderScheduler {
         val enabled = repository.loadPrayerEndReminder()
         val source = appPrayerTimes(context)
         val zone = city?.let { source.city(it)?.timeZone }?.let(TimeZone::getTimeZone) ?: TimeZone.getDefault()
-        val anchored = program.sections.filter { it.items.any { item -> item.type.isTrackable } }.mapNotNull { it.anchor?.prayer }.toSet()
+        val anchored = program.sections
+            .filter { section -> !section.isBeforeItsPrayer && section.items.any { it.type.isTrackable } }
+            .mapNotNull { it.anchor?.prayer }
+            .toSet()
         Prayer.entries.filter { it.isPrayer }.forEach { prayer ->
             val intent = prayerEndIntent(context, prayer)
             val trigger = if (enabled && city != null && prayer in anchored) {

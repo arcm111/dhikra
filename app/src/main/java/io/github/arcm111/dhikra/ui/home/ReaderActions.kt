@@ -45,6 +45,7 @@ import io.github.arcm111.dhikra.data.Favourites
 import io.github.arcm111.dhikra.data.ProgramItem
 import io.github.arcm111.dhikra.data.ProgramSection
 import io.github.arcm111.dhikra.overlay.CounterOverlayService
+import io.github.arcm111.dhikra.overlay.FloatWhenLeaving
 import io.github.arcm111.dhikra.ui.UiState
 
 /** One action of the reader's top bar: shown as an icon when there is room, else in its menu. */
@@ -82,7 +83,7 @@ internal fun ReaderStepActions(
     var explainOverlay by remember { mutableStateOf(false) }
     var awaitingOverlay by remember { mutableStateOf(false) }
     val floating = text.takeIf { it.type.isTrackable && it.entryId.isNotEmpty() && it.count > 1 }
-    val float = {
+    val startFloating = {
         floating?.let { t ->
             CounterOverlayService.startStep(
                 context = context,
@@ -92,9 +93,14 @@ internal fun ReaderStepActions(
                 day = state.day,
                 sectionId = section.id.takeIf { state.program.section(it) != null },
             )
-            (context as? Activity)?.moveTaskToBack(true)
         }
     }
+    val float = {
+        startFloating()
+        (context as? Activity)?.moveTaskToBack(true)
+    }
+    // Leaving the app with the text still being counted.
+    FloatWhenLeaving(floating?.takeIf { state.doneCount(it) < it.target }?.id) { startFloating() }
     LifecycleResumeEffect(awaitingOverlay) {
         if (awaitingOverlay && CounterOverlayService.canShow(context)) {
             awaitingOverlay = false

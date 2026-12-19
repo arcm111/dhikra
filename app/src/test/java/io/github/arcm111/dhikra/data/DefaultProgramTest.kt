@@ -7,12 +7,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** The built-in program: the starter a first launch follows, with only the texts it reads. */
+/** The built-in programs: the beginner's a first launch follows, the intermediate (the starter) and the advanced, with only the texts they read. */
 class DefaultProgramTest {
 
     private val store = DefaultProgram.store()
     private val library = store.library
+    private val beginner = store.programs.first { it.id == DefaultProgram.BEGINNER_ID }
     private val starter = store.programs.first { it.id == DefaultProgram.STARTER_ID }
+    private val advanced = store.programs.first { it.id == DefaultProgram.ADVANCED_ID }
+    private val levels = listOf(DefaultProgram.BEGINNER_ID, DefaultProgram.STARTER_ID, DefaultProgram.ADVANCED_ID)
 
     /** The morning & evening adhkar dataset the starter is built from (scripts/starter). */
     private val dataset: List<DatasetText> by lazy {
@@ -28,17 +31,62 @@ class DefaultProgramTest {
     private data class DatasetText(val order: Int, val type: Int, val count: Int, val content: String)
 
     @Test
-    fun firstLaunch_followsTheStarter_theOnlyBuiltInProgram() {
-        assertEquals(listOf(DefaultProgram.STARTER_ID), store.programs.map { it.id })
-        assertEquals(DefaultProgram.STARTER_ID, store.active.id)
+    fun firstLaunch_followsTheBeginnersProgram_ofTheThreeBuiltIn() {
+        assertEquals(levels, store.programs.map { it.id })
+        assertEquals(DefaultProgram.BEGINNER_ID, store.active.id)
         assertEquals(starter, DefaultProgram.create())
-        assertEquals(ProgramBundle(starter, library), DefaultProgram.bundle())
-        assertEquals("الأذكار اليومية", starter.name)
+        assertEquals(ProgramBundle(beginner, library), DefaultProgram.bundle())
+        assertEquals(listOf("برنامج المبتدئ", "البرنامج المتوسط", "البرنامج المتقدم"), store.programs.map { it.name })
         assertEquals(store.programs, DefaultProgram.programs())
         assertEquals(starter, DefaultProgram.program(DefaultProgram.STARTER_ID))
         // «برنامج المرحلة الثانية» is no longer built in.
         assertEquals(null, DefaultProgram.program(DefaultProgram.PROGRAM_ID))
         assertEquals(null, DefaultProgram.program("mine"))
+    }
+
+    @Test
+    fun eachLevel_addsToTheOneBefore_andTakesLonger() {
+        assertTrue(beginner.sections.all { it.title.startsWith("بعد صلاة") })
+        assertEquals(5, beginner.sections.size)
+        val titles = listOf(beginner, starter, advanced).map { program -> program.sections.map { it.title }.toSet() }
+        assertTrue(titles[1].containsAll(titles[0]))
+        assertTrue(titles[2].containsAll(titles[1]))
+        assertEquals(setOf("صلاة الضحى", "صلاة الشكر والدعاء", "ورد القرآن", "قيام الليل والوتر"), titles[2] - titles[1])
+        // The Quran's passages as long as they are in the bundled text (a database: not read here).
+        val withText = library.copy(entries = library.entries.map { entry ->
+            if (entry.quran == null || entry.reminder) entry else entry.copy(text = "ا".repeat(QURAN_LETTERS.getValue(entry.quran.toString())))
+        })
+        val minutes = listOf(beginner, starter, advanced).map { ProgramDuration.minutes(it, withText) }
+        // Told to the nearest five.
+        assertEquals(listOf(20, 70), listOf(beginner, starter).map { ProgramDuration.aboutMinutes(it, withText) })
+        assertTrue("$minutes", minutes[0] in 15..25 && minutes[1] in 60..80 && minutes[2] in 105..130)
+    }
+
+    @Test
+    fun theIntermediate_keepsTheStepsOfTheStarterOfVersion9() {
+        // Their ids carry the day's progress and the reading speeds learned.
+        val ids = starter.sections.flatMap { section -> listOf(section.id) + section.items.map { it.id } }
+        assertEquals(STARTER_V9_IDS.split(" "), ids)
+    }
+
+    @Test
+    fun everyStepOfEveryLevel_findsItsText_underItsOwnId() {
+        store.programs.forEach { program ->
+            program.resolvedWith(library).sections.zip(program.sections).forEach { (shown, section) ->
+                assertEquals("${program.id} ${section.title}", section.shownCount(library), shown.items.size)
+                shown.items.filter { it.type.isContent && !it.isGroup && library.entry(it.entryId)?.quran == null }
+                    .forEach { assertTrue(it.id, it.text.isNotBlank() && it.source.isNotBlank() || !it.entryId.startsWith("hisn_")) }
+            }
+        }
+        val ids = store.programs.flatMap { program -> program.sections.flatMap { s -> listOf(s.id) + s.items.map { it.id } } }
+        assertEquals(ids.size, ids.toSet().size)
+    }
+
+    @Test
+    fun theNightPrayer_isNotTakenForFajr() {
+        val sections = advanced.resolvedWith(library).sections
+        assertEquals(SectionAnchor(Prayer.FAJR, -60), advanced.sections.last().anchor)
+        Prayer.entries.forEach { assertEquals(emptyList<PrayerTask>(), prayerTasks(sections, it)) }
     }
 
     @Test
@@ -143,16 +191,15 @@ class DefaultProgramTest {
     }
 
     @Test
-    fun theReminders_areApartFromTheCollections_andNoneIsReadByTheStarter() {
-        val starter = DefaultProgram.store().programs.single()
+    fun theReminders_areApartFromTheCollections_andNoneIsReadByThePrograms() {
         val ids = DefaultProgram.reminderIds
         assertTrue(ids.all { library.entry(it)!!.reminder })
-        assertTrue(ids.none { starter.reads(it, library) })
+        assertTrue(ids.none { id -> store.programs.any { it.reads(id, library) } })
         assertTrue(library.ofType(ItemType.QURAN).none { it.reminder })
     }
 
     @Test
-    fun library_holdsOnlyWhatTheStarterAndTheRemindersRead() {
+    fun library_holdsOnlyWhatTheProgramsAndTheRemindersRead() {
         val entries = mutableSetOf<String>()
         val groups = mutableSetOf<String>()
         val blocks = mutableSetOf<String>()
@@ -166,7 +213,7 @@ class DefaultProgramTest {
                 if (step.isBlock && blocks.add(step.blockId)) read(library.block(step.blockId)!!.items)
             }
         }
-        starter.sections.forEach { read(it.items) }
+        store.programs.forEach { program -> program.sections.forEach { read(it.items) } }
         assertEquals(entries + DefaultProgram.reminderIds, library.entries.map { it.id }.toSet())
         assertEquals(groups, library.groups.map { it.id }.toSet())
         assertEquals(blocks, library.blocks.map { it.id }.toSet())
@@ -205,12 +252,14 @@ class DefaultProgramTest {
         )
 
         val updated = stored.withDefaults(store)
-        assertEquals(listOf(DefaultProgram.PROGRAM_ID, DefaultProgram.STARTER_ID, "mine"), updated.programs.map { it.id })
+        // The new levels join the starter, where it was.
+        assertEquals(listOf(DefaultProgram.PROGRAM_ID) + levels + "mine", updated.programs.map { it.id })
         assertEquals(secondStage, updated.programs[0])
-        assertEquals(starter, updated.programs[1])
-        assertEquals(mine, updated.programs[2])
+        assertEquals(store.programs, updated.programs.subList(1, 4))
+        assertEquals(mine, updated.programs[4])
         // Still following the same program.
         assertEquals(DefaultProgram.PROGRAM_ID, updated.activeId)
+        assertEquals(DefaultProgram.STARTER_ID, stored.select(DefaultProgram.STARTER_ID).withDefaults(store).active.id)
         assertEquals("mine", stored.copy(activeId = "mine").withDefaults(store).active.id)
         // The user's programs keep their own libraries, untouched; the starter has the built-in one.
         assertEquals(Library(listOf(myText)), updated.library)
@@ -238,10 +287,10 @@ class DefaultProgramTest {
     }
 
     @Test
-    fun aStoreWhoseProgramIsGone_followsTheStarter() {
+    fun aStoreWhoseProgramIsGone_followsTheBeginners() {
         val mine = Program(id = "mine", name = "برنامجي", sections = emptyList())
         val updated = ProgramStore(listOf(mine), "gone", Library()).withDefaults(store)
-        assertEquals(DefaultProgram.STARTER_ID, updated.activeId)
+        assertEquals(DefaultProgram.BEGINNER_ID, updated.activeId)
     }
 
     private fun normalised(text: String): String = text
@@ -267,5 +316,22 @@ class DefaultProgramTest {
         assertEquals(removed, fixed.libraryOf(DefaultProgram.STARTER_ID).entry(removed.id))
         assertEquals(edited, fixed.libraryOf("mine").entry(original.id))
         assertEquals(null, fixed.libraryOf("mine").entry(removed.id))
+    }
+
+    private companion object {
+        /** The letters of the Quran passages the programs read. */
+        val QURAN_LETTERS = mapOf("2:255" to 190, "112:1-4" to 67, "113:1-5" to 90, "114:1-6" to 99, "2:285-286" to 321, "3:190-200" to 840, "46:15@22" to 93)
+
+        /** The ids of the starter's sections and steps, in order, when it was the only built-in program. */
+        const val STARTER_V9_IDS =
+            "st_fajr st_fajr_adhkar st_sabah st_sabah_1 st_sabah_2 st_sabah_4 st_sabah_7 st_sabah_9 " +
+                "st_sabah_11 st_sabah_12 st_sabah_14 st_sabah_16 st_sabah_17 st_sabah_18 st_sabah_19 st_sabah_20 " +
+                "st_sabah_21 st_sabah_22 st_sabah_23 st_sabah_25 st_sabah_27 st_sabah_28 st_sabah_29 st_sabah_31 " +
+                "st_sabah_32 st_sabah_33 st_sabah_34 st_dhuhr st_dhuhr_adhkar st_asr st_asr_adhkar st_masaa " +
+                "st_masaa_1 st_masaa_2 st_masaa_3 st_masaa_4 st_masaa_8 st_masaa_10 st_masaa_11 st_masaa_13 " +
+                "st_masaa_15 st_masaa_16 st_masaa_17 st_masaa_18 st_masaa_19 st_masaa_20 st_masaa_21 st_masaa_22 " +
+                "st_masaa_24 st_masaa_26 st_masaa_28 st_masaa_29 st_masaa_30 st_masaa_34 st_maghrib " +
+                "st_maghrib_adhkar st_isha st_isha_adhkar st_nawm st_nawm_kursi st_nawm_baqara " +
+                "st_nawm_muawwidhat st_nawm_tasbih st_nawm_amutu st_nawm_qini st_nawm_janbi"
     }
 }

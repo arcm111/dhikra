@@ -111,6 +111,9 @@ different name and with a different icon, so that people aren't misled into thin
 | Amiri and Scheherazade New fonts | [aliftype/amiri](https://github.com/aliftype/amiri), [SIL](https://software.sil.org/scheherazade/) | [SIL OFL 1.1](app/src/main/assets/licenses) |
 | Adhkar and du'a by occasion: *Hisn al-Muslim* by Sa'id ibn Wahf al-Qahtani | data from [muslimpack/HisnElmoslem_App](https://github.com/muslimpack/HisnElmoslem_App) | [GPL-3.0](scripts/hisn/LICENSE-HisnElmoslem) |
 | Azan recording ("Beautiful adhan") | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Beautiful_adhan.ogg) | Public domain (CC0) |
+| Recognising a recitation: [quran-asr-tiny](https://huggingface.co/Abdou/quran-asr-tiny) model | Abdou | [MIT](app/src/main/assets/licenses/MIT-quran-asr-tiny.txt) |
+| Running that model: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 2.0.4, with [ONNX Runtime](https://github.com/microsoft/onnxruntime) | k2-fsa, Microsoft | [Apache 2.0](app/src/main/assets/licenses/Apache-2.0-sherpa-onnx.txt), [MIT](app/src/main/assets/licenses/MIT-onnxruntime.txt) |
+| How long each word takes to recite, and the tests of following it: word timings of [quran-align](https://github.com/cpfair/quran-align) | Collin Fair | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Prayer time calculation | [Adhan](https://github.com/batoulapps/adhan-kotlin) by Batoul Apps | MIT |
 | Android Jetpack and Compose | Google / AOSP | Apache 2.0 |
 

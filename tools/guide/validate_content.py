@@ -16,6 +16,10 @@ from common import ASSETS, COLLECTIONS, match_key  # noqa: E402
 from content import RULINGS, STATUSES, evidence_items, key_of, load_json, sections, topics  # noqa: E402
 
 release = "--release" in sys.argv
+# The drawings the app has (their names, read from its registry), for the steps' "figure".
+_figures_kt = os.path.join(os.path.dirname(__file__), "..", "..", "app", "src", "main", "java", "io", "github", "arcm111",
+                           "dhikra", "ui", "guide", "GuideFigures.kt")
+FIGURES = set(__import__("re").findall(r'^    "([a-z_.]+)" to Figure\(', open(_figures_kt, encoding="utf-8").read(), __import__("re").M))
 errors, warnings = [], []
 evidence = load_json(os.path.join(ASSETS, "evidence.json"))["evidence"]
 seen_ids, cited = set(), set()
@@ -63,6 +67,8 @@ for topic, section in sections():
         counts[status] += 1
         if step.get("link") not in (None, "qibla"):
             errors.append(f"{sid}: unknown link {step.get('link')!r}")
+        if step.get("figure") is not None and step["figure"] not in FIGURES:
+            errors.append(f"{sid}: unknown figure {step.get('figure')!r}")
         if step.get("ruling") not in RULINGS:
             errors.append(f"{sid}: unknown ruling {step.get('ruling')!r}")
         if not step.get("evidence") and status != "needs_evidence":

@@ -327,6 +327,18 @@ private fun ResultHeading(text: String) {
 }
 
 /** The step id a text reads as. */
+/**
+ * A text of Hisn al-Muslim as the library entry it becomes in a program: titled by its occasion
+ * ([chapter]) — numbered, the [index]th of the occasion's [size] texts, when it has more than one.
+ */
+internal fun hisnEntry(text: HisnText, chapter: String, index: Int, size: Int): LibraryEntry = LibraryEntry(
+    id = HisnDatabase.entryId(text),
+    type = text.type,
+    title = if (size > 1) chapter + " (" + uiDigits(index + 1) + ")" else chapter,
+    text = text.content,
+    description = listOfNotNull(text.source, text.grade?.let { "($it)" }).joinToString(" "),
+)
+
 private fun stepId(text: HisnText) = "hisn:${text.id}"
 
 /**
@@ -379,16 +391,7 @@ private fun ChapterReader(chapter: HisnChapter, startText: Int?, state: UiState,
     fun keep(text: HisnText): String {
         val id = HisnDatabase.entryId(text)
         if (state.library.entry(id) == null) {
-            val index = list.indexOf(text)
-            actions.onSaveEntry(
-                LibraryEntry(
-                    id = id,
-                    type = text.type,
-                    title = if (list.size > 1) chapter.name + " (" + uiDigits(index + 1) + ")" else chapter.name,
-                    text = text.content,
-                    description = listOfNotNull(text.source, text.grade?.let { "($it)" }).joinToString(" "),
-                ),
-            )
+            actions.onSaveEntry(hisnEntry(text, chapter.name, list.indexOf(text), list.size))
         }
         return id
     }

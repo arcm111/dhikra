@@ -1,5 +1,17 @@
 package io.github.arcm111.dhikra.ui.quran
 
+import io.github.arcm111.dhikra.ui.home.ReaderFollow
+import io.github.arcm111.dhikra.recitation.RecitationStatus
+import io.github.arcm111.dhikra.recitation.RecitationState
+import io.github.arcm111.dhikra.recitation.Recitation
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.key
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -45,6 +57,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -86,29 +99,56 @@ import io.github.arcm111.dhikra.ui.uiDigits
 
 /**
  * «القرآن الكريم»: the surahs listed by their letter (without «ال»), each read whole in the full
- * screen reader — as a Quran step, without its buttons. It opens where reading stopped (until
- * another surah is chosen), and any page can be bookmarked, the bookmarks listed to go back to.
+ * screen reader — as a Quran step, without its buttons, its name in the reader's top bar. It opens
+ * on the surahs (where reading stopped offered first), and any page can be bookmarked, the
+ * bookmarks listed (from the surahs' header) to go back to.
  */
 @Composable
-fun QuranScreen(state: UiState, actions: HomeActions, onBack: () -> Unit) {
+fun QuranScreen(
+    state: UiState,
+    actions: HomeActions,
+    onBack: () -> Unit,
+    openAt: QuranPlace? = null,
+    /** In the main view's tab: its header (given the screen's own buttons, and what goes under them), in place of the page's own. */
+    header: (@Composable (actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit, below: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) -> Unit)? = null,
+    /** In the main view's tab: a surah opened full screen by it, rather than here. */
+    onOpenSurah: ((QuranPlace) -> Unit)? = null,
+) {
     val context = LocalContext.current
     val database = remember { QuranDatabase.get(context) }
-    val surahs by produceState(emptyList<Surah>()) { value = database.lookup.surahs() }
+    val surahs by produceState(emptyList<Surah>()) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { database.lookup.surahs() } }
     var bookmarks by remember { mutableStateOf(QuranReading.bookmarks(context)) }
-    // Open where reading stopped; null: the surahs' list.
-    var reading by remember { mutableStateOf(QuranReading.last(context)) }
+    // The surah open; null: the surahs' list (where it always opens).
+    var reading by remember { mutableStateOf(openAt) }
     var bookmarksOpen by remember { mutableStateOf(false) }
 
     fun open(place: QuranPlace) {
+        Recitation.opened(null)
+        // Chosen while a recitation is followed: away from it, until asked back to it.
+        if (Recitation.state.value.status == RecitationStatus.FOLLOWING) Recitation.attach(false)
         QuranReading.setLast(context, place)
-        reading = place
         bookmarksOpen = false
+        if (onOpenSurah != null) onOpenSurah(place) else reading = place
     }
 
     fun toggle(place: QuranPlace) {
         bookmarks = QuranReading.toggled(bookmarks, place, System.currentTimeMillis())
         QuranReading.saveBookmarks(context, bookmarks)
     }
+
+    // The recitation heard from another app, if any: its surah is opened here, and followed. It is
+    // not reading: the place reading stopped at stays as it was.
+    val recitation by Recitation.state.collectAsStateWithLifecycle()
+    val following = recitation.on && recitation.attached
+    val recited = recitation.place?.sura.takeIf { following && recitation.status == RecitationStatus.FOLLOWING }
+    LaunchedEffect(recited) {
+        if (recited == null || recited == reading?.sura) return@LaunchedEffect
+        bookmarksOpen = false
+        val start = QuranPlace(recited, 0)
+        Recitation.opened(recited)
+        if (onOpenSurah != null) onOpenSurah(start) else reading = start
+    }
+    if (following) KeepScreenOn()
 
     val surahOf = { n: Int -> surahs.firstOrNull { it.number == n } }
     val place = reading
@@ -123,11 +163,15 @@ fun QuranScreen(state: UiState, actions: HomeActions, onBack: () -> Unit) {
             onToggleBookmark = { page -> toggle(QuranPlace(surah.number, page)) },
             onPage = { page ->
                 // Kept as reading goes on: opened here again next time.
-                val now = QuranPlace(surah.number, page)
-                QuranReading.setLast(context, now)
+                val led = recitation.on && (recitation.attached || recitation.opened == surah.number)
+                if (!led) QuranReading.setLast(context, QuranPlace(surah.number, page))
             },
-            onBookmarks = { bookmarksOpen = true },
-            onClose = { reading = null },
+            onClose = {
+                Recitation.attach(false)
+                reading = null
+            },
+            recitation = { recitation },
+            surahOf = surahOf,
         )
     } else if (place != null && surahs.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -141,6 +185,8 @@ fun QuranScreen(state: UiState, actions: HomeActions, onBack: () -> Unit) {
             onContinue = { open(it) },
             onBookmarks = { bookmarksOpen = true },
             onBack = onBack,
+            header = header,
+            recitation = recitation,
         )
     }
     if (bookmarksOpen) {
@@ -165,7 +211,7 @@ private fun pageLabel(page: Int) = stringResource(R.string.quran_page, uiDigits(
 /**
  * A surah read whole, on the reader's night: its opening (the basmala, but for al-Fatiha, where it
  * is the first ayah, and at-Tawbah, which has none), its ayat with their markers, cut into pages
- * swiped sideways. On the top bar: bookmark this page, the bookmarks, and back to the surahs.
+ * swiped sideways. On the top bar: its name, bookmarking this page, and back to the surahs.
  */
 @Composable
 private fun SurahReader(
@@ -176,12 +222,16 @@ private fun SurahReader(
     isBookmarked: (Int) -> Boolean,
     onToggleBookmark: (Int) -> Unit,
     onPage: (Int) -> Unit,
-    onBookmarks: () -> Unit,
     onClose: () -> Unit,
+    recitation: () -> RecitationState,
+    surahOf: (Int) -> Surah?,
 ) {
     val context = LocalContext.current
     val passage by produceState<QuranPassage?>(null, surah.number) {
-        value = QuranDatabase.get(context).lookup.passage(QuranRef(surah.number, 1, surah.ayahCount))
+        // (Off the main thread: a long surah read at once froze the screen opening it.)
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            QuranDatabase.get(context).lookup.passage(QuranRef(surah.number, 1, surah.ayahCount))
+        }
     }
     val title = surahTitle(surah)
     val ayat = stringResource(R.string.quran_reader_ayat, uiDigits(surah.ayahCount))
@@ -210,19 +260,47 @@ private fun SurahReader(
         )
     }
     var page by remember(surah.number) { mutableStateOf(startPage) }
-    StepReader(
+    val latestRecitation by rememberUpdatedState(recitation)
+    val word = Recitation.atWord.collectAsStateWithLifecycle()
+    val follow = remember(surah.number) {
+        ReaderFollow(
+            place = {
+                val now = latestRecitation()
+                (word.value ?: now.place)?.takeIf { it.sura == surah.number && now.status == RecitationStatus.FOLLOWING }
+                    ?.let { ReaderFollow.Place(it.ayah, it.word, turning = now.attached) }
+            },
+            onLeft = { Recitation.attach(false) },
+        )
+    }
+    val now = recitation()
+    // The ayah lit, told under the page (not each of its words: the screen is not drawn anew for them).
+    val litAyah by remember { derivedStateOf { word.value?.copy(word = 1) } }
+    key(surah.number) { StepReader(
         section = section,
         startId = id,
         state = state,
         actions = actions,
         onClose = { onClose() },
         readOnly = true,
+        titleInTopBar = true,
         startPage = startPage,
         onPageShown = { shown, _ ->
             page = shown
             onPage(shown)
         },
+        follow = follow.takeIf { now.on },
+        readOnlyFooter = {
+            RecitationStrip(
+                recitation = if (now.place == null) now else now.copy(place = litAyah ?: now.place),
+                surahOf = surahOf,
+                away = !now.attached,
+                onReturn = { Recitation.attach(true) },
+                container = Color.White.copy(alpha = 0.1f),
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        },
         readOnlyActions = {
+            ListenButton(on = now.on, tint = Color.White.copy(alpha = 0.9f))
             val marked = isBookmarked(page)
             IconButton(onClick = { onToggleBookmark(page) }) {
                 Icon(
@@ -231,14 +309,21 @@ private fun SurahReader(
                     tint = if (marked) MustardLight else Color.White.copy(alpha = 0.9f),
                 )
             }
-            IconButton(onClick = onBookmarks) {
-                Icon(BookmarksIcon, stringResource(R.string.quran_bookmarks), tint = Color.White.copy(alpha = 0.9f))
-            }
             IconButton(onClick = onClose) {
                 Icon(IndexIcon, stringResource(R.string.quran_surahs), tint = Color.White.copy(alpha = 0.9f))
             }
         },
-    )
+    ) }
+}
+
+/** The screen stays on while a recitation is followed: its reader does not touch it, and once locked no app can be heard. */
+@Composable
+private fun KeepScreenOn() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
+    }
 }
 
 /**
@@ -257,6 +342,8 @@ private fun SurahIndex(
     onContinue: (QuranPlace) -> Unit,
     onBookmarks: () -> Unit,
     onBack: () -> Unit,
+    header: (@Composable (actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit, below: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) -> Unit)? = null,
+    recitation: RecitationState = RecitationState(),
 ) {
     val context = LocalContext.current
     val scheme = MaterialTheme.colorScheme
@@ -269,8 +356,11 @@ private fun SurahIndex(
         if (byNumber) found.sortedBy { it.number }.map { IndexRow.Item(it) }
         else QuranReading.byLetter(found).flatMap { (letter, list) -> listOf(IndexRow.Letter(letter)) + list.map { IndexRow.Item(it) } }
     }
-    val continueSurah = last?.let { surahOf(it.sura) }?.takeIf { query.isBlank() }
-    val offset = if (continueSurah != null) 1 else 0
+    // Where reading stopped: in the tab's green header (always there), or atop the list (while not searching).
+    val inHeader = header != null
+    val continueSurah = last?.let { surahOf(it.sura) }?.takeIf { inHeader || query.isBlank() }
+    val continueInList = continueSurah != null && !inHeader
+    val offset = if (continueInList) 1 else 0
     val grid = rememberLazyGridState()
     // Where the list is: the row at its top's letter (or number).
     val markAt: (Int) -> String? = { index ->
@@ -286,52 +376,79 @@ private fun SurahIndex(
 
     Scaffold(
         topBar = {
-            PageHeader(
+            val searchField: @Composable () -> Unit = {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    singleLine = true,
+                    placeholder = { Text(stringResource(R.string.quran_search)) },
+                    leadingIcon = { Icon(Icons.Filled.Search, null) },
+                    trailingIcon = {
+                        if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, stringResource(R.string.cancel)) }
+                    },
+                    colors = io.github.arcm111.dhikra.ui.components.dhikraFieldColors(),
+                    shape = io.github.arcm111.dhikra.ui.components.FieldShape,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            val sortBar: @Composable () -> Unit = {
+                // By letter or by number: two halves of one bar.
+                Row(Modifier.fillMaxWidth().clip(CircleShape).background(scheme.primary.copy(alpha = 0.07f)).padding(3.dp)) {
+                    listOf(false to R.string.quran_sort_letter, true to R.string.quran_sort_number).forEach { (value, label) ->
+                        val on = value == byNumber
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .clip(CircleShape)
+                                .background(if (on) scheme.primary else Color.Transparent)
+                                .clickable {
+                                    byNumber = value
+                                    QuranReading.setByNumber(context, value)
+                                    scope.launch { grid.scrollToItem(0) }
+                                }
+                                .padding(vertical = 7.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(stringResource(label), style = MaterialTheme.typography.labelLarge, color = if (on) scheme.onPrimary else scheme.primary)
+                        }
+                    }
+                }
+            }
+            val belowContent: @Composable () -> Unit = {
+                Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    searchField()
+                    sortBar()
+                }
+            }
+            if (header != null) {
+                Column(Modifier.fillMaxWidth().background(scheme.background)) {
+                    header(
+                        {
+                            ListenButton(on = recitation.on, tint = Color.White.copy(alpha = 0.9f))
+                            IconButton(onClick = onBookmarks, enabled = bookmarkCount > 0) {
+                                Icon(BookmarksIcon, stringResource(R.string.quran_bookmarks), tint = Color.White.copy(alpha = if (bookmarkCount > 0) 0.9f else 0.4f))
+                            }
+                        },
+                        {
+                            // On the green: where reading stopped, then the search.
+                            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                if (continueSurah != null && last != null) HeaderContinueCard(continueSurah, last.page) { onContinue(last) }
+                                io.github.arcm111.dhikra.ui.components.HeaderSearchField(query, stringResource(R.string.quran_search), { query = it })
+                            }
+                        },
+                    )
+                    Box(Modifier.padding(horizontal = 16.dp).padding(top = 10.dp, bottom = 8.dp)) { sortBar() }
+                }
+            } else PageHeader(
                 title = stringResource(R.string.quran_title),
                 onBack = onBack,
                 actions = {
+                    ListenButton(on = recitation.on, tint = scheme.primary)
                     IconButton(onClick = onBookmarks, enabled = bookmarkCount > 0) {
                         Icon(BookmarksIcon, stringResource(R.string.quran_bookmarks), tint = if (bookmarkCount > 0) scheme.primary else scheme.onSurfaceVariant.copy(alpha = 0.4f))
                     }
                 },
-                below = {
-                    Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            singleLine = true,
-                            placeholder = { Text(stringResource(R.string.quran_search)) },
-                            leadingIcon = { Icon(Icons.Filled.Search, null) },
-                            trailingIcon = {
-                                if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, stringResource(R.string.cancel)) }
-                            },
-                            colors = io.github.arcm111.dhikra.ui.components.dhikraFieldColors(),
-                            shape = io.github.arcm111.dhikra.ui.components.FieldShape,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        // By letter or by number: two halves of one bar.
-                        Row(Modifier.fillMaxWidth().clip(CircleShape).background(scheme.primary.copy(alpha = 0.07f)).padding(3.dp)) {
-                            listOf(false to R.string.quran_sort_letter, true to R.string.quran_sort_number).forEach { (value, label) ->
-                                val on = value == byNumber
-                                Box(
-                                    Modifier
-                                        .weight(1f)
-                                        .clip(CircleShape)
-                                        .background(if (on) scheme.primary else Color.Transparent)
-                                        .clickable {
-                                            byNumber = value
-                                            QuranReading.setByNumber(context, value)
-                                            scope.launch { grid.scrollToItem(0) }
-                                        }
-                                        .padding(vertical = 7.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(stringResource(label), style = MaterialTheme.typography.labelLarge, color = if (on) scheme.onPrimary else scheme.primary)
-                                }
-                            }
-                        }
-                    }
-                },
+                below = belowContent,
             )
         },
         containerColor = scheme.background,
@@ -345,7 +462,7 @@ private fun SurahIndex(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                if (continueSurah != null && last != null) {
+                if (continueInList && continueSurah != null && last != null) {
                     item(key = "continue", span = { GridItemSpan(maxLineSpan) }) {
                         ContinueCard(continueSurah, last.page) { onContinue(last) }
                     }
@@ -400,6 +517,17 @@ private fun SurahIndex(
                     Text(mark.orEmpty(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MustardLight)
                 }
             }
+            RecitationStrip(
+                recitation = recitation,
+                surahOf = surahOf,
+                away = true,
+                onReturn = { Recitation.attach(true) },
+                container = scheme.primary,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = padding.calculateBottomPadding() + 10.dp),
+            )
         }
     }
 }
@@ -432,6 +560,35 @@ private fun ContinueCard(surah: Surah, page: Int, onClick: () -> Unit) {
                     fontWeight = FontWeight.SemiBold,
                 )
             }
+        }
+    }
+}
+
+/** Where reading stopped, on the tab's green header: a lighter band, the gold Quran mark and a chevron to go on. */
+@Composable
+private fun HeaderContinueCard(surah: Surah, page: Int, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.large,
+        color = Color.White.copy(alpha = 0.12f),
+        contentColor = Color.White,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MustardLight.copy(alpha = 0.45f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(QuranIcon, null, tint = MustardLight, modifier = Modifier.size(26.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.quran_continue), style = MaterialTheme.typography.labelMedium, color = MustardLight)
+                Text(
+                    surahTitle(surah) + "  ·  " + pageLabel(page),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+            }
+            Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Color.White.copy(alpha = 0.8f))
         }
     }
 }

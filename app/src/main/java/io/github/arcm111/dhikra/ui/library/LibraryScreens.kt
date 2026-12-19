@@ -176,6 +176,10 @@ import androidx.compose.material3.Slider
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.foundation.layout.height
+import android.content.Intent
+import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import io.github.arcm111.dhikra.overlay.CounterOverlayService
 import io.github.arcm111.dhikra.overlay.OverlayCounterView
 import kotlin.math.roundToInt
 import androidx.compose.material3.Switch
@@ -288,6 +292,9 @@ fun SettingsScreen(
     /** How the floating counter fades while left alone. */
     overlayFade: OverlayFade = OverlayFade(),
     onOverlayFade: (OverlayFade) -> Unit = {},
+    /** Whether leaving the app with a counter open floats it. */
+    overlayAuto: Boolean = true,
+    onOverlayAuto: (Boolean) -> Unit = {},
     /** Shares the texts picked for the random reminders as a Dhikra file. */
     onShareReminders: () -> Unit = {},
     /** How many texts the random reminders have (the library's reminders). */
@@ -379,6 +386,8 @@ fun SettingsScreen(
                     item { PageHint(R.string.settings_overlay_hint) }
             item {
                 SettingsGroup {
+                    AutoFloatRow(overlayAuto, onOverlayAuto)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     SettingsRow(
                         title = stringResource(R.string.overlay_size),
                         leading = { RowIcon { Icon(painterResource(R.drawable.ic_pop_out), null, Modifier.size(20.dp)) } },
@@ -970,6 +979,35 @@ private val AppLanguage.label: Int
         AppLanguage.EN -> R.string.language_english
     }
 
+/**
+ * Floating a counter by itself when the app is left: on only once Android lets the app show over
+ * others — turning it on asks for it when it does not.
+ */
+@Composable
+private fun AutoFloatRow(enabled: Boolean, onChange: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    var allowed by remember { mutableStateOf(CounterOverlayService.canShow(context)) }
+    // Back from Android's page.
+    LifecycleResumeEffect(Unit) {
+        allowed = CounterOverlayService.canShow(context)
+        onPauseOrDispose {}
+    }
+    SwitchRow(
+        title = stringResource(R.string.overlay_auto),
+        subtitle = stringResource(if (allowed) R.string.overlay_auto_hint else R.string.overlay_auto_needs),
+        icon = { RowIcon { Icon(painterResource(R.drawable.ic_pop_out), null, Modifier.size(20.dp)) } },
+        checked = enabled && allowed,
+        onCheckedChange = { on ->
+            onChange(on)
+            if (on && !allowed) runCatching {
+                context.startActivity(
+                    Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:${context.packageName}".toUri()),
+                )
+            }
+        },
+    )
+}
+
 /** A setting turned on or off: its icon, title and what it does, and the switch. */
 @Composable
 private fun SwitchRow(
@@ -1349,9 +1387,11 @@ fun EntryEditorDialog(
     saveLabel: String? = null,
     /** A text of the random reminders: a Quran one may start inside its first ayah. */
     reminder: Boolean = initial?.reminder == true,
+    /** What a new text's title starts as (what was searched for and not found). */
+    newTitle: String = "",
 ) {
     var savingAsNew by remember { mutableStateOf(false) }
-    var title by rememberSaveable { mutableStateOf(initial?.title.orEmpty()) }
+    var title by rememberSaveable { mutableStateOf(initial?.title ?: newTitle) }
     var description by rememberSaveable { mutableStateOf(initial?.description.orEmpty()) }
     var opening by rememberSaveable { mutableStateOf(initial?.opening.orEmpty()) }
     var text by rememberSaveable { mutableStateOf(initial?.text.orEmpty()) }
@@ -1379,11 +1419,20 @@ fun EntryEditorDialog(
     // when another passage is picked.
     var startWord by rememberSaveable { mutableIntStateOf(initial?.quran?.word ?: 1) }
     LaunchedEffect(sura, fromAya) { if (initial?.quran?.let { it.sura == sura && uiDigits(it.from) == fromAya } != true) startWord = 1 }
+    // ...and end at a word of its last (0: all of it), back to all of it when its last ayah changes.
+    var endWord by rememberSaveable { mutableIntStateOf(initial?.quran?.end ?: 0) }
+    LaunchedEffect(sura, fromAya, toAya) {
+        if (initial?.quran?.let { it.sura == sura && uiDigits(it.from) == fromAya && uiDigits(it.to) == toAya } != true) endWord = 0
+    }
     val passage = wholePassage?.let { whole ->
-        if (!reminder || startWord <= 1) whole
+        if (!reminder || (startWord <= 1 && endWord <= 0)) whole
         else whole.copy(
-            ref = whole.ref.copy(word = startWord),
-            ayat = whole.ayat.mapIndexed { i, ayah -> if (i == 0) ayah.copy(text = Quran.fromWord(ayah.text, startWord)) else ayah },
+            ref = whole.ref.copy(word = startWord, end = endWord),
+            ayat = whole.ayat.mapIndexed { i, ayah ->
+                val first = if (i == 0) startWord else 1
+                val last = if (i == whole.ayat.lastIndex) endWord else 0
+                if (first > 1 || last > 0) ayah.copy(text = Quran.wordRange(ayah.text, first, last)) else ayah
+            },
         )
     }
     // A Quran text typed in before the Quran text was bundled, kept until a passage is picked.
@@ -1499,7 +1548,9 @@ fun EntryEditorDialog(
                             loading = ref != null && loaded?.first != ref,
                             showErrors = showErrors && !legacyText,
                             // A reminder: its start picked in the text itself.
-                            preview = if (reminder) ({ whole -> StartWordPassage(whole, startWord, onWord = { startWord = it }) }) else null,
+                            preview = if (reminder) ({ whole ->
+                                StartWordPassage(whole, startWord, endWord, onStart = { startWord = it }, onEnd = { endWord = it })
+                            }) else null,
                         )
                     }
                     if (!titled) CompactTextField(
@@ -2897,7 +2948,7 @@ internal fun CollectionBar(
 
 /** A new reminder's kind of text: a Quran passage, a du'a or a dhikr. */
 @Composable
-private fun ReminderTypeDialog(onPick: (ItemType) -> Unit, onDismiss: () -> Unit) {
+internal fun ReminderTypeDialog(onPick: (ItemType) -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.reminder_add)) },

@@ -18,6 +18,20 @@
     <!-- Optional: lets reminders fire at the exact minute; falls back to inexact alarms. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
+    <!-- Following the recitation another app plays (Android 10 on): its sound, once the user allows it
+         on Android's own prompt. The permission is the one Android asks for; the microphone is not used. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <!-- The apps that can be opened, to choose the one whose recitation is followed. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -109,6 +123,10 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="A floating dhikr counter the user keeps over other apps and taps to count." />
         </service>
+        <service
+            android:name=".recitation.RecitationService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
         <receiver
             android:name=".reminder.ReminderReceiver"
             android:exported="false" />

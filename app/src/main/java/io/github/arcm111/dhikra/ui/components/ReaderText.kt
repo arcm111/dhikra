@@ -1,5 +1,10 @@
 package io.github.arcm111.dhikra.ui.components
 
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.text.style.BaselineShift
 import android.icu.text.MessageFormat
@@ -52,10 +57,22 @@ private class Token(val text: String, val isMarker: Boolean, val isSign: Boolean
 private const val SIGN_SIZE = 0.85f
 private const val SIGN_SHIFT = -0.45f
 
+/**
+ * The text cut into runs of whitespace and of everything else, in one pass. (Not
+ * `Regex.findAll`: it makes a new matcher for each match, and on Android each one copies the whole
+ * text — a long surah's 13,000 tokens took most of a second.)
+ */
 private fun tokenize(text: String): List<Token> {
+    // The regex `\s` (ASCII whitespace), as before.
+    fun space(c: Char) = c == ' ' || c == '\t' || c == '\n' || c == '\u000B' || c == '\u000C' || c == '\r'
+    val tokens = ArrayList<Token>()
     var cumulative = 0f
-    return Regex("""\s+|\S+""").findAll(text).map { match ->
-        val value = match.value
+    var start = 0
+    while (start < text.length) {
+        val blank = space(text[start])
+        var end = start + 1
+        while (end < text.length && space(text[end]) == blank) end++
+        val value = text.substring(start, end)
         val isMarker = ArabicText.isAyahMarker(value)
         val isSign = !isMarker && ArabicText.isQuranicSign(value)
         cumulative += when {
@@ -63,8 +80,10 @@ private fun tokenize(text: String): List<Token> {
             isMarker -> MARKER_PAUSE_WEIGHT
             else -> ArabicText.letterWeight(value).coerceAtLeast(1).toFloat()
         }
-        Token(value, isMarker, isSign, cumulative)
-    }.toList()
+        tokens += Token(value, isMarker, isSign, cumulative)
+        start = end
+    }
+    return tokens
 }
 
 private const val MARKER_PAUSE_WEIGHT = 2f
@@ -101,6 +120,8 @@ fun ReaderText(
     onReachedEnd: (Boolean) -> Unit = {},
     onProgress: (Float) -> Unit = {},
     onTextLayout: (TextLayoutResult) -> Unit = {},
+    /** Receives where the ayat and their words lie, once laid out (a whole surah's text). */
+    onAyatLayout: ((AyatLayout) -> Unit)? = null,
 ) {
     val tokens = remember(text) { tokenize(text) }
     var current by remember(text) { mutableIntStateOf(-1) }
@@ -153,13 +174,43 @@ fun ReaderText(
     }
     val textStyle = style.copy(color = colors.ink)
 
+    // The rosettes, drawn over the text where their placeholders lie (in the text's order), lowered
+    // onto the middle of the letters (the font's metrics reach far above them).
+    var laid by remember(text) { mutableStateOf<TextLayoutResult?>(null) }
+    val laidOut: (TextLayoutResult) -> Unit = { laid = it; onTextLayout(it) }
+    val numbers = remember(tokens, ornamentalAyahMarkers) {
+        if (!ornamentalAyahMarkers) emptyList() else tokens.filter { it.isMarker }.map { it.text.drop(1) }
+    }
+    val numberMeasurer = rememberTextMeasurer(cacheSize = 32)
+    val rosettes = if (numbers.isEmpty()) Modifier else Modifier.drawWithContent {
+        drawContent()
+        val layout = laid ?: return@drawWithContent
+        val drop = (style.fontSize * MARKER_DROP).toPx()
+        layout.placeholderRects.forEachIndexed { i, placed ->
+            val number = numbers.getOrNull(i) ?: return@forEachIndexed
+            val rect = placed?.translate(0f, drop) ?: return@forEachIndexed
+            drawAyahRosette(rect, colors.accent)
+            val numberSize = style.fontSize * (if (number.length > 2) 0.40f else 0.45f)
+            val label = numberMeasurer.measure(number, ayahNumberStyle(numberSize, colors.ink), maxLines = 1, softWrap = false)
+            drawText(label, topLeft = Offset(rect.center.x - label.size.width / 2f, rect.center.y - label.size.height / 2f))
+        }
+    }
     // The platform's justification ignores inline content (the rosettes would drift away from
     // their slots), so a justified text with rosettes is justified here, by widening its spaces.
     if (markers.isEmpty() || style.textAlign != TextAlign.Justify) {
         val annotated = remember(tokens, current, colors, markers) {
-            buildReaderText(tokens, current, colors, markers, inlineContent, justification = null).text
+            buildReaderText(tokens, current, colors, markers, inlineContent, justification = null)
         }
-        Text(text = annotated, style = textStyle, inlineContent = inlineContent, modifier = modifier, onTextLayout = onTextLayout)
+        Text(
+            text = annotated.text,
+            style = textStyle,
+            inlineContent = inlineContent,
+            modifier = modifier.then(rosettes),
+            onTextLayout = { layout ->
+                laidOut(layout)
+                onAyatLayout?.invoke(ayatLayout(layout, tokens, annotated.tokenStarts))
+            },
+        )
         return
     }
 
@@ -184,10 +235,94 @@ fun ReaderText(
             }
         }
         val annotated = remember(tokens, current, colors, markers, justification) {
-            buildReaderText(tokens, current, colors, markers, inlineContent, justification).text
+            buildReaderText(tokens, current, colors, markers, inlineContent, justification)
         }
-        Text(text = annotated, style = startAligned, inlineContent = inlineContent, onTextLayout = onTextLayout)
+        Text(
+            text = annotated.text,
+            style = startAligned,
+            inlineContent = inlineContent,
+            modifier = rosettes,
+            onTextLayout = { layout ->
+                laidOut(layout)
+                onAyatLayout?.invoke(ayatLayout(layout, tokens, annotated.tokenStarts))
+            },
+        )
     }
+}
+
+/**
+ * Where the ayat of a text laid out lie, and their words (the signs written as words of their own
+ * not counted). The text's ayat follow each other from [firstAyah], each closed by its marker.
+ */
+class AyatLayout internal constructor(
+    private val layout: TextLayoutResult,
+    private val firstAyah: Int,
+    /** Where each word starts in the text. */
+    private val words: IntArray,
+    /** Each ayah's first word, in [words] (and, last, the number of words). */
+    private val ayat: IntArray,
+    /** Where each ayah's marker is in the text. */
+    private val markers: IntArray,
+) {
+    /** The top of the line of the [word]th word (from 1) of [ayah], or of the [ahead]th after it; null: not here. */
+    fun lineTop(ayah: Int, word: Int, ahead: Int = 0): Float? {
+        val i = ayah - firstAyah
+        if (i !in markers.indices || words.isEmpty()) return null
+        val at = (ayat[i] + word - 1).coerceIn(ayat[i], maxOf(ayat[i], ayat[i + 1] - 1)) + ahead
+        return layout.getLineTop(layout.getLineForOffset(words[at.coerceAtMost(words.lastIndex)]))
+    }
+
+    /** The part of each line [ayah] is on, to be lit (not the line's margins); null: not here. */
+    fun shape(ayah: Int): List<Rect>? {
+        val i = ayah - firstAyah
+        if (i !in markers.indices || ayat[i] > words.lastIndex) return null
+        return shape(words[ayat[i]], markers[i] + 1)
+    }
+
+    /** The same of the [word]th word (from 1) of [ayah] alone, without the signs after it. */
+    fun wordShape(ayah: Int, word: Int): List<Rect>? {
+        val i = ayah - firstAyah
+        if (i !in markers.indices || word < 1) return null
+        val at = ayat[i] + word - 1
+        if (at >= ayat[i + 1] || at > words.lastIndex) return null
+        val text = layout.layoutInput.text
+        val from = words[at]
+        var to = from
+        while (to < markers[i] && !text[to].isWhitespace() && text[to] != '\uFFFD') to++
+        return if (to > from) shape(from, to) else null
+    }
+
+    private fun shape(from: Int, to: Int): List<Rect> =
+        (layout.getLineForOffset(from)..layout.getLineForOffset(to - 1)).mapNotNull { line ->
+            val start = maxOf(from, layout.getLineStart(line))
+            val end = minOf(to, layout.getLineEnd(line, visibleEnd = true))
+            if (start >= end) return@mapNotNull null
+            val on = layout.getPathForRange(start, end).getBounds()
+            Rect(
+                left = maxOf(on.left, layout.getLineLeft(line)),
+                top = on.top,
+                right = minOf(on.right, layout.getLineRight(line)),
+                bottom = on.bottom,
+            ).takeIf { it.width > 0f }
+        }
+}
+
+private fun ayatLayout(layout: TextLayoutResult, tokens: List<Token>, starts: IntArray): AyatLayout {
+    val words = ArrayList<Int>(tokens.size / 2)
+    val ayat = arrayListOf(0)
+    val markers = ArrayList<Int>()
+    var first = 1
+    tokens.forEachIndexed { i, token ->
+        when {
+            token.isMarker -> {
+                if (markers.isEmpty()) first = ArabicText.toLatinDigits(token.text.drop(1)).toIntOrNull() ?: 1
+                markers += starts[i]
+                ayat += words.size
+            }
+            !token.isSign && token.text.isNotBlank() -> words += starts[i]
+        }
+    }
+    return AyatLayout(layout, first, words.toIntArray(), ayat.toIntArray(), markers.toIntArray())
 }
 
 /** The text with its reading-progress colors, rosette placeholders and optional justification. */
@@ -309,10 +444,19 @@ private fun justify(
  * Accessible text of an ayah marker: the number spelled out in Arabic ("تسعة"), falling back to
  * "آية". Letters rather than digits keep the marker inside the surrounding right-to-left run.
  */
-private fun spokenAyahNumber(number: String): String = runCatching {
-    MessageFormat("{0,spellout}", ULocale("ar"))
-        .format(arrayOf<Any>(ArabicText.toLatinDigits(number).toLong()))
-}.getOrNull()?.takeIf { text -> text.isNotBlank() && text.none { it.isDigit() } } ?: "آية"
+private fun spokenAyahNumber(number: String): String = synchronized(spokenNumbers) {
+    spokenNumbers.getOrPut(number) {
+        runCatching { spellout.format(arrayOf<Any>(ArabicText.toLatinDigits(number).toLong())) }
+            .getOrNull()?.takeIf { text -> text.isNotBlank() && text.none { it.isDigit() } } ?: "آية"
+    }
+}
+
+/**
+ * The ICU spell-out, made once, and the numbers already spelled out: making the formatter (its rules
+ * read anew) for each of a long surah's ayat took half a second opening it.
+ */
+private val spellout by lazy { MessageFormat("{0,spellout}", ULocale("ar")) }
+private val spokenNumbers = HashMap<String, String>()
 
 private fun ayahMarker(number: String, widthEm: Float, colors: ElementColors, numberSize: TextUnit, fontSize: TextUnit) =
     InlineTextContent(
@@ -322,10 +466,9 @@ private fun ayahMarker(number: String, widthEm: Float, colors: ElementColors, nu
             placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter,
         ),
     ) {
-        // The font's metrics reach far above its letters (for the marks over them): centred on
-        // them, the rosette sat high. Lowered onto the middle of the letters.
-        val drop = with(androidx.compose.ui.platform.LocalDensity.current) { (fontSize * MARKER_DROP).toDp() }
-        AyahMarker(number, colors, numberSize, Modifier.offset(y = drop))
+        // Nothing here: the rosettes are drawn over the text in one go ([rosettes]) — a composable
+        // (and a text layout) for each of a long surah's ayat made opening it slow. The placeholder
+        // keeps its room in the line.
     }
 
 /** How far the ayah rosettes are lowered from the text's centre, a share of the font size. */

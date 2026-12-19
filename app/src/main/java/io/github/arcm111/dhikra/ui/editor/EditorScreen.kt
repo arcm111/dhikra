@@ -420,7 +420,7 @@ fun EditorScreen(
         )
         // Subsections are added from the program tab's section editor.
         is EditorDialog.PickType -> StepTypePickerDialog(
-            onPick = { picked -> dialog = (picked as? NewStep.Of)?.let { EditorDialog.Item(d.sectionId, null, it.type) } },
+            onPick = { type -> dialog = EditorDialog.Item(d.sectionId, null, type) },
             onDismiss = { dialog = null },
         )
         is EditorDialog.DeleteSection -> ConfirmDeleteDialog(

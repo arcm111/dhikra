@@ -95,6 +95,13 @@ private object Route {
     const val QURAN = "quran"
     const val ADHKAR = "adhkar"
     const val GUIDE = "guide"
+    /** The library hub; a text or group opened from it ("hubitem/" + reference); the Quran at a place ("quranat/" + "sura,page"). */
+    const val HUB = "hub"
+    const val HUB_ITEM = "hubitem/"
+    const val QURAN_AT = "quranat/"
+    /** The favourites and the library, screens of their own (from the menu). */
+    const val FAVOURITES = "favourites"
+    const val LIBRARY = "library"
     /** The prayer times with the qibla compass shown (from the guide). */
     const val QIBLA = "qibla"
 
@@ -264,6 +271,11 @@ fun DhikraApp(viewModel: MainViewModel) {
         onOpenQuran = { navigate(Route.QURAN) },
         onOpenAdhkar = { navigate(Route.ADHKAR) },
         onOpenGuide = { navigate(Route.GUIDE) },
+        onOpenHub = { navigate(Route.HUB) },
+        onOpenHubItem = { ref -> navigate(Route.HUB_ITEM + ref) },
+        onOpenQuranAt = { place -> navigate(Route.QURAN_AT + "${place.sura},${place.page}") },
+        onOpenFavourites = { navigate(Route.FAVOURITES) },
+        onOpenLibrary = { navigate(Route.LIBRARY) },
         onOpenQibla = { navigate(Route.QIBLA) },
     )
     val settingsActions = SettingsActions(
@@ -337,6 +349,8 @@ fun DhikraApp(viewModel: MainViewModel) {
                     onOverlayScale = viewModel::setOverlayScale,
                     overlayFade = state.overlayFade,
                     onOverlayFade = viewModel::setOverlayFade,
+                    overlayAuto = state.overlayAuto,
+                    onOverlayAuto = viewModel::setOverlayAuto,
                     onShareReminders = shareReminders,
                     reminderCount = state.library.reminders.size,
                     onOpenPrayerTimes = { navigate(Route.PRAYER) },
@@ -345,6 +359,59 @@ fun DhikraApp(viewModel: MainViewModel) {
                 current == Route.QURAN -> io.github.arcm111.dhikra.ui.quran.QuranScreen(state = state, actions = homeActions, onBack = back)
                 current == Route.ADHKAR -> io.github.arcm111.dhikra.ui.hisn.AdhkarScreen(state = state, actions = homeActions, onBack = back)
                 current == Route.GUIDE -> io.github.arcm111.dhikra.ui.guide.GuideScreen(state = state, actions = homeActions, onBack = back)
+                current == Route.HUB -> io.github.arcm111.dhikra.ui.hub.HubScreen(
+                    state = state,
+                    actions = homeActions,
+                    onBack = back,
+                    onOpenHisn = { navigate(Route.ADHKAR) },
+                    onOpenGuide = { navigate(Route.GUIDE) },
+                    onOpenItem = { ref -> navigate(Route.HUB_ITEM + ref) },
+                )
+                current == Route.FAVOURITES -> io.github.arcm111.dhikra.ui.today.FavouritesScreen(state = state, actions = homeActions, onBack = back)
+                current == Route.LIBRARY -> androidx.compose.material3.Scaffold(
+                    topBar = { io.github.arcm111.dhikra.ui.components.PageHeader(title = stringResource(R.string.library), onBack = back) },
+                    containerColor = androidx.compose.material3.MaterialTheme.colorScheme.background,
+                ) { padding ->
+                    io.github.arcm111.dhikra.ui.library.LibraryTab(
+                        library = state.library,
+                        programs = state.libraryReaders,
+                        favourites = state.favourites,
+                        onSave = viewModel::saveEntry,
+                        onDelete = viewModel::deleteEntry,
+                        onSaveGroup = viewModel::saveGroup,
+                        onDeleteGroup = viewModel::deleteGroup,
+                        onSaveGroupCopy = viewModel::saveGroupCopy,
+                        onToggleFavourite = viewModel::toggleFavourite,
+                        listState = androidx.compose.foundation.lazy.rememberLazyListState(),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 8.dp, end = 16.dp, top = padding.calculateTopPadding() + 12.dp, bottom = 24.dp),
+                        bottomInset = padding.calculateBottomPadding(),
+                        onOpenItem = { ref -> navigate(Route.ITEM + ref) },
+                        onShareItems = homeActions.onShareItems,
+                    )
+                }
+                current.startsWith(Route.QURAN_AT) -> {
+                    val place = current.removePrefix(Route.QURAN_AT).split(',').mapNotNull { it.toIntOrNull() }
+                        .takeIf { it.size == 2 }?.let { io.github.arcm111.dhikra.data.QuranPlace(it[0], it[1]) }
+                    io.github.arcm111.dhikra.ui.quran.QuranScreen(state = state, actions = homeActions, onBack = back, openAt = place)
+                }
+                current.startsWith(Route.HUB_ITEM) -> {
+                    val ref = current.removePrefix(Route.HUB_ITEM)
+                    LibraryItemViewer(
+                        ref = ref,
+                        library = state.library,
+                        favourites = state.favourites,
+                        onToggleFavourite = viewModel::toggleFavourite,
+                        programs = state.libraryReaders,
+                        onSaveEntry = viewModel::saveEntry,
+                        onDeleteEntry = viewModel::deleteEntry,
+                        onSaveGroup = viewModel::saveGroup,
+                        onDeleteGroup = viewModel::deleteGroup,
+                        onShareFile = { shareItem(it) },
+                        onDismiss = back,
+                        textScale = state.textScale,
+                        lockOriginals = true,
+                    )
+                }
                 current == Route.CALENDAR -> io.github.arcm111.dhikra.ui.calendar.CalendarScreen(
                     onBack = back,
                     timeZone = state.prayerTimes?.city?.timeZone,
@@ -417,14 +484,14 @@ fun DhikraApp(viewModel: MainViewModel) {
                     LibraryItemViewer(
                         ref = ref,
                         library = state.library,
-                        favourite = ref in state.favourites,
-                        onToggleFavourite = { viewModel.toggleFavourite(ref) },
+                        favourites = state.favourites,
+                        onToggleFavourite = viewModel::toggleFavourite,
                         programs = state.libraryReaders,
                         onSaveEntry = viewModel::saveEntry,
                         onDeleteEntry = viewModel::deleteEntry,
                         onSaveGroup = viewModel::saveGroup,
                         onDeleteGroup = viewModel::deleteGroup,
-                        onShareFile = { shareItem(ref) },
+                        onShareFile = { shareItem(it) },
                         onDismiss = back,
                         textScale = state.textScale,
                     )

@@ -639,15 +639,17 @@ data class ProgramStore(
     /**
      * This store with the app's built-in programs ([defaults], a newer version of them): a built-in
      * program already here is replaced by its new version, with its library; one not here yet is
-     * added. The user's own programs and their libraries, and the program being followed, stay as
+     * added (the built-in ones stay together, in their order, where the first of them was). The user's own programs and their libraries, and the program being followed, stay as
      * they are. Section and step ids that would clash with another program's get fresh ones.
      */
     fun withDefaults(defaults: ProgramStore): ProgramStore {
         val builtIn = defaults.programs.mapTo(mutableSetOf()) { it.id }
         val taken = programs.filterNot { it.id in builtIn }.flatMapTo(mutableSetOf()) { it.ids }
         val fresh = defaults.programs.map { program -> program.withIdsOutside(taken).also { taken += it.ids } }
-        val merged = programs.map { existing -> fresh.firstOrNull { it.id == existing.id } ?: existing } +
-            fresh.filter { added -> programs.none { it.id == added.id } }
+        val own = programs.filterNot { it.id in builtIn }
+        // The user's programs before the first built-in one (all of them, when there is none yet).
+        val before = programs.takeWhile { it.id !in builtIn }.size
+        val merged = own.take(before) + fresh + own.drop(before)
         val libraries = allLibraries + defaults.programs.associate { it.id to defaults.libraryOf(it.id) }
         val active = if (merged.any { it.id == activeId }) activeId else defaults.activeId
         return ProgramStore(merged, active, libraries[active] ?: Library(), libraries - active)

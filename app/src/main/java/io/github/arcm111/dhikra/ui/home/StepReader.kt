@@ -1,5 +1,13 @@
 package io.github.arcm111.dhikra.ui.home
 
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
+import io.github.arcm111.dhikra.ui.components.AyatLayout
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.distinctUntilChanged
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.text.TextStyle
@@ -84,12 +92,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -245,6 +255,12 @@ fun StepReader(
     onPageShown: (page: Int, count: Int) -> Unit = { _, _ -> },
     /** Read only: buttons of its own on the top bar (e.g. the Quran reader's bookmarks). */
     readOnlyActions: (@Composable RowScope.() -> Unit)? = null,
+    /** Read only: the step's title in the top bar, between the way out and its buttons (no title under it). */
+    titleInTopBar: Boolean = false,
+    /** Read only: the place to go along with in the text, as it moves (a recitation heard). */
+    follow: ReaderFollow? = null,
+    /** Read only: what stands under the pages. */
+    readOnlyFooter: (@Composable () -> Unit)? = null,
     /** Told the step shown (its id), as the reader moves from step to step. */
     onStepShown: (String) -> Unit = {},
 ) {
@@ -371,6 +387,8 @@ fun StepReader(
                     readOnly = readOnly,
                     startPage = if (index == initialPage) startPage else 0,
                     onPageShown = onPageShown,
+                    follow = follow,
+                    readOnlyFooter = readOnlyFooter,
                     modifier = Modifier.graphicsLayer {
                         // The screens leaving or entering dim and shrink a little, like cards of a stack.
                         // A page past the pager's end — kept composed a moment after the step shown is
@@ -423,6 +441,7 @@ fun StepReader(
                     editing = editingId == page.id,
                     readOnly = readOnly,
                     readOnlyActions = readOnlyActions,
+                    title = page.step.title.takeIf { titleInTopBar && readOnly },
                     menu = {
                         val text = page.texts.getOrNull(shownText[page.id] ?: 0) ?: page.step
                         // Something of its own to edit: a library text, or a task's words.
@@ -434,7 +453,7 @@ fun StepReader(
                     },
                 )
                 // The step's title; a group's with its mark and the text shown among its texts («٣/٥»).
-                StepTitle(
+                if (!(titleInTopBar && readOnly)) StepTitle(
                     step = page.step,
                     textPosition = page.step.takeIf { it.isGroup && page.texts.size > 1 }
                         ?.let { groupPosition((shownText[page.id] ?: 0) + 1, page.texts.size) },
@@ -491,6 +510,8 @@ private fun ReaderStepScreen(
     /** The page of the text opened on to start at (see [StepReader]). */
     startPage: Int = 0,
     onPageShown: (page: Int, count: Int) -> Unit = { _, _ -> },
+    follow: ReaderFollow? = null,
+    readOnlyFooter: (@Composable () -> Unit)? = null,
 ) {
     val step = page.step
     val texts = page.texts
@@ -740,8 +761,10 @@ private fun ReaderStepScreen(
                         cycle = cycle,
                         onCycleStart = { cycleStart = it },
                         onReachedEnd = { awaitingTap = it },
+                        follow = follow.takeIf { i == current },
                     )
                 }
+                readOnlyFooter?.invoke()
                 // A group's place among its texts is in the title on top (no dots here, saving room).
                 if (choice) {
                     BackToOptions(onClick = { choosing = true })
@@ -861,6 +884,56 @@ private fun ReaderStepScreen(
 }
 
 /**
+ * A recitation the reader goes along with: [place] is its ayah and word (both lit on the page), read as
+ * it moves; while it is [Place.turning], the pages turn with it. [onLeft]: its reader turned one by hand.
+ */
+class ReaderFollow(val place: () -> Place?, val onLeft: () -> Unit) {
+    data class Place(val ayah: Int, val word: Int, val turning: Boolean)
+}
+
+/** The light behind the ayah recited. */
+private val FollowedAyah = MustardLight.copy(alpha = 0.17f)
+
+/** The one behind its word. */
+private val FollowedWord = MustardLight.copy(alpha = 0.42f)
+
+/** The words the pages turn ahead of the one recited, for the eye to go on. */
+private const val FOLLOW_WORDS_AHEAD = 1
+
+/** The room above and below the Quran's text on its pages. */
+private val QuranTextMargin = 20.dp
+
+/**
+ * Turns to [page]. A text just opened may have its pages counted before they are laid out: it is
+ * turned again, then, the frames after. A touch meanwhile stops it, not what comes after.
+ */
+private suspend fun PagerState.turnTo(page: Int) {
+    try {
+        for (attempt in 1..30) {
+            if (currentPage == page) return
+            if (kotlin.math.abs(page - currentPage) > 2) scrollToPage(page) else animateScrollToPage(page)
+            if (currentPage != page) withFrameNanos { }
+        }
+    } catch (_: kotlinx.coroutines.CancellationException) {
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+    }
+}
+
+/** Lights the lines' parts [shape], [down] from where they lie, with some [room] at their sides. */
+private fun DrawScope.light(shape: List<Rect>, color: Color, down: Int, room: Dp) = translate(top = down.toFloat()) {
+    val side = room.toPx()
+    val edge = 2.5.dp.toPx()
+    shape.forEach { on ->
+        drawRoundRect(
+            color,
+            topLeft = Offset(on.left - side, on.top + edge),
+            size = Size(on.width + 2 * side, on.height - 2 * edge),
+            cornerRadius = CornerRadius(10.dp.toPx()),
+        )
+    }
+}
+
+/**
  * A text of the step (its own, or one of its group's), cut into pages that fit the screen, turned
  * sideways, with «١ / ٣» under them: its opening stays above the pages, its source and notes come
  * after its last line.
@@ -881,7 +954,10 @@ private fun TextSheet(
     cycle: Int,
     onCycleStart: (Long) -> Unit,
     onReachedEnd: (Boolean) -> Unit,
+    follow: ReaderFollow? = null,
 ) {
+    // Where the ayat lie, and the height of the opening over them; only for a recitation followed.
+    var ayat by remember(text.id, textScale) { mutableStateOf<Pair<AyatLayout, Int>?>(null) }
     // Where the text's lines (and the source and notes under it) lie, once laid out.
     var spans by remember(text.id, textScale) { mutableStateOf<List<Span>?>(null) }
     val latestPageCount by rememberUpdatedState(onPageCount)
@@ -889,8 +965,10 @@ private fun TextSheet(
     val density = LocalDensity.current
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         // The opening (أعوذ بالله…, بسم الله…) heads the text, so it shows on its first page only.
+        // (The Quran's with more room above and below it, easier to read.)
+        val margin = if (text.type == ItemType.QURAN) QuranTextMargin else 8.dp
         BoxWithConstraints(
-            Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp, bottom = 8.dp)
+            Modifier.weight(1f).fillMaxWidth().padding(top = margin, bottom = margin)
         ) {
             val height = constraints.maxHeight
             val cuts = remember(spans, height) { spans?.let { cutIntoPages(it, height) } }
@@ -904,10 +982,57 @@ private fun TextSheet(
                 if (current) latestFit(height, needed)
             }
             val single = (cuts?.size ?: 1) <= 1
+            // The ayah recited and its word, lit behind the text (which is not drawn again for them).
+            val lit by remember(follow) {
+                derivedStateOf {
+                    val ayah = follow?.place()?.ayah ?: return@derivedStateOf null
+                    ayat?.let { (layout, opening) -> layout.shape(ayah)?.let { it to opening } }
+                }
+            }
+            val litWord by remember(follow) {
+                derivedStateOf {
+                    val place = follow?.place() ?: return@derivedStateOf null
+                    ayat?.let { (layout, opening) -> layout.wordShape(place.ayah, place.word)?.let { it to opening } }
+                }
+            }
+            if (follow != null) {
+                // The pages turn with the recitation…
+                LaunchedEffect(follow, cuts) {
+                    val pages = cuts ?: return@LaunchedEffect
+                    snapshotFlow {
+                        val place = follow.place()?.takeIf { it.turning }
+                        val (layout, opening) = ayat ?: return@snapshotFlow null
+                        // (Their number is told a moment after they are cut.)
+                        if (place == null || pagerState.pageCount != pages.size) return@snapshotFlow null
+                        if (place.ayah == 0) return@snapshotFlow 0
+                        layout.lineTop(place.ayah, place.word, FOLLOW_WORDS_AHEAD)
+                            ?.let { top -> pages.indexOfLast { it.top <= top + opening + 1 }.coerceAtLeast(0) }
+                    }.distinctUntilChanged().collect { page ->
+                        if (page != null) pagerState.turnTo(page)
+                    }
+                }
+                // …until one is turned by hand.
+                val dragged by pagerState.interactionSource.collectIsDraggedAsState()
+                LaunchedEffect(follow, dragged) { if (dragged) follow.onLeft() }
+            }
             // The text is laid out once, out of sight: it records its drawing, and each page draws
             // its slice of that drawing. Laying the whole text out on every page (a long surah, its
             // justification measured again each time) made turning the pages lag.
             val drawing = rememberGraphicsLayer()
+            // Recorded again only when what it draws has changed (the text, its size, the text's
+            // scale, its notes opened or folded, the reading highlight playing): the screen around it
+            // recomposing as the pages turn invalidates its drawing, and recording a long surah anew
+            // each time (~70 ms) made the pages lag as they settled. While reading aloud it is
+            // recorded every time (the highlight moves).
+            val recordedFor = remember(drawing) { arrayOfNulls<Any>(1) }
+            val drawn = listOf(text, textScale, notesOpen, playing, cycle)
+            val record = Modifier.drawWithContent {
+                val now = drawn + size
+                if (playing || recordedFor[0] != now) {
+                    drawing.record { this@drawWithContent.drawContent() }
+                    recordedFor[0] = now
+                }
+            }
             Box(Modifier.layout { measurable, constraints ->
                 val laidOut = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
                 layout(0, 0) { laidOut.place(0, 0) }
@@ -925,9 +1050,10 @@ private fun TextSheet(
                     notesOpen = notesOpen,
                     onNotesFold = { notesFold = true },
                     onNotesSpan = { notesSpan = it },
+                    onAyat = if (follow == null) null else ({ layout, opening -> ayat = layout to opening }),
                     modifier = Modifier
                         .width(this@BoxWithConstraints.maxWidth)
-                        .drawWithContent { drawing.record { this@drawWithContent.drawContent() } },
+                        .then(record),
                 )
             }
             HorizontalPager(
@@ -967,12 +1093,17 @@ private fun TextSheet(
                                 } else Modifier
                             )
                             // Nothing until laid out, so it does not flash unpaged.
-                            .drawBehind { if (cuts != null) translate(top = -top.toFloat()) { drawLayer(drawing) } },
+                            .drawBehind {
+                                if (cuts == null) return@drawBehind
+                                lit?.let { (shape, opening) -> light(shape, FollowedAyah, opening - top, 5.dp) }
+                                litWord?.let { (shape, opening) -> light(shape, FollowedWord, opening - top, 3.dp) }
+                                translate(top = -top.toFloat()) { drawLayer(drawing) }
+                            },
                     )
                 }
             }
         }
-        if (pagerState.pageCount > 1) PageNumber(pagerState.currentPage, pagerState.pageCount)
+        if (pagerState.pageCount > 1) PageNumberOf(pagerState)
     }
 }
 
@@ -1091,6 +1222,9 @@ private val ChoiceIcon: ImageVector = materialIcon("DhikraChoice") {
 }
 
 /** «٢ / ٣»: the page shown of a text's pages. */
+@Composable
+private fun PageNumberOf(pagerState: PagerState) = PageNumber(pagerState.currentPage, pagerState.pageCount)
+
 @Composable
 private fun PageNumber(page: Int, count: Int) {
     val spoken = stringResource(R.string.reader_page_position, uiDigits(page + 1), uiDigits(count))
@@ -1263,6 +1397,8 @@ private fun ReaderTopBar(
     readOnly: Boolean = false,
     /** Read only: buttons of its own, at the far end. */
     readOnlyActions: (@Composable RowScope.() -> Unit)? = null,
+    /** Read only: the title between the way out and its buttons; null: none there. */
+    title: String? = null,
     /** The step's menu, at the far end (top left in Arabic). */
     menu: @Composable () -> Unit = {},
 ) {
@@ -1277,6 +1413,17 @@ private fun ReaderTopBar(
         }
         if (editing) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { EditingBadge() }
+        } else if (readOnly && title != null) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = NightInk,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+            )
         } else if (readOnly) {
             Spacer(Modifier.weight(1f))
         } else {
@@ -1499,6 +1646,8 @@ private fun PageTexts(
     notesOpen: Boolean = false,
     onNotesFold: () -> Unit = {},
     onNotesSpan: (Span?) -> Unit = {},
+    /** Told where the ayat lie, and the height of the opening over them. */
+    onAyat: ((AyatLayout, Int) -> Unit)? = null,
 ) {
     val inGroup = step.isGroup
     val quran = item.type == ItemType.QURAN
@@ -1523,6 +1672,9 @@ private fun PageTexts(
         if (shifted.isNotEmpty() || after != null) latestSpans(listOfNotNull(opening) + shifted + listOfNotNull(after))
         latestNotesSpan(after)
     }
+    var ayat by remember { mutableStateOf<AyatLayout?>(null) }
+    val latestAyat by rememberUpdatedState(onAyat)
+    LaunchedEffect(ayat, openingHeight, onAyat != null) { ayat?.let { latestAyat?.invoke(it, openingHeight) } }
 
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         if (item.opening.isNotBlank()) {
@@ -1557,6 +1709,7 @@ private fun PageTexts(
                         Span(layout.getLineTop(it).toInt(), ceil(layout.getLineBottom(it)).toInt())
                     }
                 },
+                onAyatLayout = if (quran) ({ ayat = it }) else null,
                 modifier = Modifier.fillMaxWidth().onSizeChanged { textHeight = it.height },
             )
         }

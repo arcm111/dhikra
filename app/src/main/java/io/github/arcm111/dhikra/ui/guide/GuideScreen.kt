@@ -1,5 +1,16 @@
 package io.github.arcm111.dhikra.ui.guide
 
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.runtime.mutableIntStateOf
+import io.github.arcm111.dhikra.ui.theme.MustardLight
 import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -176,7 +187,10 @@ fun GuideScreen(state: UiState, actions: HomeActions, onBack: () -> Unit) {
             } ?: back()
         }
         page.startsWith("walk:") -> g.sections[page.removePrefix("walk:")]
-            ?.let { Walkthrough(g, it, cards, onBack = ::back) } ?: back()
+            ?.let {
+                if (io.github.arcm111.dhikra.FeatureFlags.GUIDE_ILLUSTRATIONS) Walkthrough(g, it, cards, onBack = ::back)
+                else PlainWalkthrough(g, it, cards, onBack = ::back)
+            } ?: back()
         page.startsWith("count:") -> g.sections[page.removePrefix("count:")]
             ?.let { CounterReader(g, it, state, actions, onClose = ::back) } ?: back()
         page == "bookmarks" -> HitsPage(
@@ -450,6 +464,11 @@ private fun StepCard(guide: Guide, step: GuideStep, cards: StepCallbacks, highli
                 contentAlignment = Alignment.Center,
             ) { Text(uiDigits(step.order), style = MaterialTheme.typography.labelLarge, color = scheme.primary, fontWeight = FontWeight.SemiBold) }
             Spacer(Modifier.width(12.dp))
+            // Its drawing, small, at the far side of the card.
+            val drawing: @Composable () -> Unit = {
+                step.figure?.takeIf { io.github.arcm111.dhikra.FeatureFlags.GUIDE_ILLUSTRATIONS }
+                    ?.let { GuideFigure(it, Modifier.padding(start = 10.dp, end = 12.dp).size(64.dp)) }
+            }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     step.text,
@@ -512,6 +531,7 @@ private fun StepCard(guide: Guide, step: GuideStep, cards: StepCallbacks, highli
                     }
                 }
             }
+            drawing()
             IconButton(onClick = { cards.onBookmark(step) }) {
                 Icon(
                     if (bookmarked) BookmarkFilledIcon else BookmarkIcon,
@@ -710,6 +730,205 @@ private fun EvidenceSheet(guide: Guide, title: String, refs: List<EvidenceRef>, 
 /** A section followed one step per screen, with back and next, its evidence a tap away. */
 @Composable
 private fun Walkthrough(guide: Guide, section: GuideSection, cards: StepCallbacks, onBack: () -> Unit) {
+    val pager = rememberPagerState { section.steps.size }
+    val scope = rememberCoroutineScope()
+    // Full screen, on a deep blue: the app's own pieces (buttons, chips, the progress) in its blues.
+    io.github.arcm111.dhikra.ui.components.LightStatusBarIcons()
+    io.github.arcm111.dhikra.ui.components.LightNavigationBarIcons()
+    MaterialTheme(colorScheme = walkthroughColors(MaterialTheme.colorScheme), typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
+    val scheme = MaterialTheme.colorScheme
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(WalkthroughTop, FigureBlue, WalkthroughBottom)))) {
+    Scaffold(
+        topBar = {
+            Row(
+                Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(horizontal = 4.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.close), tint = Color.White) }
+                Text(section.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        },
+        bottomBar = {
+            Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+                LinearProgressIndicator(
+                    progress = { (pager.currentPage + 1f) / section.steps.size },
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                    trackColor = Color.White.copy(alpha = 0.15f),
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(
+                        onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } },
+                        enabled = pager.currentPage > 0,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text(stringResource(R.string.guide_previous)) }
+                    Text(
+                        stringResource(R.string.guide_step_of, uiDigits(pager.currentPage + 1), uiDigits(section.steps.size)),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = scheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.weight(1f),
+                    )
+                    val last = pager.currentPage == section.steps.lastIndex
+                    Button(
+                        onClick = { if (last) onBack() else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text(stringResource(if (last) R.string.guide_done else R.string.guide_next)) }
+                }
+            }
+        },
+        containerColor = Color.Transparent,
+        contentColor = Color.White,
+        contentWindowInsets = WindowInsets(0),
+    ) { padding ->
+        HorizontalPager(state = pager, modifier = Modifier.fillMaxSize().padding(padding)) { i ->
+            val step = section.steps[i]
+            // Shown: its drawing moves, and its words come one part at a time (staying until Next).
+            val shown = pager.currentPage == i
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                // What is done, large, on the screen's own blue; moving while shown.
+                step.figure?.let { GuideFigure(it, Modifier.fillMaxWidth().widthIn(max = 340.dp).aspectRatio(1f), animate = shown, panel = false) }
+                Text(
+                    uiDigits(step.order),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = scheme.primary,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                StepCaptions(step, shown, cards.textScale)
+                guide.words(step.shown)?.let { words ->
+                    Text(words, fontFamily = MushafFont, fontSize = (26 * cards.textScale).sp, lineHeight = (46 * cards.textScale).sp, color = scheme.primary, textAlign = TextAlign.Center)
+                }
+                Chips(step)
+                if (step.notes.isNotBlank()) Text(step.notes, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                if (step.evidence.isNotEmpty()) {
+                    OutlinedButton(onClick = { cards.onEvidence(step.text, step.evidence) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Icon(ScrollIcon, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.guide_evidence_line, shortSources(guide, step.evidence)))
+                    }
+                }
+                step.link?.let { link -> LinkButton(link, cards.onLink) }
+                if (step.variants.isNotEmpty()) {
+                    Text(stringResource(R.string.guide_variants, uiDigits(step.variants.size)), style = MaterialTheme.typography.labelLarge, color = scheme.primary)
+                    step.variants.forEach { v ->
+                        Surface(
+                            onClick = { cards.onEvidence(v.text, v.evidence) },
+                            shape = MaterialTheme.shapes.medium,
+                            color = scheme.primary.copy(alpha = 0.05f),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        ) {
+                            Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(v.text, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+                                guide.words(v.shown)?.let { words ->
+                                    Text(words, fontFamily = MushafFont, fontSize = (20 * cards.textScale).sp, lineHeight = (36 * cards.textScale).sp, color = scheme.primary, textAlign = TextAlign.Center)
+                                }
+                                Text(shortSources(guide, v.evidence), style = MaterialTheme.typography.labelSmall, color = scheme.primary)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    }
+    }
+}
+
+/** The step by step's blues, top to bottom (round [FigureBlue] in the middle). */
+private val WalkthroughTop = Color(0xFF0A2140)
+private val WalkthroughBottom = Color(0xFF16477A)
+
+/** The app's colours for the step by step, on its deep blue: light blue for what is done, white words. */
+private fun walkthroughColors(base: androidx.compose.material3.ColorScheme) = base.copy(
+    primary = Color(0xFFA9D3FF),
+    onPrimary = Color(0xFF0A2140),
+    primaryContainer = Color(0xFF1E4F84),
+    onPrimaryContainer = Color.White,
+    background = FigureBlue,
+    onBackground = Color.White,
+    surface = Color(0xFF123A66),
+    onSurface = Color.White,
+    onSurfaceVariant = Color(0xFFB9CCE3),
+    surfaceVariant = Color(0xFF1B456F),
+    surfaceContainerLowest = Color(0xFF123A66),
+    outline = Color.White.copy(alpha = 0.45f),
+    outlineVariant = Color.White.copy(alpha = 0.2f),
+)
+
+/** How long each part of a step's words waits before the next shows (ms). */
+private const val CAPTION_MS = 1600L
+
+/**
+ * The step's words one part at a time — cut where it pauses («،» «:» «؛») — each fading in after
+ * the last while the step is [shown], all of them staying until the next step; for a step done
+ * more than once (×٣), its count lit one by one as the drawing loops.
+ */
+@Composable
+private fun StepCaptions(step: GuideStep, shown: Boolean, textScale: Float) {
+    val parts = remember(step.id) { step.text.split(Regex("(?<=[،:؛])\\s+")).filter { it.isNotBlank() } }
+    var revealed by rememberSaveable(step.id) { mutableIntStateOf(0) }
+    var counted by rememberSaveable(step.id) { mutableIntStateOf(0) }
+    LaunchedEffect(shown) {
+        if (!shown) return@LaunchedEffect
+        if (revealed == 0) revealed = 1
+        while (revealed < parts.size) {
+            kotlinx.coroutines.delay(CAPTION_MS)
+            revealed++
+        }
+    }
+    LaunchedEffect(shown) {
+        if (!shown || step.repeat <= 1) return@LaunchedEffect
+        while (counted < step.repeat) {
+            counted++
+            kotlinx.coroutines.delay(FIGURE_CYCLE_MS.toLong())
+        }
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        parts.forEachIndexed { index, part ->
+            androidx.compose.animation.AnimatedVisibility(
+                visible = index < revealed,
+                enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(500)) +
+                    androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(500)) { it / 3 },
+            ) {
+                Text(
+                    part,
+                    fontSize = ((if (index == 0) 24 else 20) * textScale).sp,
+                    lineHeight = ((if (index == 0) 36 else 31) * textScale).sp,
+                    fontWeight = if (index == 0) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (index == 0) Color.White else Color.White.copy(alpha = 0.88f),
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+        if (step.repeat > 1) {
+            // «١ • ٢ • ٣»: the times done so far lit.
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                for (n in 1..step.repeat) {
+                    val lit = n <= counted
+                    Box(
+                        Modifier.size(30.dp).clip(CircleShape)
+                            .background(if (lit) MustardLight else Color.White.copy(alpha = 0.1f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            uiDigits(n),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = if (lit) FigureBlue else Color.White.copy(alpha = 0.6f),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The step by step as it was before the drawings (while [FeatureFlags.GUIDE_ILLUSTRATIONS] is off). */
+@Composable
+private fun PlainWalkthrough(guide: Guide, section: GuideSection, cards: StepCallbacks, onBack: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val pager = rememberPagerState { section.steps.size }
     val scope = rememberCoroutineScope()

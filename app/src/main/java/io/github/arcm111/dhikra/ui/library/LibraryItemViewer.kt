@@ -1,5 +1,9 @@
 package io.github.arcm111.dhikra.ui.library
 
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.foundation.layout.fillMaxHeight
 import io.github.arcm111.dhikra.ui.components.PageHeader
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
@@ -71,27 +75,46 @@ import io.github.arcm111.dhikra.ui.uiDigits
  * keeps them) read full screen (a screen of its own, back going back), read-only: in the header its collection and title, its favourite
  * mark (always in view), editing it, and sharing it (as words, or as a Dhikra file another phone
  * imports); below, the text in its reading style — a group's texts one after the other, each with
- * its repetitions. Closes by itself when what it shows is deleted.
+ * its repetitions. Swiped up and down, the next or previous text (or group) of its collection, in
+ * the library's order: where it stands among them in the header ("3 / 24") and on a thin bar at the
+ * side, and the next and previous ones named at the ends of the page. Closes by itself when what it
+ * shows is deleted.
  */
 @Composable
 internal fun LibraryItemViewer(
     ref: String,
     library: Library,
-    favourite: Boolean,
-    onToggleFavourite: () -> Unit,
+    /** The favourites ([io.github.arcm111.dhikra.data.Favourites] references), and marking or unmarking one. */
+    favourites: List<String>,
+    onToggleFavourite: (String) -> Unit,
     /** All the programs, to tell the editors how many steps read the text or group. */
     programs: List<io.github.arcm111.dhikra.data.Program>,
     onSaveEntry: (LibraryEntry) -> Unit,
     onDeleteEntry: (String) -> Unit,
     onSaveGroup: (io.github.arcm111.dhikra.data.LibraryGroup) -> Unit,
     onDeleteGroup: (String) -> Unit,
-    /** Shares it as a Dhikra file; null when not offered. */
-    onShareFile: (() -> Unit)?,
+    /** Shares a text or group (its reference) as a Dhikra file; null when not offered. */
+    onShareFile: ((String) -> Unit)?,
     onDismiss: () -> Unit,
     textScale: Float = 1f,
+    /** From the library hub: the app's own texts and groups locked — no editing, «نسخ للتعديل» instead ([io.github.arcm111.dhikra.data.LibraryLocks]). */
+    lockOriginals: Boolean = false,
 ) {
-    val id = ref.substringAfter(':')
-    val group = if (ref.startsWith("group:")) library.group(id) else null
+    // The one in view (swiped to), and the others of its collection round it, in the library's order.
+    var shown by androidx.compose.runtime.saveable.rememberSaveable(ref) { mutableStateOf(ref) }
+    val siblings = remember(library, shown) { siblingsOf(shown, library) }
+    val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = siblings.indexOf(shown).coerceAtLeast(0)) { siblings.size }
+    val latestSiblings by androidx.compose.runtime.rememberUpdatedState(siblings)
+    androidx.compose.runtime.LaunchedEffect(pager) {
+        androidx.compose.runtime.snapshotFlow { pager.currentPage }.collect { page -> latestSiblings.getOrNull(page)?.let { shown = it } }
+    }
+    // Edited (its title, so its place in the order, changed): kept in view.
+    androidx.compose.runtime.LaunchedEffect(siblings) {
+        val at = siblings.indexOf(shown)
+        if (at >= 0 && at != pager.currentPage) pager.scrollToPage(at)
+    }
+    val id = shown.substringAfter(':')
+    val group = if (shown.startsWith("group:")) library.group(id) else null
     val entry = if (group == null) library.entry(id) else null
     if (group == null && entry == null) {
         androidx.compose.runtime.LaunchedEffect(Unit) { onDismiss() }
@@ -99,11 +122,40 @@ internal fun LibraryItemViewer(
     }
     val type = group?.type ?: entry!!.type
     val colors = type.colors()
-    val title = group?.title ?: shownTitle(entry!!, rememberSurahNames())
+    val surahNames = rememberSurahNames()
+    val title = group?.title ?: shownTitle(entry!!, surahNames)
+    val position = siblings.indexOf(shown)
+    val favourite = shown in favourites
     val context = LocalContext.current
     val resources = LocalResources.current
     // Editing it: its editor over the view (deleting it closes the view).
     var editing by remember { mutableStateOf(false) }
+    val locked = lockOriginals && io.github.arcm111.dhikra.data.LibraryLocks.isLocked(shown)
+    // A locked one copied: the copy's editor (nothing kept unless saved), the copy shown once saved.
+    var copying by remember { mutableStateOf(false) }
+    if (copying) {
+        val copyTitle = { t: String -> resources.getString(R.string.section_copy, t) }
+        if (group != null) {
+            val copy = remember(group.id) { io.github.arcm111.dhikra.data.LibraryLocks.copyOf(group, copyTitle) }
+            GroupEditorDialog(
+                type = copy.type,
+                initial = copy,
+                library = library,
+                onDismiss = { copying = false },
+                onSave = { onSaveGroup(it); copying = false; shown = io.github.arcm111.dhikra.data.Favourites.group(it.id) },
+                onSaveEntry = onSaveEntry,
+            )
+        } else {
+            val copy = remember(entry!!.id) { io.github.arcm111.dhikra.data.LibraryLocks.copyOf(entry, copyTitle) }
+            EntryEditorDialog(
+                type = copy.type,
+                initial = copy,
+                reminder = copy.reminder,
+                onDismiss = { copying = false },
+                onSave = { onSaveEntry(it); copying = false; shown = io.github.arcm111.dhikra.data.Favourites.entry(it.id) },
+            )
+        }
+    }
     if (editing) {
         if (group != null) {
             GroupEditorDialog(
@@ -136,14 +188,16 @@ internal fun LibraryItemViewer(
     }
 
     run {
-        val palette = LocalDhikraPalette.current
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             // Its top, on the page: its collection and title, and what can be done with it.
             PageHeader(
                 title = {
                     Column(Modifier.padding(horizontal = 4.dp)) {
                         Text(
-                            stringResource(if (group != null) R.string.viewer_group else type.collectionName),
+                            stringResource(if (group != null) R.string.viewer_group else type.collectionName) +
+                                if (siblings.size > 1 && position >= 0) {
+                                    "  ·  " + stringResource(R.string.viewer_position, uiDigits(position + 1), uiDigits(siblings.size))
+                                } else "",
                             style = MaterialTheme.typography.labelMedium,
                             color = colors.accent,
                             maxLines = 1,
@@ -160,14 +214,23 @@ internal fun LibraryItemViewer(
                 },
                 onBack = onDismiss,
                 actions = {
-                    IconButton(onClick = onToggleFavourite) {
+                    IconButton(onClick = { onToggleFavourite(shown) }) {
                         Icon(
                             if (favourite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                             stringResource(if (favourite) R.string.favourite_remove else R.string.favourite_add),
                             tint = colors.accent,
                         )
                     }
-                    IconButton(onClick = { editing = true }) { Icon(Icons.Outlined.Edit, stringResource(R.string.action_edit)) }
+                    if (locked) {
+                        // The app's own: copied to edit.
+                        androidx.compose.material3.TextButton(onClick = { copying = true }) {
+                            Icon(Icons.Filled.Lock, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(stringResource(R.string.hub_copy_edit), style = MaterialTheme.typography.labelLarge)
+                        }
+                    } else {
+                        IconButton(onClick = { editing = true }) { Icon(Icons.Outlined.Edit, stringResource(R.string.action_edit)) }
+                    }
                     var sharing by remember { mutableStateOf(false) }
                     Box {
                         IconButton(onClick = { if (onShareFile == null) shareText() else sharing = true }) {
@@ -176,42 +239,138 @@ internal fun LibraryItemViewer(
                         DropdownMenu(expanded = sharing, onDismissRequest = { sharing = false }) {
                             DropdownMenuItem(text = { Text(stringResource(R.string.share_as_text)) }, onClick = { sharing = false; shareText() })
                             onShareFile?.let { share ->
-                                DropdownMenuItem(text = { Text(stringResource(R.string.share_as_file)) }, onClick = { sharing = false; share() })
+                                DropdownMenuItem(text = { Text(stringResource(R.string.share_as_file)) }, onClick = { sharing = false; share(shown) })
                             }
                         }
                     }
                 },
             )
-            // The text, or the group's texts, read-only.
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (group != null) {
-                    if (group.description.isNotBlank()) {
-                        item(key = "description") { Note(group.description) }
+            // The text, or the group's texts, read-only; swiped past its end (a short pull is
+            // enough), the next one; and where it stands among them, on a thin bar at the side.
+            Box(Modifier.fillMaxSize()) {
+                androidx.compose.foundation.pager.VerticalPager(
+                    state = pager,
+                    key = { siblings.getOrElse(it) { it } },
+                    flingBehavior = androidx.compose.foundation.pager.PagerDefaults.flingBehavior(state = pager, snapPositionalThreshold = 0.15f),
+                    modifier = Modifier.fillMaxSize(),
+                ) { page ->
+                    siblings.getOrNull(page)?.let {
+                        ItemPage(
+                            it,
+                            library,
+                            textScale,
+                            previous = siblings.getOrNull(page - 1)?.let { ref -> titleOf(ref, library, surahNames) },
+                            next = siblings.getOrNull(page + 1)?.let { ref -> titleOf(ref, library, surahNames) },
+                        )
                     }
-                    if (group.isChoice) {
-                        item(key = "choice") {
-                            Text(
-                                stringResource(R.string.required_custom_hint, uiDigits(group.required)),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colors.accent,
-                            )
-                        }
-                    }
-                    val members = group.items.mapNotNull { item -> library.entry(item.entryId)?.let { it to item.count } }
-                    itemsIndexed(members, key = { _, (e, _) -> e.id }) { index, (member, count) ->
-                        TextCard(member, number = index + 1, count = count, textScale = textScale)
-                    }
-                } else {
-                    item(key = "text") { TextCard(entry!!, number = null, count = 1, textScale = textScale) }
-                    if (entry!!.description.isNotBlank()) item(key = "description") { Note(entry.description) }
                 }
-                item(key = "bottom") { Spacer(Modifier.windowInsetsPadding(WindowInsets.navigationBars).height(8.dp)) }
+                if (siblings.size > 1) PositionBar(pager, colors.accent, Modifier.align(Alignment.CenterEnd))
             }
         }
+    }
+}
+
+/**
+ * The texts of [ref]'s collection, or its groups, in the library's order (the random reminders
+ * apart, as the library shows them), as references; [ref] alone when it can't be found.
+ */
+internal fun siblingsOf(ref: String, library: Library): List<String> {
+    val id = ref.substringAfter(':')
+    library.group(id)?.takeIf { ref.startsWith("group:") }?.let { group ->
+        return library.groupsOfType(group.type).map { io.github.arcm111.dhikra.data.Favourites.group(it.id) }
+    }
+    val entry = library.entry(id)?.takeIf { !ref.startsWith("group:") } ?: return listOf(ref)
+    val texts = if (entry.reminder) library.reminders else library.ofType(entry.type)
+    return texts.map { io.github.arcm111.dhikra.data.Favourites.entry(it.id) }.takeIf { ref in it } ?: listOf(ref)
+}
+
+/** The title [ref] is shown by (a group's, a text's: a Quran reminder's its surah and ayat). */
+@Composable
+private fun titleOf(ref: String, library: Library, surahNames: Map<Int, String>): String? {
+    val id = ref.substringAfter(':')
+    if (ref.startsWith("group:")) return library.group(id)?.title
+    return library.entry(id)?.let { shownTitle(it, surahNames) }
+}
+
+/**
+ * Where the page in view stands among them all: a thin track at the side, its thumb as long as one
+ * page's share of it, moving as the pages are swiped.
+ */
+@Composable
+private fun PositionBar(pager: androidx.compose.foundation.pager.PagerState, accent: Color, modifier: Modifier) {
+    androidx.compose.foundation.Canvas(modifier.padding(end = 3.dp, top = 24.dp, bottom = 24.dp).width(4.dp).fillMaxHeight(0.6f)) {
+        val count = pager.pageCount.coerceAtLeast(1)
+        val thumb = (size.height / count).coerceAtLeast(18.dp.toPx())
+        val at = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, (count - 1).toFloat())
+        val top = if (count > 1) at / (count - 1) * (size.height - thumb) else 0f
+        val r = androidx.compose.ui.geometry.CornerRadius(size.width / 2)
+        drawRoundRect(accent.copy(alpha = 0.15f), cornerRadius = r)
+        drawRoundRect(accent.copy(alpha = 0.7f), topLeft = androidx.compose.ui.geometry.Offset(0f, top), size = androidx.compose.ui.geometry.Size(size.width, thumb), cornerRadius = r)
+    }
+}
+
+/** The previous or next one, named at an end of the page, an arrow the way to swipe. */
+@Composable
+private fun NeighbourHint(text: String, up: Boolean, accent: Color) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            if (up) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+            null,
+            tint = accent.copy(alpha = 0.7f),
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(
+            text,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** One text or group ([ref]) as read, scrolling on its own; the [previous] and [next] ones named at its ends. */
+@Composable
+private fun ItemPage(ref: String, library: Library, textScale: Float, previous: String?, next: String?) {
+    val id = ref.substringAfter(':')
+    val group = if (ref.startsWith("group:")) library.group(id) else null
+    val entry = if (group == null) library.entry(id) else null
+    if (group == null && entry == null) return
+    val colors = (group?.type ?: entry!!.type).colors()
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        previous?.let { item(key = "previous") { NeighbourHint(stringResource(R.string.viewer_previous, it), up = false, accent = colors.accent) } }
+        if (group != null) {
+            if (group.description.isNotBlank()) {
+                item(key = "description") { Note(group.description) }
+            }
+            if (group.isChoice) {
+                item(key = "choice") {
+                    Text(
+                        stringResource(R.string.required_custom_hint, uiDigits(group.required)),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.accent,
+                    )
+                }
+            }
+            val members = group.items.mapNotNull { item -> library.entry(item.entryId)?.let { it to item.count } }
+            itemsIndexed(members, key = { _, (e, _) -> e.id }) { index, (member, count) ->
+                TextCard(member, number = index + 1, count = count, textScale = textScale)
+            }
+        } else {
+            item(key = "text") { TextCard(entry!!, number = null, count = 1, textScale = textScale) }
+            if (entry!!.description.isNotBlank()) item(key = "description") { Note(entry.description) }
+        }
+        next?.let { item(key = "next") { NeighbourHint(stringResource(R.string.viewer_next, it), up = true, accent = colors.accent) } }
+        item(key = "bottom") { Spacer(Modifier.windowInsetsPadding(WindowInsets.navigationBars).height(8.dp)) }
     }
 }
 

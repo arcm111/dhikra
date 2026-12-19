@@ -328,7 +328,14 @@ private fun GroupTextCard(
  * count itself opens the usual counts (with its arrow saying so).
  */
 @Composable
-internal fun CountStepper(count: Int, accent: Color, onCountChange: (Int) -> Unit, modifier: Modifier = Modifier) {
+internal fun CountStepper(
+    count: Int,
+    accent: Color,
+    onCountChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    /** Stands for several counts that differ: a dash until one is chosen for all. */
+    mixed: Boolean = false,
+) {
     var presets by remember { mutableStateOf(false) }
     val decrease = stringResource(R.string.decrease)
     val increase = stringResource(R.string.increase)
@@ -355,7 +362,7 @@ internal fun CountStepper(count: Int, accent: Color, onCountChange: (Int) -> Uni
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        "×" + uiDigits(count),
+                        "×" + if (mixed) "–" else uiDigits(count),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = accent,
@@ -368,7 +375,7 @@ internal fun CountStepper(count: Int, accent: Color, onCountChange: (Int) -> Uni
                     CountPresets.forEach { preset ->
                         DropdownMenuItem(
                             text = { Text("×" + uiDigits(preset)) },
-                            trailingIcon = if (preset == count) ({ Icon(Icons.Filled.Check, null, tint = accent) }) else null,
+                            trailingIcon = if (preset == count && !mixed) ({ Icon(Icons.Filled.Check, null, tint = accent) }) else null,
                             onClick = { onCountChange(preset); presets = false },
                         )
                     }

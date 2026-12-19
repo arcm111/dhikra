@@ -6,7 +6,8 @@ data class PrayerTask(val section: ProgramSection, val step: ProgramItem)
 /**
  * The steps that are [prayer] itself in a program's [sections] (resolved, their subsections'
  * steps in them): the tasks of the sections tied to the prayer that name it («صلاة العصر», "Asr
- * prayer") — not the others there («صلاة سنة الفجر»); when none names it, all their tasks.
+ * prayer") — not the others there («صلاة سنة الفجر»); when none names it, all their tasks, but for
+ * the sections set before the prayer («قيام الليل» before الفجر): what comes before it is not it.
  */
 fun prayerTasks(sections: List<ProgramSection>, prayer: Prayer): List<PrayerTask> {
     if (!prayer.isPrayer) return emptyList()
@@ -20,8 +21,11 @@ fun prayerTasks(sections: List<ProgramSection>, prayer: Prayer): List<PrayerTask
         val words = ArabicText.searchKey(task.step.title + " " + task.step.text)
         names.any { it in words }
     }
-    return named.ifEmpty { tasks }
+    return named.ifEmpty { tasks.filterNot { it.section.isBeforeItsPrayer } }
 }
+
+/** Whether the section is set before the prayer its time follows (the night prayer, an hour before الفجر). */
+val ProgramSection.isBeforeItsPrayer: Boolean get() = (anchor?.offsetMinutes ?: 0) < 0
 
 /** How a task names each prayer, in Arabic and in English. */
 private val prayerNames = mapOf(

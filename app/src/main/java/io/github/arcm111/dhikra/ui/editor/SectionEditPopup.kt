@@ -127,6 +127,30 @@ import io.github.arcm111.dhikra.ui.components.rememberReorderState
 import io.github.arcm111.dhikra.ui.components.sectionIcon
 import io.github.arcm111.dhikra.ui.home.colors
 import io.github.arcm111.dhikra.ui.home.label
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import io.github.arcm111.dhikra.data.NewSteps
+import io.github.arcm111.dhikra.data.SectionBasket
+import io.github.arcm111.dhikra.data.StepFilter
+import io.github.arcm111.dhikra.data.StepSource
+import io.github.arcm111.dhikra.data.insertSteps
+import io.github.arcm111.dhikra.data.withoutUnused
+import io.github.arcm111.dhikra.ui.components.carryArea
+import io.github.arcm111.dhikra.ui.components.carryTarget
+import io.github.arcm111.dhikra.ui.components.rememberCarryState
+import io.github.arcm111.dhikra.ui.library.LocalQuranLookup
+import kotlinx.coroutines.launch
 import io.github.arcm111.dhikra.ui.library.EntryEditorDialog
 import io.github.arcm111.dhikra.ui.library.GroupEditorDialog
 import io.github.arcm111.dhikra.ui.library.GroupItemsPopup
@@ -138,7 +162,7 @@ import io.github.arcm111.dhikra.ui.uiDigits
  * stored until it is saved ([edit]).
  */
 @Stable
-private class SectionDraft(val start: ProgramSection, val base: Library) {
+private class SectionDraft(val start: ProgramSection, val base: Library, val isNew: Boolean) {
     var section by mutableStateOf(start)
     var entries by mutableStateOf(emptyMap<String, LibraryEntry>())
     var groups by mutableStateOf(emptyMap<String, LibraryGroup>())
@@ -149,15 +173,17 @@ private class SectionDraft(val start: ProgramSection, val base: Library) {
         base.merge(Library(entries.values.toList(), groups.values.toList(), blocks.values.toList()))
     }
 
-    fun entryEdited(id: String): Boolean = entries[id]?.let { it != base.entry(id) } == true
-    fun groupEdited(id: String): Boolean = groups[id]?.let { it != base.group(id) } == true
-    fun blockEdited(id: String): Boolean = blocks[id]?.let { it != base.block(id) } == true
+    /** Whether a text, group or subsection of the library was changed here (a new one is not told as changed). */
+    fun entryEdited(id: String): Boolean = base.entry(id)?.let { stored -> entries[id]?.let { it != stored } } == true
+    fun groupEdited(id: String): Boolean = base.group(id)?.let { stored -> groups[id]?.let { it != stored } } == true
+    fun blockEdited(id: String): Boolean = base.block(id)?.let { stored -> blocks[id]?.let { it != stored } } == true
 
-    /** Whether the step is new to the section, or changed. */
-    fun stepEdited(item: ProgramItem): Boolean = start.items.firstOrNull { it.id == item.id } != item
+    /** Whether the step is new to the section, or changed (not told in a new section: they all are). */
+    fun stepEdited(item: ProgramItem): Boolean = !isNew && start.items.firstOrNull { it.id == item.id } != item
 
     val dirty: Boolean by derivedStateOf {
-        section != start || entries.keys.any(::entryEdited) || groups.keys.any(::groupEdited) || blocks.keys.any(::blockEdited)
+        section != start || entries.any { (id, it) -> it != base.entry(id) } || groups.any { (id, it) -> it != base.group(id) } ||
+            blocks.any { (id, it) -> it != base.block(id) }
     }
 
     fun putEntry(entry: LibraryEntry) { entries = entries + (entry.id to entry) }
@@ -205,6 +231,18 @@ private class SectionDraft(val start: ProgramSection, val base: Library) {
         }
     }
 
+    /** The ids of the texts, groups and subsections steps added from the panel brought to the library. */
+    private var madeIds = emptySet<String>()
+
+    /** Puts [steps] right above the step [before] (else last), with what they bring to the library. */
+    fun insert(steps: NewSteps, before: String?) {
+        steps.entries.forEach { if (library.entry(it.id) == null) putEntry(it) }
+        steps.groups.forEach(::putGroup)
+        steps.blocks.forEach(::putBlock)
+        madeIds = madeIds + steps.madeIds
+        items { it.insertSteps(steps.items, before) }
+    }
+
     /** Takes the text [entryId] out of the group step [stepId], as a step right above or below it. */
     fun moveOutOfGroup(stepId: String, entryId: String, below: Boolean) {
         val result = section.items.moveOutOfGroup(stepId, entryId, below, library) ?: return
@@ -236,7 +274,7 @@ private class SectionDraft(val start: ProgramSection, val base: Library) {
             entries = entries.values.filter { it != base.entry(it.id) },
             groups = groups.values.filter { it != base.group(it.id) },
             blocks = blocks.values.filter { it != base.block(it.id) },
-        )
+        ).withoutUnused(madeIds)
 }
 
 /** A new section, before it is edited: added to [prayer]'s time (tied to it), or without a time. */
@@ -250,8 +288,8 @@ private sealed interface SubEditor {
      * when given, else last.
      */
     data class Step(val item: ProgramItem?, val before: String? = null, val type: ItemType = ItemType.QURAN) : SubEditor
-    /** Choosing the kind of a new step, to go above the step [before] (else last). */
-    data class PickType(val before: String?) : SubEditor
+    /** A new library text, read by a new step above the step [before] (else last); [title] to start with. */
+    data class NewText(val type: ItemType, val title: String, val before: String?) : SubEditor
     /** A new subsection, read by a new step above the step [before] (else last). */
     data class NewBlock(val before: String?) : SubEditor
     data class Entry(val entryId: String) : SubEditor
@@ -275,6 +313,9 @@ private class StepPick(val selectable: Boolean, val selected: Boolean, val onTog
 
 private const val STEP_KEY = "step/"
 
+/** The rows of the list above its steps while the panel is open: its heading. */
+private const val STEPS_FROM = 1
+
 /**
  * A section of the program — all of it — edited in one popup over the program tab: its icon and
  * title (in the header, typed into in place), its time, description and messages, and its steps;
@@ -296,7 +337,7 @@ internal fun SectionEditPopup(
     /** Deletes the section (after confirmation here); null for a new one. */
     onDelete: (() -> Unit)?,
 ) {
-    val draft = remember(initial.id) { SectionDraft(initial, library) }
+    val draft = remember(initial.id) { SectionDraft(initial, library, isNew) }
     val readers = remember(programs, library, initial.id) { LibraryReaders(programs, library, initial.id) }
     val blockUses = remember(programs) {
         programs.flatMap { it.sections }.flatMap { section -> section.items.filter { it.isBlock }.map { it.blockId }.distinct() }
@@ -337,7 +378,53 @@ internal fun SectionEditPopup(
         },
     )
 
+    // Adding steps: the panel in the lower half, while open; what is carried from it into the steps.
+    var panel by remember { mutableStateOf<StepPanelState?>(null) }
+    // Read once steps are first added, then kept ready.
+    var searched by remember { mutableStateOf(false) }
+    val search = if (searched) rememberStepSearch(draft.library) else null
+    val carry = rememberCarryState<Carried>(listState, section.items.size) { key ->
+        (key as? String)?.takeIf { it.startsWith(STEP_KEY) }?.removePrefix(STEP_KEY)
+            ?.let { id -> draft.section.items.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }
+    }
+    val scope = rememberCoroutineScope()
+    val quran = LocalQuranLookup.current
+    fun openPanel(filter: StepFilter = StepFilter.ALL, before: String? = null) {
+        picked = null
+        searched = true
+        panel = StepPanelState(filter, before)
+    }
+    /** Adds [steps] above the step [before] (else last), and brings them into view. */
+    fun addSteps(steps: NewSteps, before: String?) {
+        draft.insert(steps, before)
+        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        val at = draft.section.items.indexOfFirst { it.id == steps.items.lastOrNull()?.id }
+        if (at >= 0) scope.launch {
+            // Once the list has it.
+            withFrameNanos { }
+            listState.animateScrollToItem((if (panel != null) STEPS_FROM else STEPS_FROM + 1) + at, scrollOffset = -listState.layoutInfo.viewportSize.height / 3)
+        }
+    }
+    fun addOne(source: StepSource, before: String?) {
+        scope.launch { addSteps(SectionBasket.single(source.withText(quran)), before) }
+    }
+    fun addBasket(from: StepPanelState, before: String?) {
+        val basket = from.basket
+        val title = from.title.ifBlank { resources.getString(basket.defaultTitle) }
+        from.emptied()
+        scope.launch {
+            addSteps(basket.copy(items = basket.items.map { it.copy(source = it.source.withText(quran)) }).steps(title), before)
+        }
+    }
+
+    // Typing in the panel: it takes all the room the keyboard leaves.
+    @OptIn(ExperimentalLayoutApi::class)
+    val typing = WindowInsets.isImeVisible && panel?.focused == true && carry.carried == null
+
     EditorPopup(
+        // The panel needs the height; without it the popup is as tall as its steps.
+        modifier = if (panel != null) Modifier.fillMaxHeight() else Modifier,
+        contentOnly = typing,
         // The section's own settings — icon, title, time — in the header, in its tile's colour; its
         // steps in the body below.
         title = {
@@ -349,7 +436,8 @@ internal fun SectionEditPopup(
                 onIcon = { draft.section = draft.section.copy(icon = it) },
             )
         },
-        headerExtra = { TimeChip(section.withPrayerTimes(timetable), onClick = { sub = SubEditor.Time }) },
+        // Out of the way while steps are added: the room is theirs and the list's.
+        headerExtra = if (panel != null) null else ({ TimeChip(section.withPrayerTimes(timetable), onClick = { sub = SubEditor.Time }) }),
         headerActions = {
             if (onDelete != null) {
                 IconButton(onClick = { sub = SubEditor.Delete }) {
@@ -372,13 +460,16 @@ internal fun SectionEditPopup(
                     PopupAction(stringResource(R.string.selection_cancel), Icons.Filled.Close) { picked = null },
                 )
             } else {
-                listOf(PopupAction(stringResource(R.string.add_step), Icons.Filled.Add) { sub = SubEditor.PickType(null) })
+                listOf(
+                    if (panel != null) PopupAction(stringResource(R.string.panel_close), Icons.Filled.KeyboardArrowDown) { panel = null }
+                    else PopupAction(stringResource(R.string.add_step), Icons.Filled.Add) { openPanel() },
+                )
             }
         },
     ) {
-        LazyColumn(
+        val stepsList: @Composable (Modifier) -> Unit = { modifier -> LazyColumn(
             state = listState,
-            modifier = Modifier.weight(1f, fill = false),
+            modifier = modifier,
             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -394,8 +485,9 @@ internal fun SectionEditPopup(
                     }
                 }
             }
-            // The section's description, as the note on top of its steps (as in the section's page).
-            item(key = "note") {
+            // The section's description, as the note on top of its steps (as in the section's page);
+            // the room is the steps' while they are added.
+            if (panel == null) item(key = "note") {
                 DescriptionNote(
                     value = section.note,
                     onValueChange = { draft.section = draft.section.copy(note = it) },
@@ -403,11 +495,12 @@ internal fun SectionEditPopup(
             }
             if (section.items.isEmpty()) {
                 item(key = "empty") {
-                    OutlinedButton(onClick = { sub = SubEditor.PickType(null) }, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Filled.Add, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.steps_empty))
-                    }
+                    EmptySection(
+                        dropping = carry.gap != null,
+                        panelOpen = panel != null,
+                        onAdd = { openPanel(it) },
+                        onTyped = { sub = SubEditor.Step(null, type = it) },
+                    )
                 }
             }
             items(section.items, key = { STEP_KEY + it.id }) { item ->
@@ -435,7 +528,7 @@ internal fun SectionEditPopup(
                     onEditGroup = { sub = SubEditor.Group(item.groupId) },
                     onEditGroupTexts = { sub = SubEditor.GroupTexts(item.groupId, item.id) },
                     onMove = { draft.moveStep(item.id, it) },
-                    onAddAbove = { sub = SubEditor.PickType(before = item.id) },
+                    onAddAbove = { openPanel(before = item.id) },
                     onMoveToTop = { draft.moveStep(item.id, -index) },
                     onDuplicate = {
                         draft.items { list ->
@@ -451,6 +544,7 @@ internal fun SectionEditPopup(
                     onMakeBlock = { draft.makeBlock(item.id) },
                     onInsertBlock = if (draft.library.blocks.isNotEmpty()) ({ sub = SubEditor.PickBlock(item.id) }) else null,
                     blockUses = blockUses[item.blockId] ?: 1,
+                    folded = panel != null,
                     tone = sectionTone(section),
                     modifier = Modifier
                         .animateItem(
@@ -462,6 +556,72 @@ internal fun SectionEditPopup(
                         .then(if (pick == null) Modifier.reorderable(reorder, key) { haptics.performHapticFeedback(HapticFeedbackType.LongPress) } else Modifier)
                         .alpha(if (pick != null && !pick.selectable) 0.4f else 1f),
                 )
+            }
+            if (section.items.isNotEmpty() && panel == null && picked == null) {
+                item(key = "add") { AddStepSlot(onClick = { openPanel() }) }
+            }
+        } }
+        val open = panel
+        if (open == null) {
+            stepsList(Modifier.weight(1f, fill = false))
+        } else {
+            // The popup's own window's, not the screen's behind it.
+            val focus = LocalFocusManager.current
+            val keyboard = LocalSoftwareKeyboardController.current
+            // Back closes the panel first, then the editor.
+            BackHandler { panel = null }
+            val into = open.before?.takeIf { id -> section.items.any { it.id == id } }
+            Box(Modifier.weight(1f).fillMaxWidth().carryArea(carry)) {
+                Column(Modifier.fillMaxSize()) {
+                    // The keyboard leaves room for the list alone; the steps come back to drop something in.
+                    if (!typing) {
+                        val line = MaterialTheme.colorScheme.primary
+                        val chosen = into?.let { id -> section.items.indexOfFirst { it.id == id } }
+                        Box(
+                            Modifier.weight(0.38f).fillMaxWidth().clipToBounds().carryTarget(carry).drawWithContent {
+                                drawContent()
+                                // Where it would land, or where what is added goes.
+                                val gap = carry.gap ?: chosen.takeIf { carry.carried == null }
+                                if (gap != null && section.items.isNotEmpty()) carry.lineAt(gap)?.let { y ->
+                                    val ink = if (carry.gap != null) line else line.copy(alpha = 0.5f)
+                                    val side = 18.dp.toPx()
+                                    drawLine(ink, Offset(side, y), Offset(size.width - side, y), 3.dp.toPx(), StrokeCap.Round)
+                                    drawCircle(ink, 5.dp.toPx(), Offset(side, y))
+                                    drawCircle(ink, 5.dp.toPx(), Offset(size.width - side, y))
+                                }
+                            },
+                        ) { stepsList(Modifier.fillMaxSize()) }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                    StepPanel(
+                        state = open,
+                        search = search,
+                        carry = carry,
+                        inSection = remember(section.items) {
+                            section.items.flatMapTo(mutableSetOf()) { listOf("entry:${it.entryId}", "group:${it.groupId}", "block:${it.blockId}") }
+                        },
+                        hasBlocks = draft.library.blocks.isNotEmpty(),
+                        onAdd = { addOne(it, into) },
+                        onAddBasket = { addBasket(open, into) },
+                        onPickUp = {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            keyboard?.hide()
+                            focus.clearFocus()
+                        },
+                        onDrop = { carried, gap ->
+                            val before = draft.section.items.getOrNull(gap)?.id
+                            when (carried) {
+                                is Carried.One -> addOne(carried.source, before)
+                                is Carried.Basket -> addBasket(open, before)
+                            }
+                        },
+                        onWrite = { sub = SubEditor.NewText(it, open.query.trim(), into) },
+                        onTyped = { sub = SubEditor.Step(null, before = into, type = it) },
+                        onNewSubsection = { sub = SubEditor.NewBlock(into) },
+                        modifier = Modifier.weight(0.62f),
+                    )
+                }
+                CarriedCard(carry)
             }
         }
     }
@@ -491,17 +651,18 @@ internal fun SectionEditPopup(
             saveLabel = done,
             newType = open.type,
         )
-        is SubEditor.PickType -> StepTypePickerDialog(
-            onPick = { picked ->
-                sub = when (picked) {
-                    is NewStep.Of -> SubEditor.Step(null, before = open.before, type = picked.type)
-                    NewStep.Subsection -> SubEditor.NewBlock(open.before)
-                    NewStep.ExistingSubsection -> SubEditor.PickBlock(open.before)
-                }
-            },
+        is SubEditor.NewText -> EntryEditorDialog(
+            type = open.type,
+            initial = null,
+            // A Quran text is titled by its surah once picked.
+            newTitle = if (open.type == ItemType.QURAN) "" else open.title,
             onDismiss = close,
-            allowSubsection = true,
-            hasSubsections = draft.library.blocks.isNotEmpty(),
+            onSave = { entry ->
+                draft.putEntry(entry)
+                addSteps(SectionBasket.single(StepSource.Text(entry)), open.before)
+                close()
+            },
+            saveLabel = done,
         )
         is SubEditor.NewBlock -> BlockEditorDialog(
             block = remember(open) { LibraryBlock(title = "") },
@@ -868,6 +1029,8 @@ private fun StepCard(
     onInsertBlock: (() -> Unit)?,
     /** How many sections read this step's subsection. */
     blockUses: Int,
+    /** Its row alone, without what it reads: while steps are added, to see more of them at once. */
+    folded: Boolean,
     modifier: Modifier = Modifier,
     /** The section's colour: a subsection's icon takes it (its card is the same in every section). */
     tone: Color = MaterialTheme.colorScheme.primary,
@@ -881,6 +1044,7 @@ private fun StepCard(
             item = item,
             draft = draft,
             uses = blockUses,
+            folded = folded,
             canMoveUp = canMoveUp,
             canMoveDown = canMoveDown,
             onEditBlock = onEditBlock,
@@ -1001,7 +1165,7 @@ private fun StepCard(
                     onInsertBlock = onInsertBlock,
                 ) else Spacer(Modifier.width(8.dp))
             }
-            if (resolved != null && item.type.isContent) {
+            if (resolved != null && item.type.isContent && !folded) {
                 ContentPanel(
                     item = resolved,
                     draft = draft,
@@ -1305,6 +1469,7 @@ private fun BlockStepCard(
     item: ProgramItem,
     draft: SectionDraft,
     uses: Int,
+    folded: Boolean,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
     onEditBlock: () -> Unit,
@@ -1386,7 +1551,7 @@ private fun BlockStepCard(
                     onInsertBlock = onInsertBlock,
                 )
             }
-            if (block != null) {
+            if (block != null && !folded) {
                 Column(
                     Modifier.padding(start = 48.dp, end = 14.dp, bottom = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -1506,11 +1671,9 @@ private fun BlockEditorDialog(
         StepTypePickerDialog(
             onPick = { picked ->
                 picking = false
-                if (picked is NewStep.Of) newType = picked.type
+                newType = picked
             },
             onDismiss = { picking = false },
-            // A subsection's steps never read another subsection.
-            allowSubsection = false,
         )
     }
     val open = editingStep

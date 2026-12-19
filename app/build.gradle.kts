@@ -35,6 +35,9 @@ android {
         release {
             optimization {
                 enable = true
+                keepRules {
+                    files.add(file("keep-recitation.pro"))
+                }
             }
         }
     }
@@ -46,6 +49,11 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+    packaging {
+        // The recognition of a recitation, left out for 32-bit x86 (old emulators; 33 MB): there it
+        // says it is unavailable.
+        jniLibs.excludes += listOf("lib/x86/libonnxruntime.so", "lib/x86/libsherpa-onnx-jni.so")
     }
 }
 
@@ -68,6 +76,9 @@ dependencies {
     implementation(libs.play.services.location)
     // Setting a place's wall on a satellite map (Google Maps; needs MAPS_API_KEY in local.properties).
     implementation(libs.maps.compose)
+    // Recognising a recitation on the device: sherpa-onnx (not on Maven), from its GitHub release
+    // v2.0.4, as its checksum.txt has it. Its model is in src/main/assets/recitation.
+    implementation(files("libs/sherpa-onnx-static-link-onnxruntime-2.0.4.aar"))
     coreLibraryDesugaring(libs.desugar.jdk.libs)
     testImplementation(libs.junit)
     // Real org.json implementation for JVM unit tests (the Android stub throws).
