@@ -64,8 +64,15 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         io.github.arcm111.dhikra.overlay.AutoFloat.returned(this)
+        io.github.arcm111.dhikra.overlay.AppInFront.tell(true)
         viewModel.reloadFromStorage()
         Widgets.refresh(this)
+    }
+
+    /** Another app in front: the ayah of a recitation followed floats over it. */
+    override fun onStop() {
+        if (!isChangingConfigurations) io.github.arcm111.dhikra.overlay.AppInFront.tell(false)
+        super.onStop()
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- «توقيت الصلاة»: its title and the period's overall timing, the periods' tabs, and the chart drawn to
+     the widget's size (see TimingWidget). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/timing_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_night" android:layoutDirection="rtl">
+    <ImageView android:id="@+id/timing_bg" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:scaleType="fitXY" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="34dp" android:orientation="horizontal"
+            android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:layout_marginTop="6dp">
+            <TextView android:id="@+id/timing_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:singleLine="true" android:ellipsize="end" android:textColor="#FFFFFFFF" android:textSize="15sp" android:fontFamily="sans-serif-medium"
+                android:textAlignment="viewStart" android:text="@string/widget_timing_name" />
+            <TextView android:id="@+id/timing_label" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:singleLine="true" android:textColor="#FFE6CF86" android:textSize="14sp" android:fontFamily="sans-serif-medium" android:layout_marginStart="8dp" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="34dp" android:orientation="horizontal"
+            android:paddingStart="10dp" android:paddingEnd="10dp" android:layout_marginBottom="4dp">
+            <TextView android:id="@+id/timing_day" style="@style/WidgetTab" android:text="@string/period_day" />
+            <TextView android:id="@+id/timing_week" style="@style/WidgetTab" android:text="@string/period_week" />
+            <TextView android:id="@+id/timing_month" style="@style/WidgetTab" android:text="@string/period_month" />
+            <TextView android:id="@+id/timing_year" style="@style/WidgetTab" android:text="@string/period_year" />
+        </LinearLayout>
+        <ImageView android:id="@+id/timing_chart" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+            android:scaleType="fitCenter" android:contentDescription="@string/widget_timing_name" />
+    </LinearLayout>
+</FrameLayout>

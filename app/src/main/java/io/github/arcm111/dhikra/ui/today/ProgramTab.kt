@@ -104,6 +104,7 @@ import io.github.arcm111.dhikra.R
 import io.github.arcm111.dhikra.data.ItemType
 import io.github.arcm111.dhikra.data.Prayer
 import io.github.arcm111.dhikra.data.Program
+import io.github.arcm111.dhikra.data.startSection
 import io.github.arcm111.dhikra.data.ProgramSection
 import io.github.arcm111.dhikra.ui.UiState
 import io.github.arcm111.dhikra.ui.components.ProgramIcon
@@ -128,7 +129,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.lerp
 
 /** What the editor popup is open on: the section [sectionId], or a new one added to [prayer]'s time (or none). */
-private data class EditTarget(val sectionId: String?, val prayer: Prayer?)
+private data class EditTarget(val sectionId: String?, val prayer: Prayer?, val fromTemplate: String? = null)
+
+/** A template open in the editor: one of the program's ([id]), or a new one of the kind [forPrayer]. */
+private data class TemplateTarget(val id: String?, val forPrayer: Boolean)
 
 /** One group of the program tab: the sections of a prayer time, or those without a time. */
 private data class SectionGroup(
@@ -159,10 +163,10 @@ private fun DayTimeline.sectionGroups(): List<SectionGroup> = buildList {
 }
 
 /**
- * The program tab, where the program is edited: a heading saying so, the program itself (its name,
- * counts and actions — rename, duplicate, share, export, delete), then the sections of one prayer time
- * (picked in a bar at the bottom), each time a grid of small square tiles in the step
- * cards' style. A tile opens its section in the editor popup — details, steps and their texts, saved
+ * The program tab: the sections of one prayer time (picked in a bar on top), a grid of small square
+ * tiles in the step cards' style, a tap opening a section. Edited ([readOnly] false, on a screen of
+ * its own), it is the program itself (its name, counts and actions — rename, duplicate, share,
+ * export, delete), then every prayer time one under the other, each its heading and its grid. A tile opens its section in the editor popup — details, steps and their texts, saved
  * together; its menu also duplicates or deletes it; a dashed tile adds one to that time.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -184,6 +188,8 @@ internal fun ProgramTab(
     onOpenSection: (String) -> Unit = {},
     /** What comes first in the list (the view's tools). */
     topItems: LazyListScope.() -> Unit = {},
+    /** Over the bar of prayer times, seen (not edited) with them: the prayer at a glance. */
+    topCard: (@Composable () -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val resources = LocalResources.current
@@ -195,6 +201,46 @@ internal fun ProgramTab(
     val selected = groups.firstOrNull { it.key == picked } ?: groups.firstOrNull { it.current } ?: groups.firstOrNull()
     // The section open in the editor popup: one of the program's, or a new one.
     var editing by remember { mutableStateOf<EditTarget?>(null) }
+    // Adding a section to a prayer's time (or none): from scratch or a template, chosen first.
+    var starting by remember { mutableStateOf<SectionGroup?>(null) }
+    var editingTemplate by remember { mutableStateOf<TemplateTarget?>(null) }
+    starting?.let { group ->
+        StartSectionSheet(
+            prayer = group.prayer,
+            templates = state.program.templates,
+            onScratch = { starting = null; editing = EditTarget(null, group.prayer) },
+            onTemplate = { template -> starting = null; editing = EditTarget(null, group.prayer, template.id) },
+            onDismiss = { starting = null },
+        )
+    }
+    editingTemplate?.let { target ->
+        val stored = target.id?.let(state.program::template)
+        val initial = stored?.section ?: remember(target) { newSection(null, null).copy(reminderMinutes = null, anchor = null) }
+        if (target.id != null && stored == null) {
+            LaunchedEffect(target) { editingTemplate = null }
+        } else {
+            SectionEditPopup(
+                initial = initial,
+                isNew = stored == null,
+                library = state.library,
+                programs = state.libraryReaders,
+                timetable = state.prayerTimes,
+                onDismiss = { editingTemplate = null },
+                onSave = {},
+                onDelete = stored?.let { template ->
+                    {
+                        onEditProgram { it.removeTemplate(template.id) }
+                        editingTemplate = null
+                    }
+                },
+                templateKind = stored?.forPrayer ?: target.forPrayer,
+                onSaveTemplate = { edit, forPrayer ->
+                    actions.onSaveTemplate(edit, forPrayer)
+                    editingTemplate = null
+                },
+            )
+        }
+    }
     var deleting by remember { mutableStateOf<ProgramSection?>(null) }
     // A section whose progress is to be started over, once confirmed.
     var resetting by remember { mutableStateOf<ProgramSection?>(null) }
@@ -208,7 +254,10 @@ internal fun ProgramTab(
     var renaming by rememberSaveable { mutableStateOf(false) }
     editing?.let { target ->
         val stored = target.sectionId?.let(state.program::section)
-        val initial = stored ?: remember(target) { newSection(target.prayer, state.prayerTimes) }
+        val initial = stored ?: remember(target) {
+            val blank = newSection(target.prayer, state.prayerTimes)
+            state.program.template(target.fromTemplate)?.startSection(blank) ?: blank
+        }
         if (target.sectionId != null && stored == null) {
             // Deleted meanwhile.
             LaunchedEffect(target) { editing = null }
@@ -289,7 +338,7 @@ internal fun ProgramTab(
                 ReorderGrid(
                     sections = group.sections,
                     onReorder = { before, after -> onEditProgram { it.reorderSections(before, after) } },
-                    onAdd = { editing = EditTarget(null, group.prayer) },
+                    onAdd = { starting = group },
                     tile = tile,
                 )
             }
@@ -333,8 +382,9 @@ internal fun ProgramTab(
         // Room under the last row for the edit button.
         bottom = bottomInset + 96.dp,
     )
-    if (!timed) {
-        // No prayer times: every group in one list, each under its heading.
+    if (!timed || !readOnly) {
+        // Editing, or no prayer times: every group in one list, each under its heading (the prayer
+        // time and when it starts), in the day's order.
         Column(Modifier.fillMaxSize()) {
         programCard(Modifier.padding(top = contentPadding.calculateTopPadding() + 4.dp, bottom = 4.dp))
         LazyColumn(
@@ -343,6 +393,14 @@ internal fun ProgramTab(
             modifier = Modifier.weight(1f).fillMaxWidth(),
         ) {
             topItems()
+            if (!readOnly) item(key = "templates") {
+                TemplatesStrip(
+                    templates = state.program.templates,
+                    onOpen = { editingTemplate = TemplateTarget(it.id, it.forPrayer) },
+                    onNew = { editingTemplate = TemplateTarget(null, it) },
+                    modifier = Modifier.padding(bottom = 4.dp),
+                )
+            }
             groups.forEach { group ->
                 stickyHeader(key = "group/${group.key}") { GroupHeader(group) }
                 groupTiles(group)
@@ -383,6 +441,9 @@ internal fun ProgramTab(
         }
     }
     Column(Modifier.fillMaxSize()) {
+        topCard?.let { card ->
+            Box(Modifier.padding(start = start + 8.dp, end = end, top = contentPadding.calculateTopPadding() + 2.dp)) { card() }
+        }
         GroupBar(
             groups = groups,
             // The one being moved to, the highlight gliding over to it.
@@ -395,7 +456,7 @@ internal fun ProgramTab(
                 val index = groups.indexOf(group)
                 if (index >= 0) scope.launch { pager.animateScrollToPage(index) }
             },
-            modifier = Modifier.padding(start = start + 8.dp, end = end, top = contentPadding.calculateTopPadding() + 6.dp, bottom = 22.dp),
+            modifier = Modifier.padding(start = start + 8.dp, end = end, top = if (topCard != null) 12.dp else contentPadding.calculateTopPadding() + 6.dp, bottom = 22.dp),
         )
         programCard(Modifier.padding(bottom = 8.dp))
         VerticalPager(

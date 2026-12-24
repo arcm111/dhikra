@@ -155,6 +155,8 @@ class HomeActions(
     val onSaveGroupCopy: (io.github.arcm111.dhikra.data.LibraryGroup, String) -> Unit = { copy, _ -> onSaveGroup(copy) },
     /** Saves a section edited in the program tab: the section and the library texts and groups it changed, at once. */
     val onSaveSectionEdit: (io.github.arcm111.dhikra.data.SectionEdit) -> Unit = {},
+    /** Saves a template as edited: a prayer template when true. */
+    val onSaveTemplate: (io.github.arcm111.dhikra.data.SectionEdit, Boolean) -> Unit = { _, _ -> },
     /** Puts the followed program and its library back as they were: the program's editing cancelled. */
     val onRestoreBundle: (io.github.arcm111.dhikra.data.ProgramBundle) -> Unit = {},
     /** Shares the favourites, or a library text or group ([io.github.arcm111.dhikra.data.Favourites] reference), as a Dhikra file. */
@@ -167,6 +169,8 @@ class HomeActions(
     val onContinueYesterday: () -> Unit = {},
     val onBackToToday: () -> Unit = {},
     val onDismissYesterday: () -> Unit = {},
+    /** A missed prayer (its day, `yyyy-MM-dd`) made up, or not after all. */
+    val onPrayerMadeUp: (String, io.github.arcm111.dhikra.data.Prayer, Boolean) -> Unit = { _, _, _ -> },
     /** Opens the calendar (Hijri months, with the Gregorian dates). */
     val onOpenCalendar: () -> Unit = {},
     /** Opens the Quran reader. */

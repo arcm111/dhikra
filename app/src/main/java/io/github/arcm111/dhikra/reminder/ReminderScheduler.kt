@@ -397,7 +397,7 @@ object ReminderScheduler {
             .setAutoCancel(true)
             // A group of its own: the system then does not bundle the app's notifications under an
             // automatic summary, which showed as a second, smaller copy of the reminder.
-            .setGroup(AppNotifications.GROUP)
+            .setGroup(AppNotifications.group(SECTION_NOTIFICATION_ID))
         // In Arabic: right to left and aligned right, whatever the phone's own language (the
         // system's layout follows the phone's), as the random reminders.
         if (io.github.arcm111.dhikra.ui.AppLanguage.current.isRtl) {
@@ -442,7 +442,7 @@ object ReminderScheduler {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(openAppIntent(context, null, id))
             .setAutoCancel(true)
-            .setGroup(AppNotifications.GROUP)
+            .setGroup(AppNotifications.group(id))
         if (sound == ReminderSound.Azan) {
             val stop = PendingIntent.getBroadcast(
                 context,
@@ -498,7 +498,7 @@ object ReminderScheduler {
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setContentIntent(open)
             .setAutoCancel(true)
-            .setGroup(AppNotifications.GROUP)
+            .setGroup(AppNotifications.group(id))
         if (endsAt != null && endsAt > System.currentTimeMillis()) {
             // A live countdown to the end of the prayer's time, gone once it has ended.
             builder.setWhen(endsAt)

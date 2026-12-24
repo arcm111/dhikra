@@ -6,7 +6,8 @@ Reads app/src/main/resources/default_program.json and writes it back with:
   (MIT, vendored in adhkar-db/ at commit DATASET_COMMIT) as library entries `me_<order>`, except
   where the library already has the same text (then that entry is used) or the text is Quran
   (then the bundled Quran reference entries are used: Quran text is never copied);
-- the subsection «أذكار بعد الصلاة» (BLOCK_ID), read after each of the five prayers;
+- the subsection «أذكار بعد الصلاة» (BLOCK_ID), read after each of the five prayers, the prayer itself
+  a task before it;
 - the three built-in programs, each adding to the one before: `"beginner"` (after each prayer; the
   one a first launch follows), `"starter"` (the intermediate one: the morning, evening and sleep
   adhkar too) and `"advanced"` (Duha, thanks, a Quran wird and the night prayer too);
@@ -231,7 +232,11 @@ def main() -> None:
     def after_prayer(prefix: str, key: str, name: str, reminder: str) -> dict:
         return {
             "id": f"{prefix}_{key}", "title": f"بعد صلاة {name}", "icon": "🕌", "reminder": reminder, "prayer": key,
-            "items": [{"id": f"{prefix}_{key}_adhkar", "type": "heading", "block": BLOCK_ID}],
+            "items": [
+                # The prayer itself, to check off (the id data/PrayerTasks.kt gives it in a stored program).
+                {"id": f"{prefix}_{key}_salat", "type": "task", "title": f"صلاة {name}"},
+                {"id": f"{prefix}_{key}_adhkar", "type": "heading", "block": BLOCK_ID},
+            ],
         }
 
     def beginner(prefix: str) -> dict:
@@ -415,35 +420,37 @@ def arabic_digits(value) -> str:
 def add_quran_reminders(store: dict) -> list:
     """
     Adds the passages of QURAN_REMINDERS to the library — a reference to their ayat, titled by their
-    opening words, described by their surah and ayat («سورة البقرة (٢٥٧)») — reusing the library's own
-    entry for the same ayat, and lists them as the store's "reminders". Returns their ids.
+    opening words, without a description (a reminder shows its ayat alone) — reusing the library's own
+    entry for the same ayat (left as it is: a program's text), and lists them as the store's
+    "reminders". Returns their ids.
     """
     import sqlite3
     db = sqlite3.connect(QURAN_DB)
-    names = dict(db.execute("SELECT sura, name FROM surah"))
     counts = dict(db.execute("SELECT sura, ayat FROM surah"))
     by_ref = {e["quran"]: e["id"] for e in store["library"] if e.get("type") == "quran" and e.get("quran")}
     ids = []
     for item in json.loads(QURAN_REMINDERS.read_text(encoding="utf-8")):
         ref = item["quran"]
-        # "2:255", "3:190-200", or from a word inside the first ayah: "2:255@5", "2:255@5-257".
+        # "2:255", "3:190-200", from a word inside the first ayah: "2:255@5", "2:255@5-257", and to a
+        # word inside the last: "2:255@5-257@8" (as the app writes a reminder cut at both ends).
         sura, ayat = ref.split(":")
         first, _, last = ayat.partition("-")
         first, _, word = first.partition("@")
-        sura, first, last, word = int(sura), int(first), int(last or first), int(word or 1)
-        if not (sura in counts and 1 <= first <= last <= counts[sura] and word >= 1):
+        last, _, end = last.partition("@")
+        sura, first, last, word, end = int(sura), int(first), int(last or first), int(word or 1), int(end or 0)
+        if not (sura in counts and 1 <= first <= last <= counts[sura] and word >= 1 and end >= 0):
             sys.exit(f"bad Quran reference: {ref}")
         entry_id = by_ref.get(ref)
         if entry_id is None:
             entry_id = QURAN_PREFIX + "_".join(str(n) for n in ([sura, first] if first == last else [sura, first, last]))
             if word > 1:
                 entry_id += f"_w{word}"
-            span = arabic_digits(first) if first == last else f"{arabic_digits(first)} - {arabic_digits(last)}"
+            if end > 0:
+                entry_id += f"_e{end}"
             store["library"].append({
                 "id": entry_id,
                 "type": "quran",
                 "title": item["title"],
-                "description": f"سورة {names[sura]} ({span})",
                 "quran": ref,
             })
             by_ref[ref] = entry_id

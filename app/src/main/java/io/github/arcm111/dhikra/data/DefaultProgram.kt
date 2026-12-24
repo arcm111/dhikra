@@ -12,7 +12,9 @@ package io.github.arcm111.dhikra.data
  *
  * The content is the program store file `default_program.json` (the app's own store format, see
  * [ProgramJson.encodeStore]), bundled as a Java resource so the tests and the previews read it too.
- * It is made by `scripts/starter/build_starter.py`; after changing it, bump [VERSION].
+ * It is made by `scripts/starter/build_starter.py`; after changing it, bump [VERSION] — unless the
+ * change is made to the stored programs themselves, as the prayers' tasks are ([withPrayerTasks]):
+ * a new version puts the built-in programs back as they come, and starts the day over.
  */
 object DefaultProgram {
 

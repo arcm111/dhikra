@@ -253,6 +253,7 @@ fun DhikraApp(viewModel: MainViewModel) {
         onDeleteGroup = viewModel::deleteGroup,
         onSaveGroupCopy = viewModel::saveGroupCopy,
         onSaveSectionEdit = viewModel::saveSectionEdit,
+        onSaveTemplate = viewModel::saveTemplate,
         onRestoreBundle = viewModel::restoreBundle,
         onDuplicateProgram = { viewModel.duplicateProgram(resources.getString(R.string.section_copy, state.program.name)) },
         onShareProgram = shareProgram,
@@ -267,6 +268,7 @@ fun DhikraApp(viewModel: MainViewModel) {
         onBackToToday = viewModel::backToToday,
         onDismissYesterday = viewModel::dismissYesterday,
         onLoadPeriodProgress = viewModel::periodProgress,
+        onPrayerMadeUp = viewModel::setPrayerMadeUp,
         onOpenCalendar = { navigate(Route.CALENDAR) },
         onOpenQuran = { navigate(Route.QURAN) },
         onOpenAdhkar = { navigate(Route.ADHKAR) },
@@ -415,6 +417,7 @@ fun DhikraApp(viewModel: MainViewModel) {
                 current == Route.CALENDAR -> io.github.arcm111.dhikra.ui.calendar.CalendarScreen(
                     onBack = back,
                     timeZone = state.prayerTimes?.city?.timeZone,
+                    prayers = io.github.arcm111.dhikra.ui.calendar.rememberCalendarPrayers(state, viewModel::setPrayerMadeUp),
                 )
                 current == Route.PRAYER || current == Route.QIBLA -> PrayerTimesScreen(
                     timetable = state.prayerTimes,

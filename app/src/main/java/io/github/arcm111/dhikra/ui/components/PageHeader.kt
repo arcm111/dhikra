@@ -113,21 +113,50 @@ fun DarkStatusBarIcons() = StatusBarIcons(dark = MaterialTheme.colorScheme.backg
 @Composable
 fun LightStatusBarIcons() = StatusBarIcons(dark = false)
 
-/** While shown: the status bar's icons [dark] (or light); left as they were after. */
+/** While shown: the status bar's icons [dark] (or light); see [BarIcons]. */
 @Composable
-private fun StatusBarIcons(dark: Boolean) {
-    val view = LocalView.current
-    if (view.isInEditMode) return
-    val light = dark
-    DisposableEffect(view, light) {
-        val window = view.context.findActivity()?.window
-        if (window == null) {
-            onDispose { }
-        } else {
-            val controller = WindowCompat.getInsetsController(window, view)
-            val previous = controller.isAppearanceLightStatusBars
-            controller.isAppearanceLightStatusBars = light
-            onDispose { controller.isAppearanceLightStatusBars = previous }
+private fun StatusBarIcons(dark: Boolean) = BarIcons.Ask(BarIcons.status, dark)
+
+/**
+ * What the screens shown ask of the system bars' icons: dark or light. The screen shown last wins;
+ * when it goes, the one shown before it is heeded again; with none asking, the app's own: light
+ * icons on the status bar (over the main view's green header), the system's on the navigation bar.
+ * (A screen that put back what it found, when it went, would undo the screen after it while the two
+ * are shown together, as one gives way to the other.)
+ */
+internal object BarIcons {
+    class Bar(
+        val set: (androidx.core.view.WindowInsetsControllerCompat, Boolean) -> Unit,
+        val get: (androidx.core.view.WindowInsetsControllerCompat) -> Boolean,
+        /** With none asking: this; null: what the bar had before it was first asked anything. */
+        var unasked: Boolean? = null,
+    ) {
+        val asked = mutableListOf<Pair<Any, Boolean>>()
+    }
+
+    val status = Bar({ c, dark -> c.isAppearanceLightStatusBars = dark }, { it.isAppearanceLightStatusBars }, unasked = false)
+    val navigation = Bar({ c, dark -> c.isAppearanceLightNavigationBars = dark }, { it.isAppearanceLightNavigationBars })
+
+    /** While shown: [bar]'s icons [dark] (or light). */
+    @Composable
+    fun Ask(bar: Bar, dark: Boolean) {
+        val view = LocalView.current
+        if (view.isInEditMode) return
+        DisposableEffect(view, dark) {
+            val window = view.context.findActivity()?.window
+            if (window == null) {
+                onDispose { }
+            } else {
+                val controller = WindowCompat.getInsetsController(window, view)
+                if (bar.unasked == null) bar.unasked = bar.get(controller)
+                val ask = Any() to dark
+                bar.asked += ask
+                bar.set(controller, dark)
+                onDispose {
+                    bar.asked.remove(ask)
+                    bar.set(controller, bar.asked.lastOrNull()?.second ?: bar.unasked ?: false)
+                }
+            }
         }
     }
 }

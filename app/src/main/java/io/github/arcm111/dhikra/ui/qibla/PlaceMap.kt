@@ -210,17 +210,12 @@ internal fun LocationScreen(
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                OutlinedTextField(
+                io.github.arcm111.dhikra.ui.components.SearchBox(
                     value = query,
                     onValueChange = { query = it },
-                    singleLine = true,
-                    placeholder = { Text(stringResource(R.string.indoor_home_postcode_hint)) },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { search() }),
-                    trailingIcon = { IconButton(onClick = { search() }) { Icon(Icons.Filled.Search, stringResource(R.string.wall_search)) } },
-                    colors = onGreenFieldColors(),
-                    shape = CircleShape,
-                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = stringResource(R.string.indoor_home_postcode_hint),
+                    onHeader = true,
+                    onSearch = { search() },
                 )
                 Text(
                     stringResource(R.string.indoor_home_pin),

@@ -216,7 +216,9 @@ class ProgramStoreTest {
         assertEquals(false, morning.entry("dua")!!.reminder)
         assertEquals(true, morning.entry("dua" + REMINDER_COPY_SUFFIX)!!.reminder)
         assertEquals(morning.entry("dua")!!.text, morning.entry("dua" + REMINDER_COPY_SUFFIX)!!.text)
-        assertEquals(listOf("dua" + REMINDER_COPY_SUFFIX, "dhikr").toSet(), morning.reminders.map { it.id }.toSet())
+        // Marked (the reminders themselves are ayat only: these are not among them).
+        assertEquals(listOf("dua" + REMINDER_COPY_SUFFIX, "dhikr").toSet(), morning.entries.filter { it.reminder }.map { it.id }.toSet())
+        assertTrue(morning.reminders.isEmpty())
         assertTrue(morning.ofType(ItemType.DUA).none { it.reminder })
         // Once is enough: nothing more the second time.
         assertEquals(moved, moved.withSeparateReminders(setOf("dua", "dhikr")))

@@ -5,6 +5,11 @@ enum class StepFilter(val type: ItemType? = null) {
     ALL, QURAN(ItemType.QURAN), DUA(ItemType.DUA), DHIKR(ItemType.DHIKR), GROUPS, BLOCKS
 }
 
+/** A drawer of the section editor: one collection's texts, the groups (of one collection), or the subsections. */
+enum class DrawerKind(val type: ItemType? = null) {
+    QURAN(ItemType.QURAN), DHIKR(ItemType.DHIKR), DUA(ItemType.DUA), GROUP, BLOCK
+}
+
 /** Something the section editor's panel can add to a section. */
 sealed interface StepSource {
     /** Tells it apart in the list and in the basket. */
@@ -25,6 +30,12 @@ sealed interface StepSource {
     data class Block(val block: LibraryBlock) : StepSource {
         override val key get() = "block:${block.id}"
         override val title get() = block.title
+    }
+
+    /** A task written in a program (tasks have no library): added as a copy of [item]. */
+    data class Task(val item: ProgramItem) : StepSource {
+        override val key get() = "task:${item.title.trim()}"
+        override val title get() = item.title
     }
 }
 
@@ -106,6 +117,39 @@ class StepSearch(
             surahs = if (filter.type != null && filter.type != ItemType.QURAN) emptyList()
             else surahTexts.filter { (surah, source) -> source.key !in listed && QuranReading.matches(surah, query) }.map { it.second },
         )
+    }
+
+    /**
+     * What the drawer [kind] lists: the library's own, in alphabetical order ([ArabicText.titleOrder]);
+     * for a collection's texts, then Hisn al-Muslim's of that collection in the book's order, and for
+     * the Quran the surahs in the mushaf's. Only those holding every word of [query]. The groups are
+     * those of the collection [groupType].
+     */
+    fun drawer(query: String, kind: DrawerKind, groupType: ItemType = ItemType.DHIKR): StepResults {
+        val words = ArabicText.searchKey(query).split(' ').filter { it.isNotEmpty() }
+        val library = own.filter { item ->
+            when (kind) {
+                DrawerKind.GROUP -> item.source is StepSource.Group && item.type == groupType
+                DrawerKind.BLOCK -> item.source is StepSource.Block
+                else -> item.source is StepSource.Text && item.type == kind.type
+            }
+        }.matching(words).map { it.source }.sortedWith(compareBy(ArabicText.titleOrder) { it.title })
+        if (kind.type == null) return StepResults(library)
+        val listed = library.mapTo(hashSetOf()) { it.key }
+        return StepResults(
+            library = library,
+            hisn = hisnTexts.filter { it.type == kind.type }.matching(words).map { it.source },
+            surahs = if (kind != DrawerKind.QURAN) emptyList()
+            else surahTexts.filter { (surah, source) -> source.key !in listed && (words.isEmpty() || QuranReading.matches(surah, query)) }
+                .map { it.second },
+        )
+    }
+
+    /** Those holding every one of [words], in their title or (unless they make a number) their words. */
+    private fun <T> List<Indexed<T>>.matching(words: List<String>): List<Indexed<T>> {
+        if (words.isEmpty()) return this
+        val number = words.joinToString(" ").all { it.isDigit() || it == ' ' }
+        return filter { item -> words.all { it in item.title || (!number && it in item.words) } }
     }
 
     /** Those holding every one of [words], the ones titled so first; all of them when nothing is typed. */

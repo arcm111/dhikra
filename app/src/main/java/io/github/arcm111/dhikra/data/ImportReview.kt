@@ -116,7 +116,10 @@ data class ImportReview(val content: DhikraContent, val items: List<ImportItem>)
             .map { g -> g.copy(items = g.items.map { it.copy(entryId = entryId(it.entryId)) }) }
         val blocks = incoming.blocks.map { block -> block.copy(items = block.items.map { it.remapped(::entryId, ::groupId) }) }
         val program = content.bundle.program.let { p ->
-            p.copy(sections = p.sections.map { s -> s.copy(items = s.items.map { it.remapped(::entryId, ::groupId) }) })
+            p.copy(
+                sections = p.sections.map { s -> s.copy(items = s.items.map { it.remapped(::entryId, ::groupId) }) },
+                templates = p.templates.map { t -> t.copy(section = t.section.copy(items = t.section.items.map { it.remapped(::entryId, ::groupId) })) },
+            )
         }
         val refs = content.refs.map { remap[it] ?: it }.distinct()
         val added = Library(entries, groups, blocks)

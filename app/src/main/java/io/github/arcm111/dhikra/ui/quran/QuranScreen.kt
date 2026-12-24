@@ -1,5 +1,9 @@
 package io.github.arcm111.dhikra.ui.quran
 
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.layout.layout
 import io.github.arcm111.dhikra.ui.home.ReaderFollow
 import io.github.arcm111.dhikra.recitation.RecitationStatus
 import io.github.arcm111.dhikra.recitation.RecitationState
@@ -89,7 +93,6 @@ import io.github.arcm111.dhikra.ui.UiState
 import io.github.arcm111.dhikra.ui.components.BookmarkFilledIcon
 import io.github.arcm111.dhikra.ui.components.BookmarkIcon
 import io.github.arcm111.dhikra.ui.components.BookmarksIcon
-import io.github.arcm111.dhikra.ui.components.IndexIcon
 import io.github.arcm111.dhikra.ui.components.PageHeader
 import io.github.arcm111.dhikra.ui.components.QuranIcon
 import io.github.arcm111.dhikra.ui.home.HomeActions
@@ -168,7 +171,9 @@ fun QuranScreen(
             },
             onClose = {
                 Recitation.attach(false)
-                reading = null
+                // Opened full screen from the tab (or another page): back there, to its green header,
+                // rather than to this page's own list of the surahs.
+                if (openAt != null) onBack() else reading = null
             },
             recitation = { recitation },
             surahOf = surahOf,
@@ -309,9 +314,6 @@ private fun SurahReader(
                     tint = if (marked) MustardLight else Color.White.copy(alpha = 0.9f),
                 )
             }
-            IconButton(onClick = onClose) {
-                Icon(IndexIcon, stringResource(R.string.quran_surahs), tint = Color.White.copy(alpha = 0.9f))
-            }
         },
     ) }
 }
@@ -377,47 +379,47 @@ private fun SurahIndex(
     Scaffold(
         topBar = {
             val searchField: @Composable () -> Unit = {
-                OutlinedTextField(
+                io.github.arcm111.dhikra.ui.components.SearchBox(
                     value = query,
                     onValueChange = { query = it },
-                    singleLine = true,
-                    placeholder = { Text(stringResource(R.string.quran_search)) },
-                    leadingIcon = { Icon(Icons.Filled.Search, null) },
-                    trailingIcon = {
-                        if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, stringResource(R.string.cancel)) }
-                    },
-                    colors = io.github.arcm111.dhikra.ui.components.dhikraFieldColors(),
-                    shape = io.github.arcm111.dhikra.ui.components.FieldShape,
-                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = stringResource(R.string.quran_search),
                 )
             }
-            val sortBar: @Composable () -> Unit = {
-                // By letter or by number: two halves of one bar.
-                Row(Modifier.fillMaxWidth().clip(CircleShape).background(scheme.primary.copy(alpha = 0.07f)).padding(3.dp)) {
-                    listOf(false to R.string.quran_sort_letter, true to R.string.quran_sort_number).forEach { (value, label) ->
-                        val on = value == byNumber
-                        Box(
-                            Modifier
-                                .weight(1f)
-                                .clip(CircleShape)
-                                .background(if (on) scheme.primary else Color.Transparent)
-                                .clickable {
-                                    byNumber = value
-                                    QuranReading.setByNumber(context, value)
-                                    scope.launch { grid.scrollToItem(0) }
-                                }
-                                .padding(vertical = 7.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(stringResource(label), style = MaterialTheme.typography.labelLarge, color = if (on) scheme.onPrimary else scheme.primary)
+            // The order (by letter or by number): an icon beside the search, its two choices in a menu.
+            val sortButton: @Composable (onHeader: Boolean) -> Unit = { onHeader ->
+                var open by remember { mutableStateOf(false) }
+                Box {
+                    androidx.compose.material3.FilledTonalIconButton(
+                        onClick = { open = true },
+                        shape = io.github.arcm111.dhikra.ui.components.SearchBoxShape,
+                        colors = androidx.compose.material3.IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = if (onHeader) Color.White.copy(alpha = 0.12f) else scheme.primary.copy(alpha = 0.08f),
+                            contentColor = if (onHeader) Color.White else scheme.primary,
+                        ),
+                        modifier = Modifier.size(io.github.arcm111.dhikra.ui.components.SearchBoxHeight),
+                    ) { Icon(io.github.arcm111.dhikra.ui.components.SortIcon, stringResource(R.string.quran_sort)) }
+                    androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                        listOf(false to R.string.quran_sort_letter, true to R.string.quran_sort_number).forEach { (value, label) ->
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(stringResource(label), fontWeight = if (value == byNumber) FontWeight.SemiBold else null) },
+                                trailingIcon = if (value == byNumber) ({ Icon(Icons.Filled.Check, null, tint = scheme.primary) }) else null,
+                                onClick = {
+                                    open = false
+                                    if (value != byNumber) {
+                                        byNumber = value
+                                        QuranReading.setByNumber(context, value)
+                                        scope.launch { grid.scrollToItem(0) }
+                                    }
+                                },
+                            )
                         }
                     }
                 }
             }
             val belowContent: @Composable () -> Unit = {
-                Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    searchField()
-                    sortBar()
+                Row(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { searchField() }
+                    sortButton(false)
                 }
             }
             if (header != null) {
@@ -433,11 +435,14 @@ private fun SurahIndex(
                             // On the green: where reading stopped, then the search.
                             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 if (continueSurah != null && last != null) HeaderContinueCard(continueSurah, last.page) { onContinue(last) }
-                                io.github.arcm111.dhikra.ui.components.HeaderSearchField(query, stringResource(R.string.quran_search), { query = it })
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    io.github.arcm111.dhikra.ui.components.HeaderSearchField(query, stringResource(R.string.quran_search), { query = it }, Modifier.weight(1f))
+                                    sortButton(true)
+                                }
                             }
                         },
                     )
-                    Box(Modifier.padding(horizontal = 16.dp).padding(top = 10.dp, bottom = 8.dp)) { sortBar() }
+                    Spacer(Modifier.height(6.dp))
                 }
             } else PageHeader(
                 title = stringResource(R.string.quran_title),
@@ -493,19 +498,26 @@ private fun SurahIndex(
                 }
             }
             // The side: the letters to jump to (by letter only, and while not searching).
-            if (!byNumber && query.isBlank() && letters.size > 1) {
+            val moving = grid.isScrollInProgress || railHeld
+            val railShown = !byNumber && query.isBlank() && letters.size > 1
+            if (railShown) {
+                // The letter the list is at: the last heading at or above its top row.
+                val current by remember(letters) {
+                    androidx.compose.runtime.derivedStateOf { letters.indexOfLast { it.second <= grid.firstVisibleItemIndex }.coerceAtLeast(0) }
+                }
                 LetterRail(
                     letters = letters.map { it.first },
+                    current = current,
+                    moving = moving,
                     onLetter = { i -> scope.launch { grid.scrollToItem(letters[i].second) } },
                     onHeld = { railHeld = it },
                     modifier = Modifier.align(Alignment.CenterEnd).padding(end = 4.dp),
                 )
             }
-            // Where the list is, large, while it moves.
-            val moving = grid.isScrollInProgress || railHeld
+            // Where the list is, large, while it moves (by number; by letter, the side bar shows it).
             val mark = markAt(grid.firstVisibleItemIndex)
             androidx.compose.animation.AnimatedVisibility(
-                visible = moving && mark != null && rows.isNotEmpty(),
+                visible = moving && mark != null && rows.isNotEmpty() && !railShown,
                 enter = androidx.compose.animation.fadeIn(),
                 exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(600)),
                 modifier = Modifier.align(Alignment.CenterEnd).padding(end = 48.dp),
@@ -635,7 +647,58 @@ private fun SurahCell(surah: Surah, onClick: () -> Unit) {
  * letter ([onLetter] with its place among [letters]); [onHeld] while a finger is on it.
  */
 @Composable
-private fun LetterRail(letters: List<Char>, onLetter: (Int) -> Unit, onHeld: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+private fun LetterRail(
+    letters: List<Char>,
+    /** The letter the list is at: lit on the bar. */
+    current: Int,
+    /** While the list moves: that letter, large, beside the bar. */
+    moving: Boolean,
+    onLetter: (Int) -> Unit,
+    onHeld: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    var height by remember { mutableIntStateOf(1) }
+    Box(modifier) {
+    LetterRailBar(letters, current, onLetter, onHeld, onHeight = { height = it })
+    // The bubble beside the bar, at the letter's height, towards the list; no room taken.
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val pad = with(density) { RailPadding.toPx() }
+    val letterY = pad + (height - 2 * pad) * (current + 0.5f) / letters.size
+    androidx.compose.animation.AnimatedVisibility(
+        visible = moving,
+        enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.6f),
+        exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(600)),
+        modifier = Modifier.align(Alignment.TopCenter).layout { measurable, _ ->
+            val bubble = measurable.measure(androidx.compose.ui.unit.Constraints())
+            val gap = 10.dp.roundToPx()
+            val rail = 16.dp.roundToPx()
+            layout(0, 0) {
+                // The bar is at the screen's end: the bubble goes the other way, into the list.
+                val x = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) rail + gap else -(rail + gap + bubble.width)
+                bubble.place(x, (letterY - bubble.height / 2f).toInt())
+            }
+        },
+    ) {
+        Box(Modifier.size(56.dp).clip(CircleShape).background(scheme.primary), contentAlignment = Alignment.Center) {
+            androidx.compose.animation.AnimatedContent(
+                targetState = letters.getOrNull(current),
+                transitionSpec = {
+                    (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(160)) togetherWith
+                        androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)))
+                },
+                label = "railLetter",
+            ) { letter ->
+                Text(letter?.toString().orEmpty(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MustardLight)
+            }
+        }
+    }
+    }
+}
+
+/** The bar of letters itself: [current] lit; touched or dragged along, it jumps to a letter. */
+@Composable
+private fun LetterRailBar(letters: List<Char>, current: Int, onLetter: (Int) -> Unit, onHeld: (Boolean) -> Unit, onHeight: (Int) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     var height by remember { mutableIntStateOf(1) }
     var last by remember { mutableIntStateOf(-1) }
@@ -646,12 +709,16 @@ private fun LetterRail(letters: List<Char>, onLetter: (Int) -> Unit, onHeld: (Bo
             onLetter(i)
         }
     }
+    // Each letter in a cell of its own, tall enough for the letters' tops and tails (smaller only
+    // where the screen is too short for all of them).
+    androidx.compose.foundation.layout.BoxWithConstraints {
+    val cell = ((maxHeight - RailPadding * 2 - 16.dp) / letters.size.coerceAtLeast(1)).coerceIn(14.dp, 20.dp)
     Column(
-        modifier
-            .width(28.dp)
+        Modifier
+            .width(32.dp)
             .clip(CircleShape)
             .background(scheme.primary.copy(alpha = 0.06f))
-            .onSizeChanged { height = it.height.coerceAtLeast(1) }
+            .onSizeChanged { height = it.height.coerceAtLeast(1); onHeight(height) }
             .pointerInput(letters) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
@@ -668,19 +735,30 @@ private fun LetterRail(letters: List<Char>, onLetter: (Int) -> Unit, onHeld: (Bo
                     onHeld(false)
                 }
             }
-            .padding(vertical = 6.dp),
+            .padding(vertical = RailPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        letters.forEach { letter ->
-            Text(
-                letter.toString(),
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp),
-                fontWeight = FontWeight.SemiBold,
-                color = scheme.primary,
-            )
+        letters.forEachIndexed { i, letter ->
+            val on = i == current
+            val back by androidx.compose.animation.animateColorAsState(if (on) scheme.primary else Color.Transparent, label = "railBack")
+            val ink by androidx.compose.animation.animateColorAsState(if (on) MustardLight else scheme.primary, label = "railInk")
+            Box(Modifier.size(width = 24.dp, height = cell).background(back, CircleShape), contentAlignment = Alignment.Center) {
+                Text(
+                    letter.toString(),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 11.sp),
+                    fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold,
+                    color = ink,
+                    textAlign = TextAlign.Center,
+                    softWrap = false,
+                )
+            }
         }
     }
+    }
 }
+
+/** The room above the side bar's first letter and below its last. */
+private val RailPadding = 8.dp
 
 /** The bookmarks, newest first: each to open, or take away. */
 @Composable

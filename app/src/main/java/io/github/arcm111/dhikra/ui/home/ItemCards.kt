@@ -1,5 +1,7 @@
 package io.github.arcm111.dhikra.ui.home
 
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.layout.ColumnScope
 import io.github.arcm111.dhikra.ui.components.SectionNoticeCard
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -749,17 +752,105 @@ private fun StepHeader(
 }
 
 /**
+ * A step as the section editor shows it: the section's own card folded to its header — its kind's
+ * panel, title, what it is and its count, a group on its stacked sheets — with [trailing] (the
+ * handle that moves it) at its end, where the reader's arrow or check is. [marks] go before the
+ * second line (changed, shared). A tap is [onClick].
+ */
+@Composable
+internal fun EditStepCard(
+    item: ProgramItem,
+    /** What it reads is gone from the library. */
+    missing: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    marks: @Composable RowScope.() -> Unit = {},
+    /** In place of its kind's icon and name (a subsection's). */
+    icon: ImageVector? = null,
+    label: String? = null,
+    /** The colour of its kind's box, in place of its kind's (a reminder's). */
+    panel: Color? = null,
+    /** Under its header, inside the card: what it reads, unfolded (the section editor's drawer). */
+    below: (@Composable ColumnScope.() -> Unit)? = null,
+    trailing: @Composable () -> Unit,
+) {
+    val colors = if (item.type == ItemType.TASK) taskColors() else stepColors()
+    val group = item.isGroup
+    val typeLabel = label ?: stringResource(item.type.label)
+    val title = when {
+        missing -> stringResource(R.string.step_missing)
+        item.type == ItemType.TASK -> item.title.ifBlank { item.text }
+        else -> item.title
+    }.ifBlank { typeLabel }
+    val second = when {
+        // «مجموعة · ٣», or «اختر ٢ من ٣»: each says the group and its count once.
+        group -> if (item.isChoice) stringResource(R.string.group_choose, uiDigits(item.choose), uiDigits(item.members.size))
+            else stringResource(R.string.group_count, uiDigits(item.members.size))
+        item.type == ItemType.TASK && item.title.isNotBlank() && item.text.isNotBlank() -> item.text
+        else -> typeLabel
+    }
+    Box(modifier.fillMaxWidth().padding(bottom = if (group) 8.dp else 0.dp)) {
+        if (group) {
+            StackSheet(colors, complete = false, inset = 18.dp, drop = 8.dp, borderScale = 0.75f)
+            StackSheet(colors, complete = false, inset = 9.dp, drop = 4.dp, borderScale = 0.75f)
+        }
+        StepSurface(colors = colors, complete = false, focused = false, modifier = Modifier) {
+          Column {
+            Row(
+                Modifier.fillMaxWidth().clickable(onClick = onClick).height(IntrinsicSize.Min),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconPanel(item.type, complete = false, accent = panel) { tint ->
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Icon(icon ?: item.type.icon, contentDescription = typeLabel, tint = tint, modifier = Modifier.size(22.dp))
+                        if (group) Surface(
+                            shape = CircleShape,
+                            color = tint,
+                            contentColor = LocalDhikraPalette.current.task.container,
+                            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.surfaceContainerLowest),
+                            modifier = Modifier.align(Alignment.BottomEnd).offset(x = 6.dp, y = 6.dp),
+                        ) {
+                            Text(uiDigits(item.members.size), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 5.dp))
+                        }
+                    }
+                }
+                Column(Modifier.weight(1f).padding(start = 12.dp, end = 4.dp, top = 14.dp, bottom = 14.dp)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = if (missing) MaterialTheme.colorScheme.error else colors.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        marks()
+                        Text(second, style = MaterialTheme.typography.labelSmall, color = colors.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                if (!group && item.target > 1) {
+                    Pill(text = stringResource(R.string.times_count, uiDigits(item.target)), color = colors.accent)
+                }
+                trailing()
+            }
+            below?.invoke(this)
+          }
+        }
+    }
+}
+
+/**
  * A card's start edge: a panel the card's full height in its type's accent colour (Quran green,
  * hadith sage, dua blue, dhikr purple), with the icon on a lighter disc of the same colour. Once the
  * step is [complete], panel, disc and icon all turn the "done" gold. [content] draws the icon in
  * the colour it is given.
  */
 @Composable
-private fun IconPanel(type: ItemType, complete: Boolean, content: @Composable (tint: Color) -> Unit) {
+private fun IconPanel(type: ItemType, complete: Boolean, accent: Color? = null, content: @Composable (tint: Color) -> Unit) {
     val palette = LocalDhikraPalette.current
     val card = palette.task.container
-    val tone by animateColorAsState(if (complete) palette.done else type.colors().accent, tween(400), label = "panelTone")
-    val tint by animateColorAsState(if (complete) palette.doneText else type.colors().accent, tween(400), label = "panelTint")
+    val own = accent ?: type.colors().accent
+    val tone by animateColorAsState(if (complete) palette.done else own, tween(400), label = "panelTone")
+    val tint by animateColorAsState(if (complete) palette.doneText else own, tween(400), label = "panelTint")
     Box(
         modifier = Modifier.width(64.dp).fillMaxHeight().background(tone.copy(alpha = 0.22f).compositeOver(card)),
         contentAlignment = Alignment.Center,

@@ -1,5 +1,17 @@
 package io.github.arcm111.dhikra.ui.components
 
+import io.github.arcm111.dhikra.ui.theme.MustardLight
+import io.github.arcm111.dhikra.ui.theme.DhikraTheme
+import io.github.arcm111.dhikra.ui.theme.LocalDhikraPalette
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -103,14 +115,32 @@ fun EditorPopup(
     contentOnly: Boolean = false,
     /** More of the header, under the title row and as wide as the card (a section's time...). */
     headerExtra: (@Composable ColumnScope.() -> Unit)? = null,
+    /** The whole screen rather than a card over it (a section's editor): closed by its buttons and back only. */
+    fullScreen: Boolean = false,
+    /** Cancel and save in the footer; without them (saved from the header), only the [actions] are. */
+    footerButtons: Boolean = true,
+    /** The footer on the app's dark green, its top corners rounded (the section editor's bar). */
+    greenFooter: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    // Inside a [NightEditor]: the whole screen, on the reader's night; what it opens in turn, cards.
+    val night = LocalNightEditor.current
+    val fullScreen = fullScreen || night
     // The header on a soft tint of what is edited, the same for every popup, set apart from the body.
     val scheme = MaterialTheme.colorScheme
-    val bars = accent.copy(alpha = 0.10f).compositeOver(scheme.surfaceContainerLow)
+    val palette = LocalDhikraPalette.current
+    val bars = if (night) Color.Transparent else accent.copy(alpha = 0.10f).compositeOver(scheme.surfaceContainerLow)
     // The footer a light grey, a shade deeper than the body; the body a shade deeper than its white cards.
-    val footer = scheme.surfaceContainerHigh
-    val line = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+    val footer: Modifier = when {
+        // Rounded over its bar; with nothing in it (a drawer open above), the drawer's own green carried down.
+        greenFooter && bottomBar != null -> Modifier
+            .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+            .background(Brush.verticalGradient(listOf(palette.headerStart, palette.headerEnd)))
+        greenFooter -> Modifier.background(palette.headerEnd)
+        night -> Modifier.background(Color.Black.copy(alpha = 0.18f))
+        else -> Modifier.background(scheme.surfaceContainerHigh)
+    }
+    val line = if (night) Color.White.copy(alpha = 0.12f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
     var confirmDiscard by remember { mutableStateOf(false) }
     val close = { if (dirty) confirmDiscard = true else onDismiss() }
     // Edge to edge: the window is not resized for the keyboard; the card makes room for it (and the
@@ -119,86 +149,115 @@ fun EditorPopup(
         onDismissRequest = close,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                // A tap around the card closes it (as for a standard dialog).
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = close)
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 12.dp, vertical = 16.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Surface(
-                shape = MaterialTheme.shapes.extraLarge,
-                color = scheme.surfaceContainerLow,
-                // The program tab's section tiles' frame.
-                border = BorderStroke(1.5.dp, scheme.primary.copy(alpha = 0.55f)),
-                shadowElevation = 8.dp,
-                modifier = modifier
-                    .widthIn(max = 560.dp)
-                    .fillMaxWidth()
-                    // Taps on the card stay on it.
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}),
-            ) {
-                Column {
-                    if (!contentOnly) Column(Modifier.fillMaxWidth().background(bars).padding(top = 14.dp, bottom = 12.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(Modifier.weight(1f)) { title() }
-                            headerActions()
-                            IconButton(onClick = close) { Icon(Icons.Filled.Close, stringResource(R.string.close)) }
-                        }
-                        if (headerExtra != null) {
-                            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp), content = headerExtra)
-                        }
+      CompositionLocalProvider(LocalNightEditor provides false) {
+        // Full screen, the clock and the battery readable over it: dark on a light header, light on
+        // the night (and over the green bar at the bottom).
+        if (fullScreen) DialogSystemBarIcons(lightTop = !night, lightBottom = !night && !greenFooter)
+        val card: @Composable (Modifier) -> Unit = { cardModifier ->
+            Column(cardModifier) {
+                if (!contentOnly) Column(Modifier.fillMaxWidth().background(bars).then(if (fullScreen) Modifier.statusBarsPadding() else Modifier).padding(top = 14.dp, bottom = 12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.weight(1f)) { title() }
+                        headerActions()
+                        IconButton(onClick = close) { Icon(Icons.Filled.Close, stringResource(R.string.close)) }
                     }
-                    if (!contentOnly) HorizontalDivider(color = line)
-                    content()
-                    if (!contentOnly) HorizontalDivider(color = line)
-                    if (!contentOnly) Column(Modifier.fillMaxWidth().background(footer)) {
-                        if (bottomBar != null) {
-                            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp), content = bottomBar)
-                        }
-                        if (bottomBar != null) HorizontalDivider(Modifier.padding(top = 12.dp), color = line)
-                        // The buttons share the footer's whole width, divided by lines.
-                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = FooterHeight)) {
-                            actions.forEach { action ->
-                                FooterCell(
-                                    label = action.label,
-                                    icon = action.icon,
-                                    enabled = action.enabled,
-                                    ink = scheme.primary,
-                                    onClick = action.onClick,
-                                )
-                                VerticalDivider(color = line)
-                            }
+                    if (headerExtra != null) {
+                        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp), content = headerExtra)
+                    }
+                }
+                if (!contentOnly) HorizontalDivider(color = line)
+                // Full screen, the body takes the room between the header and the buttons: those at the bottom.
+                if (fullScreen) Column(Modifier.weight(1f).fillMaxWidth(), content = content) else content()
+                if (!contentOnly && !greenFooter) HorizontalDivider(color = line)
+                if (!contentOnly) Column(Modifier.fillMaxWidth().then(footer).then(if (fullScreen) Modifier.navigationBarsPadding() else Modifier)) {
+                    val buttons = footerButtons || actions.isNotEmpty()
+                    if (bottomBar != null) {
+                        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = if (buttons) 0.dp else 8.dp), content = bottomBar)
+                    }
+                    if (bottomBar != null && buttons) HorizontalDivider(Modifier.padding(top = 12.dp), color = line)
+                    // The buttons share the footer's whole width, divided by lines.
+                    if (buttons) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = FooterHeight)) {
+                        actions.forEachIndexed { index, action ->
                             FooterCell(
-                                label = stringResource(if (onSave == null) R.string.close else R.string.cancel),
-                                icon = Icons.Filled.Close,
-                                ink = scheme.onSurfaceVariant,
-                                bold = false,
-                                onClick = close,
+                                label = action.label,
+                                icon = action.icon,
+                                enabled = action.enabled,
+                                ink = scheme.primary,
+                                onClick = action.onClick,
                             )
-                            if (onSave != null) {
-                                VerticalDivider(color = line)
-                                val canSave = saveEnabled && (dirty || !saveNeedsChange)
-                                FooterCell(
-                                    label = saveLabel,
-                                    icon = Icons.Filled.Check,
-                                    enabled = canSave,
-                                    ink = scheme.onPrimary,
-                                    fill = scheme.primary,
-                                    dot = unsavedDot && dirty,
-                                    onClick = onSave,
-                                )
-                            }
+                            if (footerButtons || index < actions.lastIndex) VerticalDivider(color = line)
+                        }
+                        if (footerButtons) FooterCell(
+                            label = stringResource(if (onSave == null) R.string.close else R.string.cancel),
+                            icon = Icons.Filled.Close,
+                            ink = scheme.onSurfaceVariant,
+                            bold = false,
+                            onClick = close,
+                        )
+                        if (footerButtons && onSave != null) {
+                            VerticalDivider(color = line)
+                            val canSave = saveEnabled && (dirty || !saveNeedsChange)
+                            FooterCell(
+                                label = saveLabel,
+                                icon = Icons.Filled.Check,
+                                enabled = canSave,
+                                ink = scheme.onPrimary,
+                                fill = scheme.primary,
+                                dot = unsavedDot && dirty,
+                                onClick = onSave,
+                            )
                         }
                     }
                 }
             }
         }
+        if (fullScreen) {
+            // The whole screen: the header under the status bar, the buttons over the navigation bar,
+            // the body over the keyboard.
+            val body = Modifier.fillMaxSize().imePadding().then(if (contentOnly) Modifier.statusBarsPadding() else Modifier)
+            if (night) {
+                // The reader's night, a little deeper, with its faint stars.
+                Box(
+                    modifier
+                        .fillMaxSize()
+                        .background(Brush.verticalGradient(listOf(NightTop(palette.nightStart), NightTop(palette.nightEnd))))
+                        .starLattice(Color.White.copy(alpha = 0.035f), spacing = 58.dp, starRadius = 15.dp),
+                ) {
+                    CompositionLocalProvider(LocalContentColor provides Color.White) { card(body) }
+                }
+            } else {
+                Surface(color = scheme.surfaceContainerLow, modifier = modifier.fillMaxSize()) { card(body) }
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    // A tap around the card closes it (as for a standard dialog).
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = close)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(horizontal = 12.dp, vertical = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Surface(
+                    shape = MaterialTheme.shapes.extraLarge,
+                    color = scheme.surfaceContainerLow,
+                    // The program tab's section tiles' frame.
+                    border = BorderStroke(1.5.dp, scheme.primary.copy(alpha = 0.55f)),
+                    shadowElevation = 8.dp,
+                    modifier = modifier
+                        .widthIn(max = 560.dp)
+                        .fillMaxWidth()
+                        // Taps on the card stay on it.
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}),
+                ) {
+                    card(Modifier)
+                }
+            }
+        }
+      }
     }
     if (confirmDiscard) {
         AlertDialog(
@@ -216,6 +275,40 @@ fun EditorPopup(
 }
 
 private val FooterHeight = 54.dp
+
+/** Whether the next [EditorPopup] is a [NightEditor]'s: the whole screen, on the night. */
+val LocalNightEditor = staticCompositionLocalOf { false }
+
+private fun NightTop(color: Color): Color = lerp(color, Color.Black, 0.2f)
+
+/**
+ * Something new written on the night, as a step is edited in the reader: the [EditorPopup] inside
+ * takes the whole screen, on the reader's dark green with its stars, in the dark theme, with gold
+ * where the app has its green (the fields typed into, the save button).
+ */
+@Composable
+fun NightEditor(content: @Composable () -> Unit) {
+    DhikraTheme(darkTheme = true) {
+        val palette = LocalDhikraPalette.current
+        val base = NightTop(lerp(palette.nightStart, palette.nightEnd, 0.5f))
+        fun shade(alpha: Float) = Color.White.copy(alpha = alpha).compositeOver(base)
+        val scheme = MaterialTheme.colorScheme.copy(
+            primary = MustardLight,
+            onPrimary = Color(0xFF2A2000),
+            background = base,
+            surface = base,
+            surfaceContainerLowest = shade(0.07f),
+            surfaceContainerLow = shade(0.04f),
+            surfaceContainer = shade(0.10f),
+            surfaceContainerHigh = shade(0.13f),
+            surfaceContainerHighest = shade(0.16f),
+            surfaceVariant = shade(0.12f),
+        )
+        MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
+            CompositionLocalProvider(LocalNightEditor provides true, content = content)
+        }
+    }
+}
 
 /** A button of the footer: as wide as the others, as tall as the footer; [fill] for the main one. */
 @Composable

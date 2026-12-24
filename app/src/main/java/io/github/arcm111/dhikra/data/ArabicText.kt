@@ -33,6 +33,17 @@ object ArabicText {
 
     fun totalLetters(text: String): Int = letterWeight(text)
 
+    /** [searchKey], without a first «سورة» or «ال»: what a title is put in order by. */
+    fun sortKey(title: String): String = searchKey(title).trim().removePrefix("سوره ").removePrefix("ال")
+
+    /**
+     * Titles in alphabetical order, as a list of adhkar is read: the Arabic ones first, without their
+     * tashkeel, a first «ال» or a first «سورة» (so «الاستغفار» is with «استغفار»), then the others.
+     */
+    val titleOrder: Comparator<String> = compareBy<String> { title ->
+        sortKey(title).firstOrNull()?.let { it !in '\u0600'..'\u06FF' } ?: true
+    }.thenBy { sortKey(it) }
+
     /**
      * Normalized form of [text] for searching: diacritics, Quranic marks and tatweel removed,
      * alef / hamza / ta marbuta / alef maqsura variants unified, digits made Latin.

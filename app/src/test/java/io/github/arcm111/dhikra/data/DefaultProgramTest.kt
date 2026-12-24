@@ -58,14 +58,14 @@ class DefaultProgramTest {
         })
         val minutes = listOf(beginner, starter, advanced).map { ProgramDuration.minutes(it, withText) }
         // Told to the nearest five.
-        assertEquals(listOf(20, 70), listOf(beginner, starter).map { ProgramDuration.aboutMinutes(it, withText) })
-        assertTrue("$minutes", minutes[0] in 15..25 && minutes[1] in 60..80 && minutes[2] in 105..130)
+        assertEquals(listOf(45, 95), listOf(beginner, starter).map { ProgramDuration.aboutMinutes(it, withText) })
+        assertTrue("$minutes", minutes[0] in 40..50 && minutes[1] in 85..105 && minutes[2] in 130..155)
     }
 
     @Test
     fun theIntermediate_keepsTheStepsOfTheStarterOfVersion9() {
         // Their ids carry the day's progress and the reading speeds learned.
-        val ids = starter.sections.flatMap { section -> listOf(section.id) + section.items.map { it.id } }
+        val ids = starter.sections.flatMap { section -> listOf(section.id) + section.items.map { it.id } }.filterNot { it.endsWith("_salat") }
         assertEquals(STARTER_V9_IDS.split(" "), ids)
     }
 
@@ -83,10 +83,26 @@ class DefaultProgramTest {
     }
 
     @Test
-    fun theNightPrayer_isNotTakenForFajr() {
-        val sections = advanced.resolvedWith(library).sections
+    fun everyProgram_hasThePrayersAsTheFirstTaskAfterEach_andNotTheNightPrayerForFajr() {
         assertEquals(SectionAnchor(Prayer.FAJR, -60), advanced.sections.last().anchor)
-        Prayer.entries.forEach { assertEquals(emptyList<PrayerTask>(), prayerTasks(sections, it)) }
+        store.programs.forEach { program ->
+            val sections = program.resolvedWith(library).sections
+            Prayer.entries.filter { it.isPrayer }.forEach { prayer ->
+                val task = prayerTasks(sections, prayer).single()
+                assertEquals(task.section.title, "بعد " + task.step.title)
+                assertEquals(task.section.items.first(), task.step)
+            }
+        }
+    }
+
+    @Test
+    fun theStoredBuiltInPrograms_getThePrayersTheWayTheyComeNow() {
+        val before = store.copy(programs = store.programs.map { program ->
+            program.copy(sections = program.sections.map { s -> s.copy(items = s.items.filterNot { it.id.endsWith("_salat") && it.title.startsWith("صلاة ") && s.title == "بعد " + it.title }) })
+        })
+        assertTrue(before.programs.first().sections.all { it.items.size == 1 })
+        assertEquals(store, before.withPrayerTasks())
+        assertEquals(store, store.withPrayerTasks())
     }
 
     @Test
@@ -111,7 +127,7 @@ class DefaultProgramTest {
         // The five prayers read one subsection.
         val afterPrayer = starter.sections.filter { it.title.startsWith("بعد صلاة") }
         assertEquals(5, afterPrayer.size)
-        val blockIds = afterPrayer.map { section -> section.items.single().blockId }.toSet()
+        val blockIds = afterPrayer.map { section -> section.items.last().blockId }.toSet()
         assertEquals(1, blockIds.size)
         val block = library.blocks.single { it.id == blockIds.single() }
         assertEquals("أذكار بعد الصلاة", block.title)

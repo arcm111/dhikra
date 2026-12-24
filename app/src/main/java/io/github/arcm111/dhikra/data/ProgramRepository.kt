@@ -25,6 +25,7 @@ class ProgramRepository(
     private val storeFile = AtomicFile(File(appContext.filesDir, STORE_FILE))
     /** The single program file of the versions before several programs; read once, then kept as is. */
     private val legacyFile = AtomicFile(File(appContext.filesDir, LEGACY_PROGRAM_FILE))
+    private val prayerLogFile = AtomicFile(File(appContext.filesDir, PRAYER_LOG_FILE))
     private val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     /** Every day's progress and summary, kept for the overall progress and to take a day up again. */
@@ -44,7 +45,10 @@ class ProgramRepository(
     fun withQuranText(bundle: ProgramBundle): ProgramBundle =
         bundle.copy(library = bundle.library.withQuranText(quran))
 
-    private fun loadStored(): ProgramStore {
+    /** One at a time: the screens, the widgets and the reminders load at once as the app starts, and a load may save too. */
+    private fun loadStored(): ProgramStore = synchronized(storeLock) { withPrayerTasks(loadPrograms()) }
+
+    private fun loadPrograms(): ProgramStore {
         val stored = runCatching { readStored() }
             .onFailure {
                 Log.w(TAG, "Unable to read the programs, falling back to the defaults", it)
@@ -115,6 +119,27 @@ class ProgramRepository(
         return moved
     }
 
+    /**
+     * Once: each of the five prayers made a task of the section after it, in every program without
+     * it (see [Program.withPrayerTasks]), everything else in them kept. The file before is kept
+     * aside. Done once the file is seen to have them: else again on the next load.
+     */
+    private fun withPrayerTasks(store: ProgramStore): ProgramStore {
+        if (prefs.getBoolean(KEY_PRAYER_TASKS, false)) return store
+        val changed = store.withPrayerTasks()
+        if (changed != store) {
+            backUp(storeFile, "programs-before-prayer-tasks.json")
+            save(changed)
+            val saved = runCatching { ProgramJson.decodeStore(storeFile.readFully().decodeToString()) }.getOrNull()
+            if (saved == null || saved.programs.map { it.ids } != changed.programs.map { it.ids }) {
+                Log.w(TAG, "The prayers' tasks were not saved")
+                return changed
+            }
+        }
+        prefs.edit { putBoolean(KEY_PRAYER_TASKS, true) }
+        return changed
+    }
+
     /** Copies [file] aside as [name], without overwriting an earlier copy. */
     private fun backUp(file: AtomicFile, name: String) {
         val source = file.baseFile
@@ -123,7 +148,7 @@ class ProgramRepository(
         runCatching { source.copyTo(target) }.onFailure { Log.w(TAG, "Unable to back up $source", it) }
     }
 
-    fun save(store: ProgramStore) {
+    fun save(store: ProgramStore): Unit = synchronized(storeLock) {
         val out = storeFile.startWrite()
         try {
             out.write(ProgramJson.encodeStore(store).encodeToByteArray())
@@ -160,6 +185,28 @@ class ProgramRepository(
             }
         }
         history.saveProgress(day, progress)
+    }
+
+    // ---- The prayers of each day, to tell the missed ones (see [PrayerLog]). ----
+
+    fun loadPrayerLog(): PrayerLog =
+        if (!prayerLogFile.baseFile.exists()) PrayerLog()
+        else runCatching { PrayerLog.decode(JSONObject(prayerLogFile.readFully().decodeToString())) }
+            .onFailure {
+                Log.w(TAG, "Unable to read the prayers kept", it)
+                backUp(prayerLogFile, "prayer-log-unreadable.json")
+            }
+            .getOrDefault(PrayerLog())
+
+    fun savePrayerLog(log: PrayerLog) {
+        val out = prayerLogFile.startWrite()
+        try {
+            out.write(log.encode().toString().encodeToByteArray())
+            prayerLogFile.finishWrite(out)
+        } catch (e: Exception) {
+            prayerLogFile.failWrite(out)
+            Log.w(TAG, "Unable to save the prayers", e)
+        }
     }
 
     // ---- The daily counter's adhkar and the favourites: lists of ids, kept across days. ----
@@ -302,9 +349,14 @@ class ProgramRepository(
 
     companion object {
         private const val TAG = "ProgramRepository"
+
+        /** Held while the programs' file is read or written (there are several repositories). */
+        private val storeLock = Any()
         private const val STORE_FILE = "programs.json"
         private const val LEGACY_PROGRAM_FILE = "program.json"
         private const val PREFS = "dhikra"
+        private const val PRAYER_LOG_FILE = "prayer-log.json"
+        private const val KEY_PRAYER_TASKS = "prayer_tasks_added"
         private const val KEY_PROGRESS_DAY = "progress_day"
         private const val KEY_PROGRESS = "progress"
         private const val KEY_SPEEDS = "reading_speeds"

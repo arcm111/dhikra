@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The surah being recited, over the other apps, in the expanded floating counter's box: its grab
+     handle and stop on top, the surah's name, three lines of its text (the one recited in focus),
+     and its actions in one bar: the player, the text's size, back to the app. A drag anywhere but a
+     button moves it. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/overlay_panel"
+    android:elevation="6dp"
+    android:orientation="vertical"
+    android:paddingStart="14dp"
+    android:paddingTop="6dp"
+    android:paddingEnd="14dp"
+    android:paddingBottom="14dp">
+
+    <!-- The grab handle (the box moves with a drag anywhere but its buttons), and stop. -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="36dp">
+
+        <View
+            android:layout_width="36dp"
+            android:layout_height="4dp"
+            android:layout_gravity="center"
+            android:background="@drawable/overlay_handle" />
+
+        <ImageButton
+            android:id="@+id/ayah_stop"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_gravity="end|center_vertical"
+            android:background="@drawable/overlay_button_round"
+            android:contentDescription="@string/recitation_stop"
+            android:padding="9dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_close"
+            android:tint="#B3FFFFFF" />
+    </FrameLayout>
+
+    <!-- The surah's name only. -->
+    <TextView
+        android:id="@+id/ayah_surah"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:fontFamily="@font/ibm_plex_sans_arabic_semibold"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:textColor="#FFE6CF86"
+        android:textSize="16sp" />
+
+    <FrameLayout
+        android:id="@+id/ayah_text"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:layout_marginBottom="10dp">
+
+        <TextView
+            android:id="@+id/ayah_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/ibm_plex_sans_arabic_medium"
+            android:gravity="center"
+            android:lineSpacingMultiplier="1.25"
+            android:paddingTop="10dp"
+            android:paddingBottom="12dp"
+            android:textColor="#EBFFFFFF"
+            android:textSize="15sp" />
+    </FrameLayout>
+
+    <!-- The actions in one bar, hairlines between them: the player (gold, as the reader's play),
+         the text smaller and larger, and back to the app. -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="42dp"
+        android:layout_marginStart="18dp"
+        android:layout_marginEnd="18dp"
+        android:background="@drawable/overlay_bar"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageButton
+            android:id="@+id/ayah_play"
+            style="@style/OverlayBarButton"
+            android:contentDescription="@string/recitation_play"
+            android:padding="10dp"
+            android:src="@drawable/ic_play"
+            android:tint="#FFE6CF86" />
+
+        <View
+            android:id="@+id/ayah_play_divider"
+            style="@style/OverlayBarDivider" />
+
+        <ImageButton
+            android:id="@+id/ayah_smaller"
+            style="@style/OverlayBarButton"
+            android:contentDescription="@string/ayah_text_smaller"
+            android:src="@drawable/ic_text_smaller" />
+
+        <View style="@style/OverlayBarDivider" />
+
+        <ImageButton
+            android:id="@+id/ayah_larger"
+            style="@style/OverlayBarButton"
+            android:contentDescription="@string/ayah_text_larger"
+            android:src="@drawable/ic_text_larger" />
+
+        <View style="@style/OverlayBarDivider" />
+
+        <ImageButton
+            android:id="@+id/ayah_open"
+            style="@style/OverlayBarButton"
+            android:contentDescription="@string/ayah_open"
+            android:src="@drawable/ic_open_full" />
+    </LinearLayout>
+</LinearLayout>

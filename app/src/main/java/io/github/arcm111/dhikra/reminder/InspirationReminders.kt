@@ -178,28 +178,26 @@ object InspirationReminders {
         // The whole text, expanded — the Quran with its ayah markers, as in the reader.
         val text = if (entry.type == ItemType.QURAN) ArabicText.withAyahMarkers(entry.text) else entry.text
         val excerpt = text.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty()
-        // A Quran passage: its surah and ayat («سورة البقرة ٢٥٧»), whatever its library title.
-        val title = quranTitle(context, entry) ?: entry.title.ifBlank { context.getString(R.string.inspiration_title) }
+        // The ayat alone: no surah and ayat over them, nor any description.
         val builder = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(accent(entry.type))
-            .setContentTitle(title)
             .setContentText(excerpt)
-            .setStyle(NotificationCompat.BigTextStyle().setBigContentTitle(title).bigText(text))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
             .setContentIntent(open)
             .setAutoCancel(true)
-            .setGroup(AppNotifications.GROUP)
+            .setGroup(AppNotifications.group(NOTIFICATION_ID))
         if (io.github.arcm111.dhikra.ui.AppLanguage.current.isRtl) {
             // In Arabic: the text right to left and aligned right, in a layout of the app's own (the
             // system's aligns it as the phone's language does), under the system's header.
             fun views(lines: Int) = android.widget.RemoteViews(context.packageName, R.layout.notification_inspiration).apply {
-                setTextViewText(R.id.inspiration_title, title)
+                setViewVisibility(R.id.inspiration_title, android.view.View.GONE)
                 setTextViewText(R.id.inspiration_text, if (lines == 1) excerpt else text)
                 setInt(R.id.inspiration_text, "setMaxLines", lines)
             }
             builder.setStyle(NotificationCompat.DecoratedCustomViewStyle())
-                // Collapsed, the title and one line fit the height Android gives it.
+                // Collapsed, one line fits the height Android gives it.
                 .setCustomContentView(views(1))
                 .setCustomBigContentView(views(Int.MAX_VALUE))
         }
@@ -213,16 +211,4 @@ object InspirationReminders {
         else -> 0xFF7A5BA6.toInt()
     }
 
-    /**
-     * A Quran passage's title for its reminder: «سورة البقرة (٢٥٧)», «سورة الأحزاب (٤١ - ٤٣)»; null
-     * for another text, or when the surah's name can't be read. Reads the bundled Quran text: call
-     * off the main thread.
-     */
-    private fun quranTitle(context: Context, entry: LibraryEntry): String? {
-        val ref = entry.quran?.takeIf { entry.type == ItemType.QURAN } ?: return null
-        val name = runCatching { io.github.arcm111.dhikra.data.QuranDatabase.get(context).surahs() }.getOrNull()
-            ?.firstOrNull { it.number == ref.sura }?.name ?: return null
-        val ayat = if (ref.from == ref.to) uiDigits(ref.from) else uiDigits("${ref.from} - ${ref.to}")
-        return context.getString(R.string.inspiration_quran_title, name, ayat)
-    }
 }

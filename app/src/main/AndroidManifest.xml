@@ -18,10 +18,12 @@
     <!-- Optional: lets reminders fire at the exact minute; falls back to inexact alarms. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
-    <!-- Following the recitation another app plays (Android 10 on): its sound, once the user allows it
-         on Android's own prompt. The permission is the one Android asks for; the microphone is not used. -->
+    <!-- Following a recitation (Android 10 on): the sound another app plays, once the user allows it
+         on Android's own prompt, or, when the user picks it, the microphone (a recitation heard
+         around the phone, or the user's own). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <!-- The apps that can be opened, to choose the one whose recitation is followed. -->
@@ -126,7 +128,7 @@
         <service
             android:name=".recitation.RecitationService"
             android:exported="false"
-            android:foregroundServiceType="mediaProjection" />
+            android:foregroundServiceType="mediaProjection|microphone" />
         <receiver
             android:name=".reminder.ReminderReceiver"
             android:exported="false" />
@@ -154,6 +156,18 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_prayer_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.PrayerTimingWidget"
+            android:exported="false"
+            android:label="@string/widget_timing_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_timing_info" />
         </receiver>
 
         <receiver

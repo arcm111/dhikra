@@ -84,6 +84,7 @@ data class SectionBasket(val items: List<BasketItem> = emptyList(), val grouped:
             is StepSource.Text -> ProgramItem(type = source.entry.type, entryId = source.entry.id, count = count)
             is StepSource.Group -> ProgramItem(type = source.group.type, groupId = source.group.id)
             is StepSource.Block -> ProgramItem(type = ItemType.HEADING, blockId = source.block.id)
+            is StepSource.Task -> source.item.copy(id = newId())
         }
     }
 }

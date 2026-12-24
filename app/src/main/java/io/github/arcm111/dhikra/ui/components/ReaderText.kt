@@ -1,5 +1,6 @@
 package io.github.arcm111.dhikra.ui.components
 
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.geometry.Offset
@@ -473,3 +474,23 @@ private fun ayahMarker(number: String, widthEm: Float, colors: ElementColors, nu
 
 /** How far the ayah rosettes are lowered from the text's centre, a share of the font size. */
 private const val MARKER_DROP = 0.14f
+
+/**
+ * An ayah's [number] in its rosette, as [ReaderText] draws them among the words, on its own: for a
+ * passage laid out word by word (a reminder's start and end picked in it), so its numbers match.
+ */
+@Composable
+fun AyahRosette(number: Int, style: TextStyle, colors: ElementColors, modifier: Modifier = Modifier) {
+    val label = io.github.arcm111.dhikra.ui.uiDigits(number)
+    val long = label.length > 2
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val width = with(density) { (style.fontSize * (if (long) 1.62f else 1.26f)).toDp() }
+    val height = with(density) { (style.fontSize * 1.26f).toDp() }
+    val measurer = rememberTextMeasurer()
+    androidx.compose.foundation.Canvas(modifier.size(width, height)) {
+        drawAyahRosette(androidx.compose.ui.geometry.Rect(Offset.Zero, size), colors.accent)
+        val numberSize = style.fontSize * (if (long) 0.40f else 0.45f)
+        val text = measurer.measure(label, ayahNumberStyle(numberSize, colors.ink), maxLines = 1, softWrap = false)
+        drawText(text, topLeft = Offset(center.x - text.size.width / 2f, center.y - text.size.height / 2f))
+    }
+}

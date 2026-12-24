@@ -74,7 +74,18 @@ object ProgramJson {
         put("sections", JSONArray().apply {
             bundle.program.sections.forEach { put(encodeSection(it)) }
         })
+        putTemplates(bundle.program)
     }.toString(2)
+
+    /** The program's templates, each a section with no time («prayer»: a prayer template). */
+    private fun JSONObject.putTemplates(program: Program) {
+        if (program.templates.isEmpty()) return
+        put("templates", JSONArray().apply {
+            program.templates.forEach { template ->
+                put(encodeSection(template.section).apply { if (template.forPrayer) put("prayer", true) })
+            }
+        })
+    }
 
     fun decode(json: String): ProgramBundle {
         try {
@@ -86,7 +97,7 @@ object ProgramJson {
             val sectionsJson = root.optJSONArray("sections")
                 ?: throw ProgramFormatException("Missing sections")
             val context = decodeLibrary(root)
-            val program = decodeProgram(root.optString("name"), sectionsJson, context)
+            val program = decodeProgram(root.optString("name"), sectionsJson, context, templatesJson = root.optJSONArray("templates"))
             return ProgramBundle(program = program, library = context.library)
         } catch (e: JSONException) {
             throw ProgramFormatException("Invalid JSON", e)
@@ -115,6 +126,7 @@ object ProgramJson {
                     put("name", program.name)
                     putLibrary(store.libraryOf(program.id))
                     put("sections", JSONArray().apply { program.sections.forEach { put(encodeSection(it)) } })
+                    putTemplates(program)
                 })
             }
         })
@@ -153,6 +165,7 @@ object ProgramJson {
                     sectionsJson = programJson.optJSONArray("sections") ?: JSONArray(),
                     context = context,
                     id = uniqueId(programJson.optString("id"), programIds),
+                    templatesJson = programJson.optJSONArray("templates"),
                 ) to context
             }
             if (decoded.isEmpty()) throw ProgramFormatException("No program")
@@ -238,11 +251,19 @@ object ProgramJson {
         sectionsJson: JSONArray,
         context: DecodeContext,
         id: String = newId(),
+        templatesJson: JSONArray? = null,
     ): Program {
         val sections = (0 until sectionsJson.length()).map { i ->
             decodeSection(sectionsJson.getJSONObject(i), context)
         }
-        return Program(name = name.trim(), sections = sections, id = id)
+        val templates = templatesJson?.let { array ->
+            (0 until array.length()).mapNotNull { i ->
+                val json = array.optJSONObject(i) ?: return@mapNotNull null
+                val section = decodeSection(json, context).copy(reminderMinutes = null, anchor = null)
+                SectionTemplate(section, forPrayer = json.optBoolean("prayer")).withPrayerFirst()
+            }
+        }.orEmpty()
+        return Program(name = name.trim(), sections = sections, id = id, templates = templates)
     }
 
     /** True when [json] is an older file that should be re-saved in the current format. */

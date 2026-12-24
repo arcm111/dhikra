@@ -463,10 +463,15 @@ fun StepReader(
     }
 }
 
-/** Where the reader is among the section's steps, as count/total: «٥/٩». */
+/**
+ * Where the reader is among the section's steps, as count/total: «٥/٩», read right to left in
+ * Arabic (the count on the right). Two numbers about a slash are otherwise taken as one number and
+ * laid out left to right: a right-to-left mark on each side of the slash keeps them apart.
+ */
 private fun pagePosition(section: ProgramSection, page: ReaderPage): String {
     val steps = section.trackableItems
-    return uiDigits("${steps.indexOfFirst { it.id == page.step.id } + 1}/${steps.size}")
+    val slash = if (io.github.arcm111.dhikra.ui.AppLanguage.current.isRtl) "\u200F/\u200F" else "/"
+    return uiDigits("${steps.indexOfFirst { it.id == page.step.id } + 1}") + slash + uiDigits("${steps.size}")
 }
 
 
@@ -1402,6 +1407,23 @@ private fun ReaderTopBar(
     /** The step's menu, at the far end (top left in Arabic). */
     menu: @Composable () -> Unit = {},
 ) {
+    // Read only, its title is centred on the whole bar (not between the way out and its buttons,
+    // which differ in width): kept clear of the wider of the two sides.
+    var actionsWidth by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val side = with(androidx.compose.ui.platform.LocalDensity.current) { maxOf(ActionSize, actionsWidth.toDp()) }
+    Box(Modifier.fillMaxWidth().height(TopBarHeight), contentAlignment = Alignment.Center) {
+    if (readOnly && title != null && !editing) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = NightInk,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = side + 4.dp),
+        )
+    }
     Row(
         modifier = Modifier.fillMaxWidth().height(TopBarHeight),
         verticalAlignment = Alignment.CenterVertically,
@@ -1413,17 +1435,6 @@ private fun ReaderTopBar(
         }
         if (editing) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { EditingBadge() }
-        } else if (readOnly && title != null) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = NightInk,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
-            )
         } else if (readOnly) {
             Spacer(Modifier.weight(1f))
         } else {
@@ -1437,10 +1448,15 @@ private fun ReaderTopBar(
         }
         if (readOnly && readOnlyActions != null) {
             // Its own buttons, at the far end (flush left in Arabic), as the close button is at the start.
-            Row(verticalAlignment = Alignment.CenterVertically, content = readOnlyActions)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.onSizeChanged { actionsWidth = it.width },
+                content = readOnlyActions,
+            )
         } else {
             Box(Modifier.width(ActionSize), contentAlignment = Alignment.CenterEnd) { if (!editing && !readOnly) menu() }
         }
+    }
     }
 }
 

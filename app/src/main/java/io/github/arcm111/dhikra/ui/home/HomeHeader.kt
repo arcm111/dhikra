@@ -353,6 +353,8 @@ internal fun OverflowMenu(
     actions: HomeActions,
     editSection: (() -> Unit)? = null,
     editProgram: (() -> Unit)? = null,
+    /** Choosing another program to follow (or starting one). */
+    changeProgram: (() -> Unit)? = null,
     /** Taking up yesterday's program, or going back to today's: its label and action. */
     dayToggle: Pair<Int, () -> Unit>? = null,
 ) {
@@ -374,6 +376,7 @@ internal fun OverflowMenu(
             } else {
                 entry(R.string.action_edit, { Icon(Icons.Outlined.Edit, null) }, editProgram ?: actions.onEdit)
             }
+            changeProgram?.let { entry(R.string.change_program, { Icon(io.github.arcm111.dhikra.ui.components.ProgramIcon, null) }, it) }
             dayToggle?.let { (label, onClick) -> entry(label, { Icon(TodayIcon, null) }, onClick) }
             entry(R.string.adhkar_title, { Icon(io.github.arcm111.dhikra.ui.components.BeadsIcon, null) }, actions.onOpenAdhkar)
             entry(R.string.guide_title, { Icon(io.github.arcm111.dhikra.ui.components.DropIcon, null) }, actions.onOpenGuide)
@@ -387,4 +390,68 @@ internal fun OverflowMenu(
             entry(R.string.settings_about, { Icon(Icons.Outlined.Info, null) }, actions.onOpenAbout)
         }
     }
+}
+
+/**
+ * The programs, to choose the one followed: each with about how long a day of it takes, the one
+ * followed ticked; and a new one to start.
+ */
+@Composable
+internal fun ProgramPickerDialog(
+    programs: List<Program>,
+    active: Program,
+    onSelect: (String) -> Unit,
+    onCreate: () -> Unit,
+    minutesOf: (Program) -> Int,
+    onDismiss: () -> Unit,
+) {
+    val defaultName = stringResource(R.string.default_program_name)
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.change_program)) },
+        text = {
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                programs.forEach { program ->
+                    val current = program.id == active.id
+                    val minutes = remember(program) { minutesOf(program) }
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(MaterialTheme.shapes.medium)
+                            .clickable { onDismiss(); if (!current) onSelect(program.id) }
+                            .semantics { selected = current }
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        androidx.compose.material3.RadioButton(selected = current, onClick = null)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                program.name.ifBlank { defaultName },
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = if (current) androidx.compose.ui.text.font.FontWeight.SemiBold else null,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (minutes > 0) {
+                                Text(
+                                    androidx.compose.ui.res.pluralStringResource(R.plurals.program_minutes, minutes, uiDigits(minutes)),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = { onDismiss(); onCreate() }) {
+                Icon(Icons.Filled.Add, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.new_program))
+            }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
+    )
 }

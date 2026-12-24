@@ -13,14 +13,18 @@ import androidx.core.view.WindowCompat
  * page (light on a dark one), so the clock and battery stay readable over the dialog.
  */
 @Composable
-fun DialogSystemBarIcons() {
+fun DialogSystemBarIcons(
+    /** What is under the status bar is light: its icons dark. */
+    lightTop: Boolean = MaterialTheme.colorScheme.background.luminance() > 0.5f,
+    /** What is under the navigation bar is light (a dark green bar there: not). */
+    lightBottom: Boolean = lightTop,
+) {
     val view = LocalView.current
-    val lightPage = MaterialTheme.colorScheme.background.luminance() > 0.5f
     SideEffect {
         val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
         WindowCompat.getInsetsController(window, view).apply {
-            isAppearanceLightStatusBars = lightPage
-            isAppearanceLightNavigationBars = lightPage
+            isAppearanceLightStatusBars = lightTop
+            isAppearanceLightNavigationBars = lightBottom
         }
     }
 }

@@ -1,5 +1,6 @@
 package io.github.arcm111.dhikra.recitation
 
+import android.media.MediaRecorder
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Notification
@@ -8,6 +9,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
@@ -32,14 +34,19 @@ import androidx.core.content.IntentCompat
 import io.github.arcm111.dhikra.MainActivity
 import io.github.arcm111.dhikra.R
 import io.github.arcm111.dhikra.data.QuranDatabase
+import io.github.arcm111.dhikra.overlay.FloatingAyah
 import io.github.arcm111.dhikra.ui.localized
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlin.concurrent.thread
 
 /**
  * Listens to the recitation another app plays, as the user allowed it just before (Android asks
- * each time), and tells [Recitation] where in the Quran it is. Only the sound is taken — never the
- * screen, nor the microphone — and only its last seconds are kept, in memory, to be recognised on
- * the phone.
+ * each time), or, when the user chose it, to the microphone (a recitation heard around the phone,
+ * or the user's own), and tells [Recitation] where in the Quran it is. Only the sound is taken —
+ * never the screen — and only its last seconds are kept, in memory, to be recognised on the phone.
  */
 @RequiresApi(Build.VERSION_CODES.Q)
 class RecitationService : Service() {
@@ -50,6 +57,10 @@ class RecitationService : Service() {
     /** Once ready. */
     @Volatile private var words: Words? = null
     @Volatile private var ended: RecitationEnd? = null
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    /** The ayah over the other apps, while the app is left. */
+    private val floating by lazy { FloatingAyah(this) { stopSelf() } }
 
     private val projectionEnded = object : MediaProjection.Callback() {
         override fun onStop() {
@@ -62,7 +73,7 @@ class RecitationService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val consent = intent?.let { IntentCompat.getParcelableExtra(it, EXTRA_CONSENT, Intent::class.java) }
-        if (intent?.action == ACTION_TURN && running) {
+        if (intent?.action == ACTION_TURN && running && projection != null) {
             try {
                 turn()
             } catch (e: Exception) {
@@ -70,15 +81,34 @@ class RecitationService : Service() {
             }
             return START_NOT_STICKY
         }
-        if (intent?.action == ACTION_STOP || consent == null) {
+        val mic = intent?.getBooleanExtra(EXTRA_MIC, false) == true
+        if (intent?.action == ACTION_STOP || (consent == null && !mic)) {
             stopSelf()
             return START_NOT_STICKY
         }
         if (running) return START_NOT_STICKY
+        if (mic) {
+            try {
+                ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(mic = true), micType())
+                val hearing = Hearing(recordMic(), StereoWindow(RecitationRecognizer.SAMPLE_RATE * FIND_SECONDS), null, mic = true)
+                hearing.sound.startRecording()
+                this.hearing = hearing
+                running = true
+                Recitation.begin(null, mic = true)
+                floating.follow(scope)
+                thread(name = "recitation-sound") { listen(hearing) }
+                thread(name = "recitation-recognition", priority = Thread.NORM_PRIORITY) { follow() }
+            } catch (e: Exception) {
+                Log.w(TAG, "Unable to listen to the microphone", e)
+                ended = RecitationEnd.FAILED
+                stopSelf()
+            }
+            return START_NOT_STICKY
+        }
         try {
             ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
             val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-            val granted = manager.getMediaProjection(Activity.RESULT_OK, consent) ?: error("no projection")
+            val granted = manager.getMediaProjection(Activity.RESULT_OK, checkNotNull(consent)) ?: error("no projection")
             projection = granted
             granted.registerCallback(projectionEnded, Handler(Looper.getMainLooper()))
             val app = HeardApps.chosen(this)
@@ -86,6 +116,7 @@ class RecitationService : Service() {
             running = true
             Recitation.begin(app)
             show(app)
+            floating.follow(scope)
             thread(name = "recitation-sound") { listen(hearing) }
             thread(name = "recitation-recognition", priority = Thread.NORM_PRIORITY) { follow() }
         } catch (e: Exception) {
@@ -111,7 +142,7 @@ class RecitationService : Service() {
     /** Starts taking the sound of [app] (null: of all the apps). */
     private fun hear(projection: MediaProjection, app: HeardApp?): Hearing {
         val sound = record(projection, app?.let { HeardApps.uid(this, it.packageName) })
-        return Hearing(sound, StereoWindow(RecitationRecognizer.SAMPLE_RATE * FIND_SECONDS)).also {
+        return Hearing(sound, StereoWindow(RecitationRecognizer.SAMPLE_RATE * FIND_SECONDS), app).also {
             sound.startRecording()
             hearing = it
         }
@@ -141,16 +172,45 @@ class RecitationService : Service() {
             .also { check(it.state == AudioRecord.STATE_INITIALIZED) { "AudioRecord not initialised" } }
     }
 
+    /** The microphone's sound, one channel (made two as the apps' sound is, see [listen]). */
+    @SuppressLint("MissingPermission") // Asked before starting (see the reader's listen button).
+    private fun recordMic(): AudioRecord {
+        val rate = RecitationRecognizer.SAMPLE_RATE
+        val least = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+        // Tuned for speech recognition: no gain control nor noise reduction of a phone call.
+        return AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(least, rate * 2))
+            .also { check(it.state == AudioRecord.STATE_INITIALIZED) { "microphone not initialised" } }
+    }
+
+    /** The kind of work the system is told: the microphone's (Android 11 on; before, any kind will do). */
+    private fun micType(): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0
+
     /** Keeps the last seconds heard, and tells the word being said as they come. */
     private fun listen(hearing: Hearing) {
         val window = hearing.window
         val chunk = ShortArray(RecitationRecognizer.SAMPLE_RATE / 5) // 0.1 s
+        // The microphone's one channel, read then given as two (left and right the same).
+        val mono = if (hearing.mic) ShortArray(chunk.size / 2) else null
         val loudness = Loudness()
+        val audio = getSystemService(AUDIO_SERVICE) as AudioManager
+        val playback = PlaybackWatch(oneApp = hearing.app != null)
+        var chunks = 0
         var told = -1
         while (running && hearing === this.hearing) {
-            val read = hearing.sound.read(chunk, 0, chunk.size)
+            val read = if (mono != null) {
+                val got = hearing.sound.read(mono, 0, mono.size)
+                for (i in 0 until got) { chunk[2 * i] = mono[i]; chunk[2 * i + 1] = mono[i] }
+                if (got > 0) got * 2 else got
+            } else hearing.sound.read(chunk, 0, chunk.size)
             if (read > 0) {
                 window.add(chunk, read)
+                // No player to watch when the microphone is heard.
+                if (!hearing.mic && ++chunks % PLAYBACK_CHUNKS == 0) {
+                    val heard = window.peak(chunk.size / 2 * PLAYBACK_CHUNKS) >= QUIET
+                    val now = playback.at(SystemClock.elapsedRealtime(), heard, audio.isMusicActive)
+                    if (hearing === this.hearing) Recitation.tellPlayback(now)
+                }
                 val quiet = loudness.quiet(chunk, read)
                 val words = words?.takeIf { it.hearing === hearing } ?: continue
                 val word = words.clock.wordAt(window.heard.toFloat() / RecitationRecognizer.SAMPLE_RATE, quiet) ?: -1
@@ -201,7 +261,8 @@ class RecitationService : Service() {
                     heard = start
                     Recitation.tell(status, null)
                 }
-                if (window.peak(rate * 2) < QUIET) {
+                // A microphone is never silent: the room's sound is quiet enough.
+                if (window.peak(rate * 2) < (if (hearing.mic) MIC_QUIET else QUIET)) {
                     if (start - heard > IDLE_AFTER_MS) {
                         // Forgotten on: nothing to hear for long.
                         ended = RecitationEnd.IDLE
@@ -210,7 +271,7 @@ class RecitationService : Service() {
                     }
                     // A pause between ayat is quiet too: said only once it lasts.
                     if (start - heard > SILENT_AFTER_MS && matcher.place == null) {
-                        status = if (audio.isMusicActive) RecitationStatus.BLOCKED else RecitationStatus.SILENT
+                        status = if (audio.isMusicActive && !hearing.mic) RecitationStatus.BLOCKED else RecitationStatus.SILENT
                     }
                 } else {
                     if (status == RecitationStatus.SILENT || status == RecitationStatus.BLOCKED) status = RecitationStatus.LISTENING
@@ -247,7 +308,7 @@ class RecitationService : Service() {
     private class Words(val index: QuranIndex, val clock: WordClock, val hearing: Hearing)
 
     /** The sound being taken (a new one when turned to another app), and its last seconds. */
-    private class Hearing(val sound: AudioRecord, val window: StereoWindow)
+    private class Hearing(val sound: AudioRecord, val window: StereoWindow, val app: HeardApp?, val mic: Boolean = false)
 
     private fun fail(what: String, e: Throwable?) {
         if (!running) return
@@ -256,8 +317,15 @@ class RecitationService : Service() {
         stopSelf()
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (running) floating.turned()
+    }
+
     override fun onDestroy() {
         running = false
+        scope.cancel()
+        floating.hide()
         hearing?.sound?.let { runCatching { it.stop() }; it.release() }
         projection?.let { it.unregisterCallback(projectionEnded); it.stop() }
         Recitation.end(ended)
@@ -268,7 +336,7 @@ class RecitationService : Service() {
     @SuppressLint("MissingPermission") // Without it, it is just not shown.
     private fun show(app: HeardApp?) = NotificationManagerCompat.from(this).notify(NOTIFICATION_ID, notification(app))
 
-    private fun notification(app: HeardApp? = null): Notification {
+    private fun notification(app: HeardApp? = null, mic: Boolean = false): Notification {
         val ui = localized()
         NotificationManagerCompat.from(this).createNotificationChannel(
             NotificationChannelCompat.Builder(CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_LOW)
@@ -285,7 +353,13 @@ class RecitationService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(ui.getString(R.string.recitation_channel))
-            .setContentText(if (app == null) ui.getString(R.string.recitation_notification) else ui.getString(R.string.recitation_notification_app, app.name))
+            .setContentText(
+                when {
+                    mic -> ui.getString(R.string.recitation_notification_mic)
+                    app == null -> ui.getString(R.string.recitation_notification)
+                    else -> ui.getString(R.string.recitation_notification_app, app.name)
+                }
+            )
             .setContentIntent(open)
             .addAction(0, ui.getString(R.string.recitation_stop), stop)
             .setOngoing(true)
@@ -300,6 +374,7 @@ class RecitationService : Service() {
     companion object {
         private const val TAG = "Recitation"
         private const val EXTRA_CONSENT = "consent"
+        private const val EXTRA_MIC = "mic"
         private const val ACTION_TURN = "io.github.arcm111.dhikra.recitation.TURN"
         private const val ACTION_STOP = "io.github.arcm111.dhikra.recitation.STOP"
         private const val CHANNEL_ID = "recitation"
@@ -316,6 +391,10 @@ class RecitationService : Service() {
         private const val FOLLOW_STEP_MS = 500L
         /** Below this, nothing is heard (an app that can't be heard gives exact zeros). */
         private const val QUIET = 0.0005f
+        /** The same for the microphone: below this, the room (about -40 dB of its loudest). */
+        private const val MIC_QUIET = 0.01f
+        /** How often the player is looked at: every so many tenths of a second. */
+        private const val PLAYBACK_CHUNKS = 5
         private const val SILENT_AFTER_MS = 4_000L
         private const val IDLE_AFTER_MS = 10 * 60_000L
         /** Texts in a row found nowhere: the place is no longer sure; then, not the Quran. */
@@ -325,6 +404,11 @@ class RecitationService : Service() {
         /** Starts listening with the user's [consent] (the result of Android's own screen asking for it). */
         fun start(context: Context, consent: Intent) = ContextCompat.startForegroundService(
             context, Intent(context, RecitationService::class.java).putExtra(EXTRA_CONSENT, consent),
+        )
+
+        /** Starts listening to the microphone (its permission granted first). */
+        fun startMic(context: Context) = ContextCompat.startForegroundService(
+            context, Intent(context, RecitationService::class.java).putExtra(EXTRA_MIC, true),
         )
 
         /** Listens to the app chosen ([HeardApps.choose]) from now on, when already listening. */

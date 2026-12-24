@@ -378,6 +378,43 @@ val BellOffIcon: ImageVector = lineIcon(
     "M4.6,4.6l14.8,14.8",
 )
 
+/** Lines of falling length with an arrow down beside them: the order a list is in. */
+val SortIcon: ImageVector = lineIcon(
+    "DhikraSort",
+    "M4,6h9",
+    "M4,12h6",
+    "M4,18h3",
+    "M17,5v14",
+    "M14,16l3,3 3,-3",
+)
+
+/** A microphone on its stand: listening to what is said around the phone. */
+val MicIcon: ImageVector = lineIcon(
+    "DhikraMic",
+    "M12,3a3,3 0 0 1 3,3v5a3,3 0 0 1 -6,0v-5a3,3 0 0 1 3,-3z",
+    "M6,11a6,6 0 0 0 12,0",
+    "M12,17v4",
+    "M9,21h6",
+)
+
+/** A bell with a small star beside it: a reminder of the random reminders (an ayah sent now and then). */
+val ReminderIcon: ImageVector = lineIcon(
+    "DhikraReminder",
+    "M11,5a5,5 0 0 1 5,5v3.5l1.6,2.6h-13.2l1.6,-2.6v-3.5a5,5 0 0 1 5,-5z",
+    "M9,18.6a2,2 0 0 0 4,0",
+    "M11,3.2v1.8",
+    "M19,2.8l0.7,1.5 1.5,0.7 -1.5,0.7 -0.7,1.5 -0.7,-1.5 -1.5,-0.7 1.5,-0.7z",
+)
+
+/** One card with its lines: a single text, as opposed to a group of them. */
+val SingleItemIcon: ImageVector = lineIcon(
+    "DhikraSingleItem",
+    "M7,3.5h10a2,2 0 0 1 2,2v13a2,2 0 0 1 -2,2h-10a2,2 0 0 1 -2,-2v-13a2,2 0 0 1 2,-2z",
+    "M8.5,8.5h7",
+    "M8.5,12h7",
+    "M8.5,15.5h4",
+)
+
 val TaskIcon: ImageVector = lineIcon(
     "DhikraTask",
     "M7.8,4.6h8.4a1.6,1.6 0 0 1 1.6,1.6v12.9a1.6,1.6 0 0 1 -1.6,1.6h-8.4a1.6,1.6 0 0 1 -1.6,-1.6v-12.9a1.6,1.6 0 0 1 1.6,-1.6z",

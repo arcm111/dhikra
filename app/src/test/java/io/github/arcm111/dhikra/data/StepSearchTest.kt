@@ -102,3 +102,63 @@ class StepSearchTest {
         assertEquals(listOf("g"), keys(search.find("التسبيح", StepFilter.GROUPS).library))
     }
 }
+
+class DrawerTest {
+    private fun entry(id: String, type: ItemType, title: String, text: String = "") = LibraryEntry(id = id, type = type, title = title, text = text)
+
+    private val library = Library(
+        entries = listOf(
+            entry("t", ItemType.DHIKR, "التسبيح", "سبحان الله"),
+            entry("s", ItemType.DHIKR, "اِسْتِغْفار", "أستغفر الله"),
+            entry("e", ItemType.DHIKR, "Evening", "words"),
+            entry("h", ItemType.DHIKR, "الحمد", "الحمد لله"),
+            entry("b", ItemType.DHIKR, "بسم الله", "بسم الله"),
+            entry("d", ItemType.DUA, "دعاء", "اللهم"),
+            entry("k", ItemType.QURAN, "سورة الكهف"),
+            entry("a", ItemType.QURAN, "آية الكرسي"),
+        ),
+        groups = listOf(
+            LibraryGroup("g2", ItemType.DHIKR, "أذكار المساء"),
+            LibraryGroup("g1", ItemType.DHIKR, "أذكار الصباح"),
+            LibraryGroup("gd", ItemType.DUA, "أدعية"),
+        ),
+        blocks = listOf(LibraryBlock("x", "قبل النوم"), LibraryBlock("y", "بعد الصلاة")),
+    )
+    private val hisn = listOf(
+        StepSource.Text(entry("hisn_9", ItemType.DHIKR, "ذكر ٩", "ي"), outside = true),
+        StepSource.Text(entry("hisn_2", ItemType.DHIKR, "ذكر ٢", "أ"), outside = true),
+        StepSource.Text(entry("hisn_5", ItemType.DUA, "دعاء ٥", "ب"), outside = true),
+    )
+    private fun surah(number: Int, name: String) = Surah(number, name, Quran.ayahCount(number)).let {
+        it to StepSource.Text(entry("quran_sura_$number", ItemType.QURAN, "سورة $name").copy(quran = QuranRef(number, 1, it.ayahCount)), outside = true)
+    }
+    private val search = StepSearch(library, hisn, listOf(surah(1, "الفاتحة"), surah(18, "الكهف"), surah(114, "الناس")))
+
+    private fun keys(list: List<StepSource>) = list.map { it.key.substringAfter(':') }
+
+    @Test fun `alphabetical, without tashkeel, a first al or surah, Arabic first`() {
+        val dhikr = search.drawer("", DrawerKind.DHIKR)
+        assertEquals(listOf("s", "b", "t", "h", "e"), keys(dhikr.library))
+        // Hisn al-Muslim's in the book's order, after the library.
+        assertEquals(listOf("hisn_9", "hisn_2"), keys(dhikr.hisn))
+        assertTrue(dhikr.surahs.isEmpty())
+        assertEquals(listOf("a", "k"), keys(search.drawer("", DrawerKind.QURAN).library))
+        assertEquals(listOf("g1", "g2"), keys(search.drawer("", DrawerKind.GROUP).library))
+        assertEquals(listOf("gd"), keys(search.drawer("", DrawerKind.GROUP, ItemType.DUA).library))
+        assertEquals(listOf("y", "x"), keys(search.drawer("", DrawerKind.BLOCK).library))
+    }
+
+    @Test fun `the surahs in the mushaf's order, those the library has left out`() {
+        val quran = search.drawer("", DrawerKind.QURAN)
+        assertEquals(listOf("quran_sura_1", "quran_sura_18", "quran_sura_114"), keys(quran.surahs))
+        assertEquals(listOf("quran_sura_18"), keys(search.drawer("الكهف", DrawerKind.QURAN).surahs))
+    }
+
+    @Test fun `the search leaves out what does not match`() {
+        assertEquals(listOf("s"), keys(search.drawer("استغفر", DrawerKind.DHIKR).library))
+        assertEquals(listOf("s", "b", "t"), keys(search.drawer("الله", DrawerKind.DHIKR).library))
+        assertTrue(search.drawer("استغفر", DrawerKind.DHIKR).hisn.isEmpty())
+        assertEquals(listOf("hisn_5"), keys(search.drawer("دعاء", DrawerKind.DUA).hisn))
+        assertTrue(search.drawer("لا شيء", DrawerKind.DHIKR).isEmpty)
+    }
+}

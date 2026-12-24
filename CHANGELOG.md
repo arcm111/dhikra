@@ -6,13 +6,90 @@ All notable changes to Dhikra. Versions follow the app's `versionName` (`version
 
 ### New
 
+- **The main view, the day at a glance.** Under the header, the prayer going on, then the program
+  followed on a card of its own (its sections, steps and about how long a day takes), then the
+  sections due now («الآن»), a little more compact than before. The program card opens the
+  program on a screen of its own, with its sections by prayer time and «تعديل». The header's title
+  is «برنامجي»; the program is changed from the menu («تغيير البرنامج»).
+- **The day, in the main view's header.** A card with the Hijri date, the moon in its phase and the weekday, and
+  today's occasions (fasts too) or the next one and when it comes; it opens the calendar. The date
+  is no longer under the program's name.
+- **Progress in detail.** The progress card in the header no longer has the day/week/month/year bar:
+  tapping it opens «تقدّمك», with the card and its periods, then today's sections by prayer time,
+  each with its steps done (gold once finished), a tap opening the section.
+- **The prayer at a glance, on the program tab.** Over the prayer times' bar: the prayer time going
+  on, the prayers left to make up, the countdown to the next prayer (its colon flashing; minutes and
+  seconds, in orange, in its last hour), and today's five prayers each on its time split in thirds,
+  a dot where it was prayed. Tapping it opens the prayer tab.
+- **Prayer timing by thirds.** The «توقيت الصلاة» widget no longer sorts prayers into «أول الوقت /
+  في الوقت / متأخرة»: its chart runs from the time's start through its thirds to its end, each
+  prayer's dot in the green of its third (the lighter the earlier), and on top how many fell in each
+  third, and how many were missed.
+- **The floating recitation box, as the counter's.** The surah's name only, then three lines of its
+  text, each ayah closed by its number's rosette: the line recited in focus, the ones about it
+  fading, the text gliding on line by line. Stop is the × on top.
+- **Quran reader.** Its surah's name centred on top; closing a surah opened from the Quran tab goes
+  back to the tab (with its green header). The surahs' side bar lights the letter the list is at,
+  large beside it while scrolling; the order is an icon beside the search.
+- **Light bar at the bottom** of the main view.
+- **Status bar icons** stay light on every page with a green header, whatever page came before.
+- **Back to the section from a finished floating counter.** Once a step's count is reached, its
+  floating counter turns gold with a return arrow: a tap opens the section to go on.
+- **Step count right to left.** In Arabic, the section's «٥/٩» (shown when there are too many steps
+  for their boxes) reads right to left, the count on the right.
+- **Follow a recitation from the microphone.** The listen button now asks what to listen to: the
+  microphone (a recitation heard around the phone, or your own; only its permission is asked) or
+  the apps, as before. The reader no longer has a button back to the surahs: Back goes there.
+- **Reminders are ayat.** A new reminder is a Quran passage of up to eight ayat, picked as its first
+  ayah and how many from it (two lists); no «the whole surah», no description. The notification
+  shows the ayat alone. Their cards look like a section's steps, with a bell on a gold box; the
+  app's own ones have no «copy to change» (the debug app, for now, lets them be edited).
+- **One search box everywhere.** The same lower, softly rounded box on every page, header and popup.
+- **Editing on a screen of its own.** «تعديل» opens the program over the whole screen: its card, then
+  every prayer time one under the other, its name and time over its sections and a tile to add one.
+  Cancel puts everything back; save (or back) keeps it. A section opens full screen too, its steps
+  numbered on a timeline as in the section, saved from the top: its name, icon, time and description
+  are asked for then. Its bar, on the app's green, has five kinds: a single item, several, a title, a
+  message and a subsection; a single item or several open their kinds (Quran, dhikr, du'a, task)
+  in the bar itself; one picked, its drawer rises in the bar's place, on the same green, with the
+  section's own cards: a tap unfolds one, all it reads and «أضف إلى القسم». «+» beside the search
+  writes a new one, on the reader's night; it then waits first in its drawer, unfolded.
+- **A simpler section editor.** Its steps look as they do in the section, each with ⠿ dots to drag it
+  by. Under them, a bar of what can be added: Quran, dhikr, dua, groups, a task, a heading, a message,
+  a subsection. A tap on one opens a drawer of its cards, in alphabetical order (then Hisn al-Muslim's
+  and the surahs), with a search under them and «+» to write a new one. Tap a card to add it at the
+  end, or hold it and drop it where it goes. Drag a step onto the bin to take it out of the section
+  (with Undo); tap it for its editor, whose ⋮ menu has the rest (duplicate, move to top, group...).
+- **The prayers in every program.** The section after each prayer starts with the prayer itself, to
+  check off: in the three built-in programs, in your own ones that did not have it, and in those you
+  import. Nothing else in them changes. A new program starts with a section after each of the five
+  prayers, with only the prayer in it.
+- **One prayer for all your programs.** Check a prayer off in one program and it is checked off in all
+  of them, the one you switch to too: whichever you follow, the day's record is the same.
+- **How early you pray.** When you check a prayer off is kept, against its time: early in its time
+  (its first half hour, and first quarter), on time (before half its time has passed) or delayed.
+  The new widget «توقيت الصلاة» draws it as a line over the day, the week, the month or the year, with
+  the period's overall timing. Kept on the phone only, from the day you update.
+- **Missed prayers.** A prayer still unchecked when its time ends is kept as missed. Its day is red in
+  the calendar, with the number of prayers to make up; tap the day, then each prayer once you have made
+  it up. Kept on the phone only, from the day you update.
+- **The prayer tab, tidied.** The month is in a card under the prayer times at the top, with your city
+  and the compass; swipe it or the days to turn the month. The days gone by are faded, and the times of
+  the day you pick are one row under the calendar.
 - **Follow a recitation.** Play a recitation in your browser or another app and tap the sound waves
   in the Quran: the surah opens where it is being recited, its ayah lit and in it the word being
   said, and the pages turn with it, on to the next surah. Turn a page yourself and it waits for you to go back. The recognition runs on
   the phone: only other apps' sound is heard, and nothing is saved or sent. Needs Android 10, and an
-  app that lets its sound be heard. Listen to all apps, or only to the one you choose: tap its name in
-  the strip while listening to change it.
+  app that lets its sound be heard. Choose the app to listen to when you start
+  (or all of them), and tap its name in the strip while listening to change it.
 
+- **The ayah over your other apps.** Leave the app while it follows a recitation and the ayah being
+  recited floats over the app playing it: its surah and number, the word being said lit, scrolling on
+  to the next ayah. Make its text larger or smaller, drag it out of the way, go back to the app, or
+  stop. It needs the permission to show over other apps, and can be turned off in Settings.
+- **Pause and play the recitation from Dhikra.** The floating ayah and the Quran reader have a button
+  that pauses the app playing the recitation, and plays it again. It works as a headset's button does,
+  and leaves alone an app other than the one you chose.
 - **Build a section by drag and drop.** A new section starts empty: tap + and a list opens under it,
   with one search over your library, Hisn al-Muslim and whole surahs. Tap + to add, or hold an item
   and drag it to its place. Tap several to gather them in a basket: set one count for all or one for

@@ -1263,20 +1263,8 @@ private fun CollectionTab(label: Int, count: Int, selected: Boolean, onClick: ()
 }
 
 @Composable
-internal fun SearchField(query: String, onQueryChange: (String) -> Unit) {
-    CompactTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        placeholder = { Text(stringResource(R.string.search)) },
-        leadingIcon = { Icon(Icons.Filled.Search, null) },
-        trailingIcon = if (query.isNotEmpty()) {
-            { IconButton(onClick = { onQueryChange("") }) { Icon(Icons.Filled.Close, stringResource(R.string.close)) } }
-        } else null,
-        singleLine = true,
-        shape = CircleShape,
-        modifier = Modifier.fillMaxWidth(),
-    )
-}
+internal fun SearchField(query: String, onQueryChange: (String) -> Unit) =
+    io.github.arcm111.dhikra.ui.components.SearchBox(value = query, onValueChange = onQueryChange, placeholder = stringResource(R.string.search))
 
 @Composable
 private fun EmptyText(text: Int) {
@@ -1473,13 +1461,15 @@ fun EntryEditorDialog(
     fun edited(): LibraryEntry? {
         val hasText = if (isQuran) passage != null || legacyText else text.isNotBlank()
         val finalTitle = refTitle ?: title
-        if (finalTitle.isBlank() || !hasText) {
+        // A reminder reads a few ayat at most.
+        val tooLong = reminder && (passage?.ref?.ayahCount ?: 0) > MAX_REMINDER_AYAT
+        if (finalTitle.isBlank() || !hasText || tooLong) {
             showErrors = true
             return null
         }
         return (initial ?: LibraryEntry(type = type, title = "", text = "", reminder = reminder)).copy(
             title = finalTitle.trim(),
-            description = description.trim(),
+            description = if (reminder) "" else description.trim(),
             opening = if (hasOpening) opening.trim() else "",
             text = passage?.text ?: text.trim(),
             quran = passage?.ref,
@@ -1551,6 +1541,7 @@ fun EntryEditorDialog(
                             preview = if (reminder) ({ whole ->
                                 StartWordPassage(whole, startWord, endWord, onStart = { startWord = it }, onEnd = { endWord = it })
                             }) else null,
+                            maxAyat = if (reminder) MAX_REMINDER_AYAT else null,
                         )
                     }
                     if (!titled) CompactTextField(
@@ -1565,7 +1556,8 @@ fun EntryEditorDialog(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    CompactTextField(
+                    // A reminder shows its ayat alone: no description.
+                    if (!reminder) CompactTextField(
                         value = description,
                         onValueChange = { description = it },
                         trailingIcon = clearButton(description) { description = "" },
@@ -2323,7 +2315,6 @@ fun LibraryTab(
     var typeKey by rememberSaveable { mutableStateOf(ItemType.QURAN.key) }
     // The random reminders, a place of their own in the bar (their texts kept apart from the collections).
     val remindersShown = typeKey == REMINDERS_KEY
-    var addingReminder by rememberSaveable { mutableStateOf(false) }
     var newReminderType by rememberSaveable { mutableStateOf<String?>(null) }
     // The texts or groups picked to share ([Favourites] references), in the order picked; empty when not selecting.
     var picked by rememberSaveable { mutableStateOf(listOf<String>()) }
@@ -2392,7 +2383,8 @@ fun LibraryTab(
                 onQuery = { query = it },
                 onSearch = { searching = true },
                 onCloseSearch = { query = ""; searching = false },
-                onAdd = { if (remindersShown) addingReminder = true else adding = true },
+                // A reminder: ayat of the Quran, so no kind to choose.
+                onAdd = { if (remindersShown) newReminderType = ItemType.QURAN.key else adding = true },
                 modifier = Modifier.padding(bottom = 12.dp),
             )
             // The texts (or groups) in their own framed, scrolling container: the toolbar stays.
@@ -2484,13 +2476,6 @@ fun LibraryTab(
         )
     }
 
-    // A new reminder: what kind of text first, then its editor.
-    if (addingReminder) {
-        ReminderTypeDialog(
-            onPick = { chosen -> addingReminder = false; newReminderType = chosen.key },
-            onDismiss = { addingReminder = false },
-        )
-    }
     newReminderType?.let { key ->
         EntryEditorDialog(
             type = ItemType.fromKey(key),
@@ -2697,18 +2682,11 @@ private fun LibraryToolbar(
 private fun LibrarySearch(query: String, onQuery: (String) -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    CompactTextField(
+    io.github.arcm111.dhikra.ui.components.SearchBox(
         value = query,
         onValueChange = onQuery,
-        placeholder = { Text(stringResource(R.string.search)) },
-        leadingIcon = { Icon(Icons.Filled.Search, null) },
-        trailingIcon = {
-            IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
-                Icon(Icons.Filled.Close, stringResource(R.string.clear_text), modifier = Modifier.size(18.dp))
-            }
-        },
-        singleLine = true,
-        shape = CircleShape,
+        placeholder = stringResource(R.string.search),
+        onClose = onClose,
         modifier = modifier.focusRequester(focus),
     )
 }
@@ -2946,32 +2924,3 @@ internal fun CollectionBar(
     }
 }
 
-/** A new reminder's kind of text: a Quran passage, a du'a or a dhikr. */
-@Composable
-internal fun ReminderTypeDialog(onPick: (ItemType) -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.reminder_add)) },
-        text = {
-            Column {
-                ItemType.CONTENT.forEach { type ->
-                    val colors = type.colors()
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(MaterialTheme.shapes.medium)
-                            .clickable { onPick(type) }
-                            .padding(horizontal = 8.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(type.icon, null, tint = colors.accent, modifier = Modifier.size(22.dp))
-                        Spacer(Modifier.width(14.dp))
-                        Text(stringResource(type.label), style = MaterialTheme.typography.titleSmall)
-                    }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
-}

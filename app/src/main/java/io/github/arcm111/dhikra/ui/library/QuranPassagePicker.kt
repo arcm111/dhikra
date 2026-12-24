@@ -1,5 +1,11 @@
 package io.github.arcm111.dhikra.ui.library
 
+import androidx.compose.ui.unit.isSpecified
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.height
+import io.github.arcm111.dhikra.ui.components.AyahRosette
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.size
@@ -66,6 +72,9 @@ import io.github.arcm111.dhikra.ui.uiDigits
 /** The bundled Quran text, for the screens that pick passages; null where it can't be read (previews). */
 val LocalQuranLookup = staticCompositionLocalOf<QuranLookup?> { null }
 
+/** The most ayat a reminder reads: a few, to be read at a glance. */
+const val MAX_REMINDER_AYAT = 8
+
 /** Ayat shown in the preview of a passage: longer passages are cut, the reader shows them in full. */
 private const val PREVIEW_AYAT = 20
 
@@ -108,6 +117,11 @@ fun QuranPassagePicker(
     modifier: Modifier = Modifier,
     /** Drawn in the place of the passage's preview (a reminder's: its start word picked in it). */
     preview: (@Composable (QuranPassage) -> Unit)? = null,
+    /**
+     * A reminder's: at most so many ayat, picked as its first ayah and how many from it (two lists),
+     * without «the whole surah»; null for the two ayah fields.
+     */
+    maxAyat: Int? = null,
 ) {
     val selected = surahs.firstOrNull { it.number == sura }
     var expanded by remember { mutableStateOf(false) }
@@ -168,8 +182,8 @@ fun QuranPassagePicker(
                         onClick = {
                             expanded = false
                             query = ""
-                            // A new surah is read whole until a range is chosen.
-                            onPick(surah.number, uiDigits(1), uiDigits(surah.ayahCount))
+                            // A new surah is read whole until a range is chosen; a reminder, its first ayah.
+                            onPick(surah.number, uiDigits(1), uiDigits(if (maxAyat != null) 1 else surah.ayahCount))
                         },
                         contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
                     )
@@ -188,19 +202,37 @@ fun QuranPassagePicker(
                 first != null && last < first -> stringResource(R.string.quran_to_error)
                 else -> null
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                AyahField(R.string.quran_from, from, fromError.takeIf { showErrors || from.isNotBlank() }, Modifier.weight(1f)) {
-                    onPick(sura, it, to)
+            if (maxAyat != null) {
+                // Its first ayah, then how many from it (no more than [maxAyat], nor past the surah's end).
+                val start = first?.coerceIn(1, count) ?: 1
+                val size = if (first != null && last != null && last >= first) last - first + 1 else 1
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    NumberList(R.string.quran_first_ayah, start, 1..count, Modifier.weight(1f)) { picked ->
+                        val kept = size.coerceAtMost(minOf(maxAyat, count - picked + 1))
+                        onPick(sura, uiDigits(picked), uiDigits(picked + kept - 1))
+                    }
+                    NumberList(
+                        R.string.quran_ayat_number, size, 1..minOf(maxAyat, count - start + 1), Modifier.weight(1f),
+                        error = if (size > maxAyat) stringResource(R.string.reminder_max_ayat, uiDigits(maxAyat)) else null,
+                    ) { picked ->
+                        onPick(sura, uiDigits(start), uiDigits(start + picked - 1))
+                    }
                 }
-                AyahField(R.string.quran_to, to, toError.takeIf { showErrors || to.isNotBlank() }, Modifier.weight(1f)) {
-                    onPick(sura, from, it)
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AyahField(R.string.quran_from, from, fromError.takeIf { showErrors || from.isNotBlank() }, Modifier.weight(1f)) {
+                        onPick(sura, it, to)
+                    }
+                    AyahField(R.string.quran_to, to, toError.takeIf { showErrors || to.isNotBlank() }, Modifier.weight(1f)) {
+                        onPick(sura, from, it)
+                    }
                 }
+                FilterChip(
+                    selected = first == 1 && last == count,
+                    onClick = { onPick(sura, uiDigits(1), uiDigits(count)) },
+                    label = { Text(stringResource(R.string.quran_whole_surah)) },
+                )
             }
-            FilterChip(
-                selected = first == 1 && last == count,
-                onClick = { onPick(sura, uiDigits(1), uiDigits(count)) },
-                label = { Text(stringResource(R.string.quran_whole_surah)) },
-            )
             when {
                 fromError != null || toError != null -> Unit
                 loading -> Text(
@@ -248,6 +280,35 @@ private fun surahLabel(surah: Surah): String =
 private fun ayahCount(count: Int): String =
     pluralStringResource(R.plurals.quran_ayah_count, count, uiDigits(count))
 
+/** A number picked from a list ([options]): a reminder's first ayah, or how many ayat. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NumberList(label: Int, value: Int, options: IntRange, modifier: Modifier, error: String? = null, onPick: (Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(expanded = open, onExpandedChange = { open = it }, modifier = modifier) {
+        CompactTextField(
+            value = uiDigits(value),
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(stringResource(label)) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) },
+            isError = error != null,
+            supportingText = error?.let { { Text(it) } },
+            singleLine = true,
+            modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+        )
+        ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            options.forEach { number ->
+                DropdownMenuItem(
+                    text = { Text(uiDigits(number), fontWeight = if (number == value) FontWeight.SemiBold else null) },
+                    onClick = { open = false; onPick(number) },
+                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun AyahField(label: Int, value: String, error: String?, modifier: Modifier, onValueChange: (String) -> Unit) {
     CompactTextField(
@@ -287,6 +348,9 @@ fun StartWordPassage(passage: QuranPassage, word: Int, end: Int, onStart: (Int) 
             if (shownMiddle.size < middle.size) " …" else ""
     }
     val readingStyle = ReadingStyles.quran(0.85f)
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val lineHeight = with(density) { (if (readingStyle.lineHeight.isSpecified) readingStyle.lineHeight else readingStyle.fontSize * 1.5f).toDp() }
+    val rosetteDrop = with(density) { (readingStyle.fontSize * 0.14f).toDp() }
     // Whether the next tap picks the end (after the start was picked).
     var pickingEnd by rememberSaveable { mutableStateOf(false) }
     val endAt = if (end in 1 until lastWords.size) end else lastWords.size
@@ -343,13 +407,14 @@ fun StartWordPassage(passage: QuranPassage, word: Int, end: Int, onStart: (Int) 
                     Text(text, style = readingStyle, color = if (kept) colors.ink else colors.ink.copy(alpha = 0.28f))
                 }
             }
-            // The ayah's number, in its rosette's colour.
-            Text(
-                "﴿${uiDigits(ayah.number)}﴾",
-                style = readingStyle,
-                color = colors.accent,
-                modifier = Modifier.align(Alignment.Bottom).padding(horizontal = 3.dp),
-            )
+            // The ayah's number in its rosette, as the ayat between show theirs: under the pointers'
+            // room, centred on the line and lowered as they are.
+            Column(Modifier.padding(horizontal = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Spacer(Modifier.height(18.dp))
+                Box(Modifier.height(lineHeight), contentAlignment = Alignment.Center) {
+                    AyahRosette(ayah.number, readingStyle, colors, Modifier.offset(y = rosetteDrop))
+                }
+            }
         }
     }
 

@@ -37,6 +37,9 @@ import kotlin.math.sin
  *
  * A tap counts, a drag moves it, a long press expands it. Its size is [scale] times [DIAMETER_DP].
  *
+ * A program step's counter, done ([finished]), turns gold with a return arrow in place of its count:
+ * a tap then goes back to the step's section in the app, to go on with it.
+ *
  * Pushed into a side of the screen it melts into that edge ([setEdge]): the dial squeezes and
  * fades while a slim tab grows out of the edge. Tucked away ([tucked]) only the tab shows, and a
  * tap on it brings the bubble back instead of counting.
@@ -54,6 +57,11 @@ class OverlayCounterView(
 
     /** A program step's fixed number of repetitions; null for the daily counter's rising targets. */
     var target: Int? = null
+        set(value) {
+            field = value
+            describe()
+            invalidate()
+        }
 
     /** The target [count] is heading for. */
     private fun targetOf(count: Int): Int = target ?: DailyCounter.target(count)
@@ -93,8 +101,25 @@ class OverlayCounterView(
             describe()
         }
 
+    /** A program step counted to its target: gold, with the way back to its section. */
+    val finished: Boolean get() = target?.let { count >= it } == true
+
     private fun describe() {
-        contentDescription = if (tucked) context.getString(R.string.overlay_tucked) else uiDigits("$count/${targetOf(count)}")
+        contentDescription = when {
+            tucked -> context.getString(R.string.overlay_tucked)
+            finished -> context.getString(R.string.overlay_return)
+            else -> uiDigits("$count/${targetOf(count)}")
+        }
+    }
+
+    /** The return arrow drawn when [finished], facing the way back (mirrored right to left). */
+    private val returnIcon by lazy {
+        androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ic_return)!!.mutate().apply {
+            androidx.core.graphics.drawable.DrawableCompat.setLayoutDirection(
+                this, if (AppLanguage.current.isRtl) LAYOUT_DIRECTION_RTL else LAYOUT_DIRECTION_LTR,
+            )
+            setTint(NIGHT_BOTTOM)
+        }
     }
 
     /** How far the repetition being read along is (0 to 1); null when not reading along. */
@@ -223,14 +248,14 @@ class OverlayCounterView(
     override fun onDraw(canvas: Canvas) {
         val p = edgeProgress
         if (edgeSide == 0 || p <= 0f) {
-            drawDial(canvas)
+            if (finished && cycle == null) drawFinished(canvas) else drawDial(canvas)
             return
         }
         // Going into the edge: the dial squeezes against it and fades …
         if (p < 1f) {
             val save = canvas.saveLayerAlpha(0f, 0f, width.toFloat(), height.toFloat(), ((1f - p) * 255).toInt())
             canvas.scale(1f - 0.45f * p, 1f - 0.2f * p, edgeX, height / 2f)
-            drawDial(canvas)
+            if (finished && cycle == null) drawFinished(canvas) else drawDial(canvas)
             canvas.restoreToCount(save)
         }
         // … as the tab grows out of it.
@@ -387,6 +412,48 @@ class OverlayCounterView(
         canvas.restore()
     }
 
+    /**
+     * The step done: the dial in gold — a gold dish, its string closed all round, a lighter gold
+     * button — and on it, in the night green, the arrow back to the section.
+     */
+    private fun drawFinished(canvas: Canvas) {
+        val cx = width / 2f
+        val cy = height / 2f
+        val outer = width / 2f - MARGIN_DP * density
+        val unit = outer / 50f
+        paint.color = OPAQUE
+        paint.shader = LinearGradient(cx - outer, cy - outer, cx + outer, cy + outer, GOLD, GOLD_DEEP, Shader.TileMode.CLAMP)
+        canvas.drawCircle(cx, cy, outer, paint)
+        paint.shader = null
+        // The string, all of it lit: the step's count reached.
+        val ring = outer * 0.84f
+        stroke.shader = null
+        stroke.strokeCap = Paint.Cap.ROUND
+        stroke.strokeWidth = maxOf(1f * density, 1.2f * unit)
+        stroke.color = (NIGHT_BOTTOM and 0xFFFFFF) or 0x8C000000.toInt()
+        canvas.drawCircle(cx, cy, ring, stroke)
+        // The wave of the last count, as on the dial.
+        if (waveAt < 1f) {
+            stroke.strokeWidth = 2f * density
+            stroke.color = (WHITE and 0xFFFFFF) or ((0xB3 * (1f - waveAt)).toInt() shl 24)
+            canvas.drawCircle(cx, cy, outer * PEARL_RATIO + (ring - outer * PEARL_RATIO) * waveAt, stroke)
+        }
+        canvas.save()
+        canvas.scale(pearlScale, pearlScale, cx, cy)
+        val pearl = outer * PEARL_RATIO
+        paint.color = OPAQUE
+        paint.shader = RadialGradient(cx - pearl * 0.3f, cy - pearl * 0.42f, pearl * 1.6f, GOLD_LIGHT, GOLD, Shader.TileMode.CLAMP)
+        canvas.drawCircle(cx, cy, pearl, paint)
+        paint.shader = null
+        stroke.strokeWidth = 1f * density
+        stroke.color = 0x66FFFFFF
+        canvas.drawCircle(cx, cy, pearl - stroke.strokeWidth / 2f, stroke)
+        val half = (pearl * 0.62f).toInt()
+        returnIcon.setBounds((cx - half).toInt(), (cy - half).toInt(), (cx + half).toInt(), (cy + half).toInt())
+        returnIcon.draw(canvas)
+        canvas.restore()
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
@@ -459,6 +526,8 @@ class OverlayCounterView(
         const val NIGHT_TOP = 0xFF20523C.toInt()
         const val NIGHT_BOTTOM = 0xFF0F281D.toInt()
         const val GOLD = 0xFFE6CF86.toInt()
+        private const val GOLD_DEEP = 0xFFB08D3E.toInt()
+        private const val GOLD_LIGHT = 0xFFF5E7B8.toInt()
         private const val MINT = 0xFF8CC4A8.toInt()
         private const val PEARL_LIGHT = 0xFF2B6B4C.toInt()
         private const val PEARL_DEEP = 0xFF1A4A34.toInt()

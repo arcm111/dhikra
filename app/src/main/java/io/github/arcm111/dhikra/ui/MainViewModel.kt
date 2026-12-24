@@ -1,5 +1,6 @@
 package io.github.arcm111.dhikra.ui
 
+import io.github.arcm111.dhikra.data.withPrayerFirst
 import io.github.arcm111.dhikra.data.ProgramDay
 import android.app.Application
 import android.net.Uri
@@ -20,6 +21,15 @@ import io.github.arcm111.dhikra.data.PrayerSettings
 import io.github.arcm111.dhikra.data.appPrayerTimes
 import io.github.arcm111.dhikra.data.Prayer
 import io.github.arcm111.dhikra.data.PrayerAlert
+import io.github.arcm111.dhikra.data.PrayerLog
+import io.github.arcm111.dhikra.data.afterPrayerSections
+import io.github.arcm111.dhikra.data.prayerTasks
+import io.github.arcm111.dhikra.data.prayersDone
+import io.github.arcm111.dhikra.data.sharedPrayers
+import io.github.arcm111.dhikra.data.Timing
+import io.github.arcm111.dhikra.data.timingAt
+import io.github.arcm111.dhikra.data.trackedPrayers
+import io.github.arcm111.dhikra.data.withPrayerTasks
 import io.github.arcm111.dhikra.data.PrayerTimesSource
 import io.github.arcm111.dhikra.data.PrayerTimetable
 import io.github.arcm111.dhikra.data.Program
@@ -49,9 +59,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Calendar
@@ -118,6 +133,8 @@ data class UiState(
     val counters: List<String> = emptyList(),
     /** The library texts and groups marked as favourites, see [Favourites]. */
     val favourites: List<String> = emptyList(),
+    /** The prayers of each day, to tell the missed ones. */
+    val prayerLog: PrayerLog = PrayerLog(),
 ) {
     /** Whether yesterday's program is being followed again, rather than today's. */
     val followingPast: Boolean get() = today.isNotEmpty() && day.isNotEmpty() && day != today
@@ -180,6 +197,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             CounterStore.changes.collect { if (it == CounterStore.Source.OUTSIDE) reloadFromStorage() }
         }
+        viewModelScope.launch { keepPrayerLog() }
         viewModelScope.launch {
             val today = ProgramDay.today(getApplication())
             val loaded = withContext(Dispatchers.IO) {
@@ -209,6 +227,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     prayerSettings = repository.loadPrayerSettings(),
                     counters = repository.loadCounters(),
                     favourites = repository.loadFavourites(),
+                    prayerLog = repository.loadPrayerLog(),
                     // The prayer times follow the city: it is asked for until one is chosen.
                     askCity = repository.loadPrayerCity() == null,
                 ).let { it.copy(yesterdayLeft = yesterdayLeft(store, today)) }
@@ -224,6 +243,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     openCounterRequest = it.openCounterRequest,
                 )
             }
+            sharePrayers()
             withContext(Dispatchers.IO) {
                 ReminderScheduler.scheduleAll(application, loaded.program)
                 ReminderScheduler.schedulePrayers(application)
@@ -476,6 +496,75 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // ---------------------------------------------------------------- Missed prayers
+
+    /**
+     * Keeps the day's prayers (those the program has as tasks, and those checked off) in the
+     * [UiState.prayerLog] as they change, and the days the app was not opened on. Begins with the
+     * first day the prayer times are known.
+     */
+    private suspend fun keepPrayerLog() {
+        _state
+            .filter { !it.loading && it.day.isNotEmpty() }
+            .distinctUntilChanged { a, b ->
+                a.day == b.day && a.today == b.today && a.progress == b.progress && a.programs == b.programs && a.schedule == b.schedule && a.prayerTimes == b.prayerTimes
+            }
+            .conflate()
+            .collect { state ->
+                withContext(Dispatchers.Default) {
+                    val sections = state.schedule.sections
+                    val others = state.programs.filterNot { it.id == state.program.id }
+                    // A prayer checked off in any of the programs was prayed (they may be switched during the day).
+                    fun done(progress: Map<String, Int>) =
+                        others.fold(prayersDone(sections, progress)) { done, program -> done + prayersDone(program.sections, progress) }
+                    val tracked = trackedPrayers(sections)
+                    val begun = state.prayerTimes?.let { state.prayerLog.begun(state.today, it, minutesNow(it.city.timeZone)) } ?: state.prayerLog
+                    val missing = begun.unrecorded(state.today).associateWith { done(repository.loadProgress(it)) }
+                    val doneToday = done(state.progress)
+                    // When a prayer is checked off, into its time: today's now; a day before's, once its time is over.
+                    val times = state.prayerTimes
+                    val timing: (Prayer) -> Timing? = { prayer ->
+                        if (state.day == state.today) times?.timingAt(prayer, minutesNow(times.city.timeZone)) else Timing(1, 1)
+                    }
+                    updatePrayerLog { log ->
+                        val started = if (log.start == null) log.copy(start = begun.start, skipped = begun.skipped) else log
+                        missing.entries.fold(started) { kept, (day, done) -> kept.with(day, tracked, done) }
+                            .with(state.day, tracked, doneToday, timing)
+                    }
+                }
+            }
+    }
+
+    /**
+     * The missed [prayer] of [day] made up (قضاء), or not after all. On the day followed its task in
+     * the program is checked (or unchecked) with it.
+     */
+    fun setPrayerMadeUp(day: String, prayer: Prayer, madeUp: Boolean) {
+        viewModelScope.launch(Dispatchers.Default) { updatePrayerLog { it.madeUp(day, prayer, madeUp) } }
+        val current = _state.value
+        if (day != current.day) return
+        val tasks = prayerTasks(current.schedule.sections, prayer).map { it.step }
+        if (tasks.isNotEmpty()) updateProgress { progress ->
+            tasks.forEach { if (madeUp) progress[it.id] = it.target else progress.remove(it.id) }
+        }
+    }
+
+    private suspend fun updatePrayerLog(transform: (PrayerLog) -> PrayerLog) = prayerLogLock.withLock {
+        val before = _state.value.prayerLog
+        val after = transform(before)
+        if (after == before) return@withLock
+        _state.update { it.copy(prayerLog = after) }
+        withContext(Dispatchers.IO) { repository.savePrayerLog(after) }
+        // The prayers' timing widget follows.
+        Widgets.refresh(getApplication())
+    }
+
+    private val prayerLogLock = Mutex()
+
+    /** The time of day in [zone], as minutes after midnight. */
+    private fun minutesNow(zone: String?): Int =
+        java.util.Calendar.getInstance(zone?.let(java.util.TimeZone::getTimeZone) ?: java.util.TimeZone.getDefault()).let { it.get(java.util.Calendar.HOUR_OF_DAY) * 60 + it.get(java.util.Calendar.MINUTE) }
+
     // ---------------------------------------------------------------- Daily counter
 
     /** Adds the dhikr [entryId] to the daily counter (at the end; once). */
@@ -524,7 +613,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun updateProgress(block: (MutableMap<String, Int>) -> Unit) {
         refreshDay(inUse = true)
         val current = _state.value
-        val progress = current.progress.toMutableMap().also(block)
+        val changed = current.progress.toMutableMap().also(block)
+        // A prayer is the same in every program: checked off (or not) in one, it is in all.
+        val sections = current.schedule.sections
+        val unchecked = prayersDone(sections, current.progress, strict = true) - prayersDone(sections, changed, strict = true)
+        val progress = sharedPrayers(prayerSections(current), changed, unchecked)
         _state.update { it.copy(progress = progress) }
         val summary = ProgramSummary.of(current.program.id, current.schedule, progress)
         viewModelScope.launch(Dispatchers.IO) {
@@ -536,6 +629,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             CounterStore.appSaved()
             Widgets.refresh(getApplication())
         }
+    }
+
+    /** The sections of every program (resolved), the one followed first: for the prayers they share. */
+    private fun prayerSections(state: UiState): List<List<ProgramSection>> {
+        val others = state.programs.filterNot { it.id == state.program.id }
+        val key = others to state.libraries
+        val resolved = otherSections?.takeIf { it.first == key }?.second
+            ?: others.map { it.resolvedWith(state.libraries[it.id] ?: Library()).sections }.also { otherSections = key to it }
+        return listOf(state.schedule.sections) + resolved
+    }
+
+    private var otherSections: Pair<Pair<List<Program>, Map<String, Library>>, List<List<ProgramSection>>>? = null
+
+    /** The prayers checked off in another program (before switching to this one) checked off in this one too. */
+    private fun sharePrayers() {
+        val current = _state.value
+        if (current.loading) return
+        if (sharedPrayers(prayerSections(current), current.progress) != current.progress) updateProgress { }
     }
 
     /**
@@ -722,7 +833,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      * Saves a section edited in the program tab's popup — the section and the library texts and
      * groups changed with it — all at once.
      */
-    fun saveSectionEdit(change: SectionEdit) = edit { change.applyTo(it) }
+    fun saveSectionEdit(change: SectionEdit) = edit { bundle ->
+        val saved = change.applyTo(bundle)
+        // A section newly put after a prayer gets the prayer as a task, if the program has it nowhere yet.
+        if (bundle.program.section(change.section.id)?.anchor == change.section.anchor) saved
+        else saved.copy(program = saved.program.withPrayerTasks(saved.library) { it.id == change.section.id })
+    }
+
+    /** Adds or replaces a template of the followed program, with the library texts its edit changed. */
+    fun saveTemplate(change: SectionEdit, forPrayer: Boolean) = edit { bundle ->
+        val template = io.github.arcm111.dhikra.data.SectionTemplate(change.section, forPrayer)
+        bundle.copy(
+            program = bundle.program.upsertTemplate(template.withPrayerFirst()),
+            library = change.libraryAfter(bundle.library),
+        )
+    }
 
     /** Puts the followed program and its library back as they were ([bundle]): editing cancelled. */
     fun restoreBundle(bundle: io.github.arcm111.dhikra.data.ProgramBundle) = edit { bundle }
@@ -783,6 +908,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 nowSectionId = currentSectionByTime(schedule, state.prayerTimes?.at(Prayer.FAJR)),
             )
         }
+        // Another program followed, or one more: the prayers already checked off are in it too.
+        if (reselect) sharePrayers()
     }
 
     private suspend fun persist(store: ProgramStore) = withContext(Dispatchers.IO) {
@@ -803,13 +930,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * Adds an empty program named [name] and switches to it, with its own copy of the built-in
-     * library: its texts can be changed without touching another program's.
+     * Adds a program named [name] and switches to it: a section after each of the five prayers, with
+     * only the prayer in it, and its own copy of the built-in library: its texts can be changed
+     * without touching another program's.
      */
     fun createProgram(name: String) {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
-        addPrograms { it.add(Program(name = trimmed), DefaultProgram.library()) }
+        val sections = afterPrayerSections(arabic = io.github.arcm111.dhikra.ui.AppLanguage.current.isRtl)
+        addPrograms { it.add(Program(name = trimmed, sections = sections), DefaultProgram.library()) }
     }
 
     /**
@@ -853,7 +982,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      * it. Its sections and steps get new ids where they clash with the other programs'.
      */
     private fun importProgram(bundle: ProgramBundle) = addPrograms { store ->
-        val program = bundle.program.copy(id = newId()).withIdsOutside(store.ids)
+        // Its prayers as tasks, as in every program.
+        val program = bundle.program.copy(id = newId()).withIdsOutside(store.ids).withPrayerTasks(bundle.library)
         store.add(program, bundle.library)
     }
 

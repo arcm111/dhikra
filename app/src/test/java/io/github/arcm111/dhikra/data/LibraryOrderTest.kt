@@ -20,7 +20,7 @@ class LibraryOrderTest {
     }
 
     @Test
-    fun reminders_quranInTheMushafsOrder_thenTheOthersByTitle() {
+    fun reminders_quranOnly_inTheMushafsOrder() {
         val library = Library(
             listOf(
                 dua("z", "ذكر", reminder = true),
@@ -30,6 +30,7 @@ class LibraryOrderTest {
                 dua("y", "تسبيح", reminder = true),
             )
         )
-        assertEquals(listOf("fatiha", "baqarah_255", "baqarah_257", "y", "z"), library.reminders.map { it.id })
+        // Reminders are ayat: texts of the other collections marked before are left out.
+        assertEquals(listOf("fatiha", "baqarah_255", "baqarah_257"), library.reminders.map { it.id })
     }
 }

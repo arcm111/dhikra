@@ -83,7 +83,8 @@ object Widgets {
         val manager = AppWidgetManager.getInstance(context)
         val prayer = manager.getAppWidgetIds(ComponentName(context, PrayerWidget::class.java))
         val hijri = manager.getAppWidgetIds(ComponentName(context, HijriWidget::class.java))
-        if (prayer.isEmpty() && hijri.isEmpty()) {
+        val timing = manager.getAppWidgetIds(ComponentName(context, PrayerTimingWidget::class.java))
+        if (prayer.isEmpty() && hijri.isEmpty() && timing.isEmpty()) {
             cancelTick(context)
             return
         }
@@ -102,6 +103,13 @@ object Widgets {
             if (until != null) nextUpdate = minOf(nextUpdate, until)
         }
         hijri.forEach { id -> manager.updateAppWidget(id, hijriViews(context, zone, now, manager.getAppWidgetOptions(id))) }
+        if (timing.isNotEmpty()) {
+            val clock = Calendar.getInstance(zone).apply { timeInMillis = now }
+            val minutes = clock.get(Calendar.HOUR_OF_DAY) * 60 + clock.get(Calendar.MINUTE)
+            TimingWidget.update(context, manager, timing, repository, zone, minutes)
+            // The day's chart changes as each prayer's time ends: at the next prayer.
+            timetable?.next(minutes)?.let { next -> nextUpdate = minOf(nextUpdate, now + (next.inMinutes + 1) * 60_000L) }
+        }
         scheduleTick(context, nextUpdate)
     }
 
@@ -536,7 +544,7 @@ object Widgets {
      * deeper bottom, under the faint lattice of eight-pointed stars, in rounded corners — drawn at
      * the widget's size.
      */
-    private fun ground(context: Context, options: Bundle, defaultHeightDp: Int): Bitmap {
+    internal fun ground(context: Context, options: Bundle, defaultHeightDp: Int): Bitmap {
         val density = context.resources.displayMetrics.density
         val widthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH).takeIf { it > 0 } ?: DEFAULT_WIDTH_DP
         val heightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: defaultHeightDp
@@ -560,10 +568,10 @@ object Widgets {
         return bitmap
     }
 
-    private fun font(context: Context, id: Int): Typeface =
+    internal fun font(context: Context, id: Int): Typeface =
         runCatching { ResourcesCompat.getFont(context, id) }.getOrNull() ?: Typeface.DEFAULT
 
-    private fun openApp(context: Context, request: Int): PendingIntent {
+    internal fun openApp(context: Context, request: Int): PendingIntent {
         val intent = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         return PendingIntent.getActivity(context, request, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -609,16 +617,16 @@ object Widgets {
     private const val STRIP_INSET_DP = 26
     /** The day line's ends kept in from the edges, so labels at 00:00 and 24:00 are not cut (dp). */
     private const val EDGE = 6
-    private const val DEFAULT_WIDTH_DP = 320
+    internal const val DEFAULT_WIDTH_DP = 320
     private const val DEFAULT_HIJRI_HEIGHT_DP = 300
     private const val DEFAULT_PRAYER_HEIGHT_DP = 90
-    private const val MAX_BITMAP_PX = 1400f
+    internal const val MAX_BITMAP_PX = 1400f
 
-    private const val MUSTARD = 0xFFE6CF86.toInt()
-    private const val ORANGE = 0xFFE9A46A.toInt()
+    internal const val MUSTARD = 0xFFE6CF86.toInt()
+    internal const val ORANGE = 0xFFE9A46A.toInt()
     private const val DEEP_GREEN = 0xFF0E3122.toInt()
     /** The secondary labels: a little softer than white, still easy to read on the green. */
-    private const val SOFT = 0xE6FFFFFF.toInt()
+    internal const val SOFT = 0xE6FFFFFF.toInt()
     /** The app header's green, from its top to its bottom. */
     private const val HEADER_TOP = 0xFF215C43.toInt()
     private const val HEADER_BOTTOM = 0xFF133A28.toInt()

@@ -261,18 +261,11 @@ private fun GuideHome(
                     TextSizeButton(actions)
                 },
                 below = {
-                    OutlinedTextField(
+                    io.github.arcm111.dhikra.ui.components.SearchBox(
                         value = query,
                         onValueChange = onQuery,
-                        singleLine = true,
-                        placeholder = { Text(stringResource(R.string.guide_search)) },
-                        leadingIcon = { Icon(Icons.Filled.Search, null) },
-                        trailingIcon = {
-                            if (query.isNotEmpty()) IconButton(onClick = { onQuery("") }) { Icon(Icons.Filled.Close, stringResource(R.string.cancel)) }
-                        },
-                        colors = dhikraFieldColors(),
-                        shape = FieldShape,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp),
+                        placeholder = stringResource(R.string.guide_search),
+                        modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp),
                     )
                 },
             )

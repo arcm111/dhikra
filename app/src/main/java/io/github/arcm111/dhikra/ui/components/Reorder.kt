@@ -1,18 +1,22 @@
 package io.github.arcm111.dhikra.ui.components
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.composed
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -33,7 +37,16 @@ class ReorderState internal constructor(
     private val scope: CoroutineScope,
     private val canMove: (from: Any, to: Any) -> Boolean,
     private val onMove: (from: Any, to: Any) -> Unit,
+    private val onRelease: (key: Any, finger: Offset?) -> Unit = { _, _ -> },
+    private val isParked: (finger: Offset) -> Boolean = { false },
 ) {
+    /**
+     * The finger, in the window's root, while an item is held: to tell whether it is over a place
+     * outside the list (a bin), where [isParked] holds it still — no moves, no scrolling.
+     */
+    var finger by mutableStateOf<Offset?>(null)
+        private set
+
     /** Key of the item being dragged, or null. */
     var draggingKey by mutableStateOf<Any?>(null)
         private set
@@ -60,9 +73,11 @@ class ReorderState internal constructor(
         dragged = 0f
     }
 
-    internal fun drag(dy: Float) {
+    internal fun drag(dy: Float, finger: Offset? = null) {
         val key = draggingKey ?: return
         dragged += dy
+        this.finger = finger
+        if (finger != null && isParked(finger)) return
         val current = info(key) ?: return
         val top = startOffset + dragged
         val middle = top + current.size / 2f
@@ -91,8 +106,12 @@ class ReorderState internal constructor(
     }
 
     internal fun end() {
+        val key = draggingKey
+        val at = finger
         draggingKey = null
         dragged = 0f
+        finger = null
+        if (key != null) onRelease(key, at)
     }
 
     private companion object {
@@ -105,12 +124,21 @@ fun rememberReorderState(
     listState: LazyListState,
     canMove: (from: Any, to: Any) -> Boolean,
     onMove: (from: Any, to: Any) -> Unit,
+    /** Let go: the item, and where the finger was (in the root). */
+    onRelease: (key: Any, finger: Offset?) -> Unit = { _, _ -> },
+    /** Whether the finger is over a place outside the list, where the item is only held. */
+    isParked: (finger: Offset) -> Boolean = { false },
 ): ReorderState {
     val scope = rememberCoroutineScope()
     val currentCanMove by rememberUpdatedState(canMove)
     val currentOnMove by rememberUpdatedState(onMove)
+    val currentOnRelease by rememberUpdatedState(onRelease)
+    val currentIsParked by rememberUpdatedState(isParked)
     return remember(listState) {
-        ReorderState(listState, scope, { from, to -> currentCanMove(from, to) }, { from, to -> currentOnMove(from, to) })
+        ReorderState(
+            listState, scope, { from, to -> currentCanMove(from, to) }, { from, to -> currentOnMove(from, to) },
+            { key, finger -> currentOnRelease(key, finger) }, { currentIsParked(it) },
+        )
     }
 }
 
@@ -118,8 +146,9 @@ fun rememberReorderState(
  * A drag handle for the list item [key] (which takes [reorderable] too): it picks the item up at once,
  * without holding first, and moves it with the finger. [onPickUp] as for [reorderable].
  */
-fun Modifier.reorderHandle(state: ReorderState, key: Any, onPickUp: () -> Unit = {}): Modifier = this
-    .pointerInput(state, key) {
+fun Modifier.reorderHandle(state: ReorderState, key: Any, onPickUp: () -> Unit = {}): Modifier = composed {
+    val here = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    Modifier.onGloballyPositioned { here[0] = it }.pointerInput(state, key) {
         detectDragGestures(
             onDragStart = {
                 onPickUp()
@@ -127,18 +156,21 @@ fun Modifier.reorderHandle(state: ReorderState, key: Any, onPickUp: () -> Unit =
             },
             onDrag = { change, amount ->
                 change.consume()
-                state.drag(amount.y)
+                state.drag(amount.y, here[0]?.takeIf { it.isAttached }?.localToRoot(change.position))
             },
             onDragEnd = { state.end() },
             onDragCancel = { state.end() },
         )
     }
+}
 
 /**
  * Makes the list item [key] reorderable: press and hold, then move. [onPickUp] runs when it is
  * picked up (for haptic feedback, or to fold an open section first).
  */
-fun Modifier.reorderable(state: ReorderState, key: Any, onPickUp: () -> Unit = {}): Modifier = this
+fun Modifier.reorderable(state: ReorderState, key: Any, onPickUp: () -> Unit = {}): Modifier = composed {
+    val here = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    Modifier
     .zIndex(if (state.isDragging(key)) 1f else 0f)
     .graphicsLayer {
         val dragging = state.isDragging(key)
@@ -148,6 +180,7 @@ fun Modifier.reorderable(state: ReorderState, key: Any, onPickUp: () -> Unit = {
         scaleY = scale
         shadowElevation = if (dragging) 12f else 0f
     }
+    .onGloballyPositioned { here[0] = it }
     .pointerInput(state, key) {
         detectDragGesturesAfterLongPress(
             onDragStart = {
@@ -156,9 +189,10 @@ fun Modifier.reorderable(state: ReorderState, key: Any, onPickUp: () -> Unit = {
             },
             onDrag = { change, amount ->
                 change.consume()
-                state.drag(amount.y)
+                state.drag(amount.y, here[0]?.takeIf { it.isAttached }?.localToRoot(change.position))
             },
             onDragEnd = { state.end() },
             onDragCancel = { state.end() },
         )
     }
+}

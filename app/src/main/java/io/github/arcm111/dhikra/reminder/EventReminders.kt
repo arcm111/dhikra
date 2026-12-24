@@ -118,7 +118,7 @@ object EventReminders {
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setContentIntent(open)
             .setAutoCancel(true)
-            .setGroup(AppNotifications.GROUP)
+            .setGroup(AppNotifications.group(NOTIFICATION_ID))
             .build()
         AppNotifications.post(context, NOTIFICATION_ID, notification)
     }

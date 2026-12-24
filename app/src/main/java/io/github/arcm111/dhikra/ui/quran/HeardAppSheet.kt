@@ -1,5 +1,7 @@
 package io.github.arcm111.dhikra.ui.quran
 
+import androidx.compose.foundation.layout.Column
+import io.github.arcm111.dhikra.ui.components.MicIcon
 import android.content.Context
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -57,18 +59,27 @@ import kotlinx.coroutines.withContext
 
 /**
  * Which app to listen to: all of them, or one — first those likely to play a recitation (browsers,
- * players, Quran apps), then the others. [chosen]: the package listened to now; null: all.
+ * players, Quran apps), then the others. [chosen] (null: all) comes first, marked; [note] is said
+ * under the title, then [extra]. With [onMic], the microphone first of all: a recitation heard
+ * around the phone, or the user's own.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun HeardAppSheet(chosen: String?, onChoose: (String?) -> Unit, onDismiss: () -> Unit) {
+internal fun HeardAppSheet(
+    chosen: HeardApp?,
+    note: String,
+    onChoose: (String?) -> Unit,
+    onDismiss: () -> Unit,
+    extra: @Composable () -> Unit = {},
+    onMic: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     val scheme = MaterialTheme.colorScheme
     var query by rememberSaveable { mutableStateOf("") }
     // Each app's name is read from its package: off the main thread.
     val apps by produceState<List<HeardApp>?>(null) { value = withContext(Dispatchers.IO) { HeardApps.installed(context) } }
     val key = ArabicText.searchKey(query.trim())
-    val found = remember(apps, key) { apps.orEmpty().filter { key.isEmpty() || key in ArabicText.searchKey(it.name) } }
+    val found = remember(apps, key) { apps.orEmpty().filter { if (key.isEmpty()) it.packageName != chosen?.packageName else key in ArabicText.searchKey(it.name) } }
     val (likely, others) = remember(found) { found.partition { it.likely } }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Text(
@@ -77,33 +88,40 @@ internal fun HeardAppSheet(chosen: String?, onChoose: (String?) -> Unit, onDismi
             modifier = Modifier.padding(horizontal = 24.dp).semantics { heading() },
         )
         Text(
-            stringResource(R.string.recitation_app_note),
+            note,
             style = MaterialTheme.typography.bodySmall,
             color = scheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 2.dp, bottom = 12.dp),
         )
-        OutlinedTextField(
+        extra()
+        io.github.arcm111.dhikra.ui.components.SearchBox(
             value = query,
             onValueChange = { query = it },
-            singleLine = true,
-            placeholder = { Text(stringResource(R.string.recitation_app_search)) },
-            leadingIcon = { Icon(Icons.Outlined.Search, null) },
-            colors = dhikraFieldColors(),
-            shape = CircleShape,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            placeholder = stringResource(R.string.recitation_app_search),
+            modifier = Modifier.padding(horizontal = 16.dp),
         )
         LazyColumn(
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 24.dp),
             modifier = Modifier.navigationBarsPadding().heightIn(min = 320.dp, max = 520.dp),
         ) {
             if (key.isEmpty()) {
+                if (onMic != null) {
+                    item(key = "mic") {
+                        AppRow(stringResource(R.string.recitation_mic), selected = false, onClick = onMic, note = stringResource(R.string.recitation_mic_note)) {
+                            Icon(MicIcon, null, tint = scheme.primary, modifier = Modifier.size(24.dp))
+                        }
+                    }
+                }
+                if (chosen != null) {
+                    item(key = "chosen") { AppRow(chosen.name, selected = true, onClick = { onChoose(chosen.packageName) }) { AppIcon(chosen.packageName) } }
+                }
                 item(key = "all") {
                     AppRow(stringResource(R.string.recitation_app_all), selected = chosen == null, onClick = { onChoose(null) }) {
                         Icon(ListenIcon, null, tint = scheme.primary, modifier = Modifier.size(24.dp))
                     }
                 }
             }
-            if (apps != null && found.isEmpty()) {
+            if (apps != null && found.isEmpty() && key.isNotEmpty()) {
                 item(key = "none") {
                     Text(stringResource(R.string.no_results), color = scheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
                 }
@@ -119,7 +137,7 @@ internal fun HeardAppSheet(chosen: String?, onChoose: (String?) -> Unit, onDismi
                     )
                 }
                 items(group, key = { it.packageName }) { app ->
-                    AppRow(app.name, selected = app.packageName == chosen, onClick = { onChoose(app.packageName) }) { AppIcon(app.packageName) }
+                    AppRow(app.name, selected = app.packageName == chosen?.packageName, onClick = { onChoose(app.packageName) }) { AppIcon(app.packageName) }
                 }
             }
         }
@@ -127,7 +145,7 @@ internal fun HeardAppSheet(chosen: String?, onChoose: (String?) -> Unit, onDismi
 }
 
 @Composable
-private fun AppRow(name: String, selected: Boolean, onClick: () -> Unit, icon: @Composable () -> Unit) {
+private fun AppRow(name: String, selected: Boolean, onClick: () -> Unit, note: String? = null, icon: @Composable () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Row(
         Modifier
@@ -140,14 +158,16 @@ private fun AppRow(name: String, selected: Boolean, onClick: () -> Unit, icon: @
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) { icon() }
-        Text(
-            name,
-            style = MaterialTheme.typography.bodyLarge,
-            color = if (selected) scheme.primary else scheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                name,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (selected) scheme.primary else scheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+        }
         if (selected) Icon(Icons.Filled.Check, null, tint = scheme.primary)
     }
 }

@@ -130,7 +130,12 @@ internal fun LibraryItemViewer(
     val resources = LocalResources.current
     // Editing it: its editor over the view (deleting it closes the view).
     var editing by remember { mutableStateOf(false) }
-    val locked = lockOriginals && io.github.arcm111.dhikra.data.LibraryLocks.isLocked(shown)
+    // A reminder of the app's own is not copied to be changed: in the debug app it is edited itself
+    // (temporarily, to curate the default reminders), elsewhere it is only read.
+    val reminder = group == null && entry?.reminder == true
+    val unlockedDefaults = reminder &&
+        LocalContext.current.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+    val locked = lockOriginals && io.github.arcm111.dhikra.data.LibraryLocks.isLocked(shown) && !unlockedDefaults
     // A locked one copied: the copy's editor (nothing kept unless saved), the copy shown once saved.
     var copying by remember { mutableStateOf(false) }
     if (copying) {
@@ -221,7 +226,14 @@ internal fun LibraryItemViewer(
                             tint = colors.accent,
                         )
                     }
-                    if (locked) {
+                    if (locked && reminder) {
+                        Icon(
+                            Icons.Filled.Lock,
+                            stringResource(R.string.hub_locked),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                            modifier = Modifier.padding(horizontal = 12.dp).size(16.dp),
+                        )
+                    } else if (locked) {
                         // The app's own: copied to edit.
                         androidx.compose.material3.TextButton(onClick = { copying = true }) {
                             Icon(Icons.Filled.Lock, null, modifier = Modifier.size(16.dp))
@@ -367,7 +379,8 @@ private fun ItemPage(ref: String, library: Library, textScale: Float, previous: 
             }
         } else {
             item(key = "text") { TextCard(entry!!, number = null, count = 1, textScale = textScale) }
-            if (entry!!.description.isNotBlank()) item(key = "description") { Note(entry.description) }
+            // A reminder shows its ayat alone (an old description it may still carry is not shown).
+            if (!entry!!.reminder && entry.description.isNotBlank()) item(key = "description") { Note(entry.description) }
         }
         next?.let { item(key = "next") { NeighbourHint(stringResource(R.string.viewer_next, it), up = true, accent = colors.accent) } }
         item(key = "bottom") { Spacer(Modifier.windowInsetsPadding(WindowInsets.navigationBars).height(8.dp)) }
@@ -450,7 +463,7 @@ internal fun shareTextOf(entry: LibraryEntry): String = buildString {
     append(entry.title)
     if (entry.displayOpening.isNotBlank()) append("\n\n").append(entry.displayOpening)
     append("\n\n").append(entry.text)
-    if (entry.description.isNotBlank()) append("\n\n").append(entry.description)
+    if (!entry.reminder && entry.description.isNotBlank()) append("\n\n").append(entry.description)
 }
 
 /** A group as words to share: its title and description, then each text with its repetitions. */

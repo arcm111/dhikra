@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -540,6 +541,8 @@ fun ItemEditorDialog(
     saveLabel: String? = null,
     /** The kind of a new step, chosen before the editor opens ([StepTypePickerDialog]); a step keeps its kind. */
     newType: ItemType = ItemType.QURAN,
+    /** More in the header, before its close button: the section editor's menu of the step. */
+    headerActions: @Composable RowScope.() -> Unit = {},
 ) {
     val type = initial?.type ?: newType
     var entryId by rememberSaveable { mutableStateOf(initial?.entryId.orEmpty()) }
@@ -635,6 +638,7 @@ fun ItemEditorDialog(
                 tint = accent,
             )
         },
+        headerActions = headerActions,
         onDismiss = onDismiss,
         onSave = ::save,
         dirty = dirty,
@@ -643,15 +647,10 @@ fun ItemEditorDialog(
         // While choosing from a list, its search stays at hand at the bottom.
         bottomBar = if (listing && listSize > 0) {
             {
-                CompactTextField(
+                io.github.arcm111.dhikra.ui.components.SearchBox(
                     value = query,
                     onValueChange = { query = it },
-                    trailingIcon = clearButton(query) { query = "" },
-                    placeholder = { Text(stringResource(R.string.search)) },
-                    leadingIcon = { Icon(Icons.Filled.Search, null) },
-                    singleLine = true,
-                    shape = CircleShape,
-                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = stringResource(R.string.search),
                 )
             }
         } else null,

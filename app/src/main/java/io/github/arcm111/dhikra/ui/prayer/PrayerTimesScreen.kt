@@ -1090,15 +1090,11 @@ internal fun CityPickerSheet(
             color = scheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 2.dp, bottom = 12.dp),
         )
-        OutlinedTextField(
-            colors = dhikraFieldColors(),
+        io.github.arcm111.dhikra.ui.components.SearchBox(
             value = query,
             onValueChange = { query = it },
-            placeholder = { Text(stringResource(R.string.prayer_search_city)) },
-            leadingIcon = { Icon(Icons.Outlined.Search, null) },
-            singleLine = true,
-            shape = CircleShape,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            placeholder = stringResource(R.string.prayer_search_city),
+            modifier = Modifier.padding(horizontal = 16.dp),
         )
         LazyColumn(
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 24.dp),

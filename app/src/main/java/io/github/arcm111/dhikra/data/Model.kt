@@ -101,6 +101,17 @@ data class LibraryBlock(
 )
 
 /**
+ * A section to start new ones from: its title, icon, description and steps, kept as a [section]
+ * with no time (a section made from it takes the time of the place it is added to). A prayer
+ * template ([forPrayer]), the after-prayer adhkar for one, begins with the prayer itself, a task that
+ * stays first (see [withPrayerFirst]); a section made from it under a prayer gets that prayer's.
+ * Any other («أذكار الصباح») is the steps alone.
+ */
+data class SectionTemplate(val section: ProgramSection, val forPrayer: Boolean) {
+    val id: String get() = section.id
+}
+
+/**
  * The four collections (Quran, hadith, dua, dhikr) the daily program picks its texts from: single
  * texts ([entries]) and [groups] of them.
  */
@@ -141,7 +152,8 @@ data class Library(
      * are titled by surah and ayat), then the others by title.
      */
     val reminders: List<LibraryEntry>
-        get() = entries.filter { it.reminder }.sortedWith(
+        // The Quran's ayat only: texts of the other collections marked before are left out.
+        get() = entries.filter { it.reminder && it.type == ItemType.QURAN }.sortedWith(
             compareBy<LibraryEntry>({ it.quran == null }, { it.quran?.sura }, { it.quran?.from }, { it.quran?.word })
                 .thenBy { ArabicText.searchKey(it.title) }
         )
@@ -385,6 +397,8 @@ data class Program(
     val sections: List<ProgramSection> = emptyList(),
     /** Tells the user's programs apart; not part of exported files. */
     val id: String = newId(),
+    /** The sections new ones can start from (not sections of the day themselves). */
+    val templates: List<SectionTemplate> = emptyList(),
 ) {
     val itemCount: Int get() = sections.sumOf { it.trackableItems.size }
 
@@ -402,9 +416,23 @@ data class Program(
         return copy(
             sections = sections.map { section ->
                 section.copy(id = fresh(section.id), items = section.items.map { it.copy(id = fresh(it.id)) })
-            }
+            },
+            templates = templates.map { it.copy(section = it.section.copy(id = fresh(it.section.id), items = it.section.items.map { item -> item.copy(id = fresh(item.id)) })) },
         )
     }
+
+    fun template(id: String?): SectionTemplate? = templates.firstOrNull { it.id == id }
+
+    /** Adds the template, or replaces the one of its id. */
+    fun upsertTemplate(template: SectionTemplate): Program {
+        val index = templates.indexOfFirst { it.id == template.id }
+        return copy(templates = if (index < 0) templates + template else templates.toMutableList().also { it[index] = template })
+    }
+
+    fun removeTemplate(id: String): Program = copy(templates = templates.filterNot { it.id == id })
+
+    /** The steps of the sections and of the templates: what reads the library. */
+    private val allSteps: List<ProgramItem> get() = sections.flatMap { it.items } + templates.flatMap { it.section.items }
 
     fun section(id: String?): ProgramSection? = sections.firstOrNull { it.id == id }
 
@@ -430,12 +458,10 @@ data class Program(
     )
 
     /** How many steps read the library entry [entryId] on its own (not through a group). */
-    fun usages(entryId: String): Int =
-        sections.sumOf { section -> section.items.count { it.type.isContent && it.entryId == entryId } }
+    fun usages(entryId: String): Int = allSteps.count { it.type.isContent && it.entryId == entryId }
 
     /** How many steps read the library group [groupId]. */
-    fun groupUsages(groupId: String): Int =
-        sections.sumOf { section -> section.items.count { it.type.isContent && it.groupId == groupId } }
+    fun groupUsages(groupId: String): Int = allSteps.count { it.type.isContent && it.groupId == groupId }
 
     /**
      * Whether [entryId] is read by a step, on its own or through one of [library]'s groups — in a
@@ -454,17 +480,15 @@ data class Program(
         sections.flatMap { it.items }.filter { it.isBlock }.map { it.blockId }.distinct().mapNotNull(library::block)
 
     /** Removes every step that references the library entry [entryId]. */
-    fun withoutEntry(entryId: String): Program = copy(
-        sections = sections.map { section ->
-            section.copy(items = section.items.filterNot { it.type.isContent && it.entryId == entryId })
-        }
-    )
+    fun withoutEntry(entryId: String): Program = withoutSteps { it.type.isContent && it.entryId == entryId }
 
     /** Removes every step that references the library group [groupId]. */
-    fun withoutGroup(groupId: String): Program = copy(
-        sections = sections.map { section ->
-            section.copy(items = section.items.filterNot { it.type.isContent && it.groupId == groupId })
-        }
+    fun withoutGroup(groupId: String): Program = withoutSteps { it.type.isContent && it.groupId == groupId }
+
+    /** The steps [gone] accepts taken out of every section and template. */
+    private fun withoutSteps(gone: (ProgramItem) -> Boolean): Program = copy(
+        sections = sections.map { section -> section.copy(items = section.items.filterNot(gone)) },
+        templates = templates.map { it.copy(section = it.section.copy(items = it.section.items.filterNot(gone))) },
     )
 
     fun upsertSection(section: ProgramSection): Program {

@@ -254,9 +254,13 @@ class CounterOverlayService : Service() {
     private fun countOne() {
         entryId ?: return
         wake()
-        // A step stops at its target: the step is done.
+        // A step stops at its target: the step is done, and the gold bubble's tap goes back to its
+        // section in the app, to go on with the next steps (the floating counter is then done with).
         if (stepId != null && count >= stepTarget) {
             bubble?.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            setPlaying(false)
+            openInApp()
+            stopSelf()
             return
         }
         if (playing) {
@@ -904,7 +908,7 @@ class CounterOverlayService : Service() {
         }
 
         @Suppress("DEPRECATION")
-        private fun overlayType() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        internal fun overlayType() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         } else {
             WindowManager.LayoutParams.TYPE_PHONE

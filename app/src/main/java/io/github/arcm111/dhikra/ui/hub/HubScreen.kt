@@ -1,5 +1,11 @@
 package io.github.arcm111.dhikra.ui.hub
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import io.github.arcm111.dhikra.data.ProgramItem
+import io.github.arcm111.dhikra.ui.home.EditStepCard
+import io.github.arcm111.dhikra.ui.library.remindersAccent
+import io.github.arcm111.dhikra.ui.components.ReminderIcon
 import androidx.compose.foundation.layout.ColumnScope
 import io.github.arcm111.dhikra.ui.components.HeaderSearchField
 import androidx.activity.compose.BackHandler
@@ -78,7 +84,6 @@ import io.github.arcm111.dhikra.ui.home.HomeActions
 import io.github.arcm111.dhikra.ui.home.colors
 import io.github.arcm111.dhikra.ui.library.EntryEditorDialog
 import io.github.arcm111.dhikra.ui.library.GroupEditorDialog
-import io.github.arcm111.dhikra.ui.library.ReminderTypeDialog
 import io.github.arcm111.dhikra.ui.library.collectionName
 import io.github.arcm111.dhikra.ui.library.shownTitle
 import io.github.arcm111.dhikra.ui.library.rememberSurahNames
@@ -173,7 +178,7 @@ private fun HubHome(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         SectionCard(stringResource(R.string.guide_title), stringResource(R.string.hub_guide_note), DropIcon, MaterialTheme.colorScheme.primary, Modifier.weight(1f), onClick = onOpenGuide)
-                        SectionCard(stringResource(R.string.reminders_title), stringResource(R.string.hub_count, uiDigits(library.reminders.size)), BookmarkFilledIcon, MaterialTheme.colorScheme.tertiary, Modifier.weight(1f)) { onTexts(FILTER_REMINDERS) }
+                        SectionCard(stringResource(R.string.reminders_title), stringResource(R.string.hub_count, uiDigits(library.reminders.size)), ReminderIcon, remindersAccent(), Modifier.weight(1f)) { onTexts(FILTER_REMINDERS) }
                     }
                 }
             }
@@ -232,18 +237,22 @@ private fun HubTextsPage(
         groups.map { Favourites.group(it.id) } + entries.map { Favourites.entry(it.id) }
     }
     val copyTitle = { title: String -> resources.getString(R.string.section_copy, title) }
+    // Temporarily: the debug app lets the app's own reminders be edited, to curate the defaults.
+    val unlockedDefaults = LocalContext.current.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
 
     Scaffold(
         topBar = { PageHeader(title = stringResource(if (filter == FILTER_REMINDERS) R.string.reminders_title else R.string.hub_my_texts), onBack = onBack) },
         floatingActionButton = {
             Box {
-                FloatingActionButton(onClick = { adding = true }, containerColor = MaterialTheme.colorScheme.primary) {
+                // On the reminders: straight to a new one (ayat of the Quran, the only kind); elsewhere, what to add.
+                FloatingActionButton(
+                    onClick = { if (filter == FILTER_REMINDERS) pickingReminder = true else adding = true },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                ) {
                     Icon(Icons.Filled.Add, stringResource(R.string.hub_add))
                 }
                 DropdownMenu(expanded = adding, onDismissRequest = { adding = false }) {
-                    if (filter == FILTER_REMINDERS) {
-                        DropdownMenuItem(text = { Text(stringResource(R.string.hub_add_reminder)) }, onClick = { adding = false; pickingReminder = true })
-                    } else {
+                    run {
                         types.forEach { type ->
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.hub_add_text, stringResource(type.collectionName))) },
@@ -280,7 +289,17 @@ private fun HubTextsPage(
                 }
             }
             if (refs.isEmpty()) item(key = "empty") { Muted(stringResource(if (key.isEmpty()) R.string.hub_empty else R.string.no_results)) }
-            items(refs, key = { it }) { ref ->
+            if (filter == FILTER_REMINDERS) items(refs, key = { it }) { ref ->
+                val entry = library.entry(ref.substringAfter(':')) ?: return@items
+                ReminderCard(
+                    entry = entry,
+                    title = shownTitle(entry, surahNames),
+                    onOpen = { onOpen(ref) },
+                    // The app's own reminders are kept as they are; in the debug app, for now, they
+                    // can be changed too (the changes then go into the app's default reminders).
+                    onEdit = if (!LibraryLocks.isLocked(ref) || unlockedDefaults) ({ editingEntry = entry }) else null,
+                )
+            } else items(refs, key = { it }) { ref ->
                 val id = ref.substringAfter(':')
                 val locked = LibraryLocks.isLocked(ref)
                 RefCard(
@@ -315,7 +334,8 @@ private fun HubTextsPage(
         )
     }
     if (pickingReminder) {
-        ReminderTypeDialog(onPick = { type -> pickingReminder = false; editingEntry = LibraryEntry(type = type, title = "", text = "", reminder = true) }, onDismiss = { pickingReminder = false })
+        // A reminder: ayat of the Quran, so no kind to choose.
+        LaunchedEffect(Unit) { pickingReminder = false; editingEntry = LibraryEntry(type = ItemType.QURAN, title = "", text = "", reminder = true) }
     }
     // Editing the user's own (or a copy of the app's, new until saved).
     editingEntry?.let { entry ->
@@ -328,7 +348,7 @@ private fun HubTextsPage(
             groups = library.groupsWith(entry.id).size,
             onDismiss = { editingEntry = null },
             onSave = { saved -> actions.onSaveEntry(if (existing || entry.title.isNotEmpty() || entry.text.isNotEmpty()) saved else saved.copy(reminder = entry.reminder)); editingEntry = null },
-            onDelete = if (existing && !LibraryLocks.isLockedEntry(entry.id)) ({ actions.onDeleteEntry(entry.id); editingEntry = null }) else null,
+            onDelete = if (existing && (!LibraryLocks.isLockedEntry(entry.id) || (unlockedDefaults && entry.reminder))) ({ actions.onDeleteEntry(entry.id); editingEntry = null }) else null,
         )
     }
     editingGroup?.let { group ->
@@ -345,19 +365,8 @@ private fun HubTextsPage(
 }
 
 @Composable
-private fun SearchField(value: String, hint: String, onChange: (String) -> Unit) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onChange,
-        singleLine = true,
-        placeholder = { Text(hint) },
-        leadingIcon = { Icon(Icons.Outlined.Search, null) },
-        trailingIcon = { if (value.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Filled.Close, stringResource(R.string.close)) } },
-        colors = dhikraFieldColors(),
-        shape = CircleShape,
-        modifier = Modifier.fillMaxWidth(),
-    )
-}
+private fun SearchField(value: String, hint: String, onChange: (String) -> Unit) =
+    io.github.arcm111.dhikra.ui.components.SearchBox(value = value, onValueChange = onChange, placeholder = hint)
 
 @Composable
 private fun Heading(text: String) = Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp, start = 4.dp))
@@ -375,6 +384,34 @@ private fun SectionCard(title: String, line: String, icon: ImageVector, accent: 
             }
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(line, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/**
+ * A reminder as a card, as the section shows its steps: a box of the reminders' gold with their
+ * bell, its surah and ayat, then its first words; a tap opens it, the pencil ([onEdit]) edits it.
+ */
+@Composable
+private fun ReminderCard(entry: LibraryEntry, title: String, onOpen: () -> Unit, onEdit: (() -> Unit)?) {
+    val words = remember(entry.text) { entry.text.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty() }
+    EditStepCard(
+        item = ProgramItem(id = entry.id, type = entry.type, title = title, text = entry.text, entryId = entry.id),
+        missing = false,
+        onClick = onOpen,
+        icon = ReminderIcon,
+        label = words,
+        panel = remindersAccent(),
+    ) {
+        if (onEdit != null) {
+            IconButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, stringResource(R.string.edit_entry), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+        } else {
+            Icon(
+                Icons.Filled.Lock,
+                stringResource(R.string.hub_locked),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                modifier = Modifier.padding(horizontal = 14.dp).size(16.dp),
+            )
         }
     }
 }

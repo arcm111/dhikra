@@ -135,18 +135,11 @@ fun AdhkarScreen(state: UiState, actions: HomeActions, onBack: () -> Unit) {
                 title = theme?.name ?: stringResource(R.string.adhkar_title),
                 onBack = { if (theme != null) themeId = null else onBack() },
                 below = {
-                    OutlinedTextField(
+                    io.github.arcm111.dhikra.ui.components.SearchBox(
                         value = query,
                         onValueChange = { query = it },
-                        singleLine = true,
-                        placeholder = { Text(stringResource(R.string.adhkar_search)) },
-                        leadingIcon = { Icon(Icons.Filled.Search, null) },
-                        trailingIcon = {
-                            if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, stringResource(R.string.cancel)) }
-                        },
-                        colors = dhikraFieldColors(),
-                        shape = FieldShape,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp),
+                        placeholder = stringResource(R.string.adhkar_search),
+                        modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp),
                     )
                 },
             )

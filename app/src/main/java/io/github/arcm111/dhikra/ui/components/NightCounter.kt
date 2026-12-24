@@ -414,21 +414,7 @@ internal fun NightButton(
 
 /** The reader is always dark: use light navigation bar icons while it is shown. */
 @Composable
-internal fun LightNavigationBarIcons() {
-    val view = LocalView.current
-    if (view.isInEditMode) return
-    DisposableEffect(view) {
-        val window = view.context.findActivity()?.window
-        if (window == null) {
-            onDispose { }
-        } else {
-            val controller = WindowCompat.getInsetsController(window, view)
-            val previous = controller.isAppearanceLightNavigationBars
-            controller.isAppearanceLightNavigationBars = false
-            onDispose { controller.isAppearanceLightNavigationBars = previous }
-        }
-    }
-}
+internal fun LightNavigationBarIcons() = BarIcons.Ask(BarIcons.navigation, dark = false)
 
 internal tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
