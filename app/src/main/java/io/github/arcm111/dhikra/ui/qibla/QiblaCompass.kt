@@ -428,13 +428,17 @@ private fun IndoorQibla(
             // The map round the location, turning with the phone; turned by hand until it lies as
             // around the user, «Done». Tapped: the location changed.
             BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                MapAlignFace(
-                    spot,
-                    mapHeading,
-                    minOf(maxWidth, 330.dp),
-                    onTurn = { by -> mapOffset = (mapOffset ?: 0f) + by },
-                    onEdit = { task = LocationTask(selected.id) },
-                )
+                // A new map for each location: its camera is kept as long as it is, and would stay
+                // on the one before.
+                androidx.compose.runtime.key(spot) {
+                    MapAlignFace(
+                        spot,
+                        mapHeading,
+                        minOf(maxWidth, 330.dp),
+                        onTurn = { by -> mapOffset = (mapOffset ?: 0f) + by },
+                        onEdit = { task = LocationTask(selected.id) },
+                    )
+                }
             }
         }
         else -> {

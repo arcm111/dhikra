@@ -67,7 +67,8 @@ import io.github.arcm111.dhikra.ui.library.AboutScreen
 import io.github.arcm111.dhikra.ui.library.LibraryItemViewer
 import io.github.arcm111.dhikra.ui.library.SettingsActions
 import io.github.arcm111.dhikra.ui.library.SettingsScreen
-import io.github.arcm111.dhikra.ui.prayer.PrayerTimesScreen
+import io.github.arcm111.dhikra.ui.prayer.PrayerSettingsScreen
+import io.github.arcm111.dhikra.ui.prayer.QiblaScreen
 import io.github.arcm111.dhikra.ui.today.TodayScreen
 import io.github.arcm111.dhikra.ui.theme.EmphasizedAccelerate
 import io.github.arcm111.dhikra.ui.theme.EmphasizedDecelerate
@@ -102,11 +103,12 @@ private object Route {
     /** The favourites and the library, screens of their own (from the menu). */
     const val FAVOURITES = "favourites"
     const val LIBRARY = "library"
-    /** The prayer times with the qibla compass shown (from the guide). */
+    /** The qibla compass (from the prayer tab, and the guide). */
     const val QIBLA = "qibla"
 
     /** A favourite in the step view, read-only (its reference follows). */
     const val FAVOURITE = "favourite/"
+    /** The prayer times' settings (the times are on the main view's prayer tab). */
     const val PRAYER = "prayer"
     const val COLLECTION = "collection/"
 
@@ -238,7 +240,8 @@ fun DhikraApp(viewModel: MainViewModel) {
         onSetComplete = viewModel::setComplete,
         onResetItem = viewModel::resetItem,
         onResetSection = viewModel::resetSection,
-        onOpenPrayerTimes = { navigate(Route.PRAYER) },
+        onOpenPrayerSettings = { navigate(Route.PRAYER) },
+        onSelectCity = viewModel::setPrayerCity,
         onEditSection = { sectionId -> navigate(Route.editorSection(sectionId)) },
         onOpenCounter = { entryId -> navigate(Route.COUNTER + entryId) },
         onAddCounter = viewModel::addCounter,
@@ -355,7 +358,7 @@ fun DhikraApp(viewModel: MainViewModel) {
                     onOverlayAuto = viewModel::setOverlayAuto,
                     onShareReminders = shareReminders,
                     reminderCount = state.library.reminders.size,
-                    onOpenPrayerTimes = { navigate(Route.PRAYER) },
+                    onOpenPrayerSettings = { navigate(Route.PRAYER) },
                 )
                 current == Route.ABOUT -> AboutScreen(onBack = back)
                 current == Route.QURAN -> io.github.arcm111.dhikra.ui.quran.QuranScreen(state = state, actions = homeActions, onBack = back)
@@ -419,8 +422,14 @@ fun DhikraApp(viewModel: MainViewModel) {
                     timeZone = state.prayerTimes?.city?.timeZone,
                     prayers = io.github.arcm111.dhikra.ui.calendar.rememberCalendarPrayers(state, viewModel::setPrayerMadeUp),
                 )
-                current == Route.PRAYER || current == Route.QIBLA -> PrayerTimesScreen(
-                    timetable = state.prayerTimes,
+                current == Route.QIBLA -> QiblaScreen(
+                    city = state.prayerTimes?.city,
+                    source = viewModel.prayerSource,
+                    onSelectCity = viewModel::setPrayerCity,
+                    onBack = back,
+                )
+                current == Route.PRAYER -> PrayerSettingsScreen(
+                    city = state.prayerTimes?.city,
                     source = viewModel.prayerSource,
                     onSelectCity = viewModel::setPrayerCity,
                     onBack = back,
@@ -428,11 +437,10 @@ fun DhikraApp(viewModel: MainViewModel) {
                     onAlertChange = viewModel::setPrayerAlert,
                     settings = state.prayerSettings,
                     onSettingsChange = viewModel::setPrayerSettings,
-                    prayerEndReminder = state.prayerEndReminder,
-                    onPrayerEndReminder = viewModel::setPrayerEndReminder,
+                    prayerEnd = state.prayerEndReminder,
+                    onPrayerEnd = viewModel::setPrayerEndReminder,
                     prayerEndSound = state.prayerEndSound,
                     onPrayerEndSound = viewModel::setPrayerEndSound,
-                    startWithCompass = current == Route.QIBLA,
                 )
                 current.startsWith(Route.COLLECTION) -> CollectionScreen(
                     type = ItemType.fromKey(current.removePrefix(Route.COLLECTION)),

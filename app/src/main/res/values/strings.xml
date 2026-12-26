@@ -318,7 +318,6 @@
     <string name="prayer_asr">العصر</string>
     <string name="prayer_maghrib">المغرب</string>
     <string name="prayer_isha">العشاء</string>
-    <string name="prayer_next_label">الصلاة القادمة</string>
     <string name="prayer_today">مواقيت اليوم</string>
     <string name="prayer_in_hours">بعد %1$s س %2$s د</string>
     <string name="prayer_in_minutes">بعد %1$s د</string>
@@ -723,7 +722,8 @@
     <string name="reminder_start_word_hint">اضغط الكلمة التي يبدأ منها التذكير في الآية الأولى.</string>
     <string name="reminder_end_word_hint">اضغط الكلمة التي ينتهي عندها التذكير في الآية الأخيرة.</string>
     <string name="favourites_empty_in">لا مفضلات في %1$s بعد.</string>
-    <string name="home_unfinished">لم تكتمل بعد (%1$s)</string>
+    <string name="home_unfinished">لم تكتمل بعد</string>
+    <string name="home_later">لاحقًا اليوم</string>
     <string name="period_day">اليوم</string>
     <string name="period_week">الأسبوع</string>
     <string name="period_month">الشهر</string>
@@ -753,7 +753,6 @@
     <string name="calendar_previous_year">السنة السابقة</string>
     <string name="calendar_next_year">السنة التالية</string>
     <string name="action_edit_short">تعديل</string>
-    <string name="qibla_close">إغلاق البوصلة</string>
     <string name="qibla_distance">%1$s كم إلى مكة المكرمة</string>
     <string name="qibla_makkah">مكة</string>
     <string name="qibla_accuracy">الدقة ±%1$s°</string>
@@ -976,12 +975,9 @@
     <string name="events_this_month">مناسبات الشهر</string>
     <string name="events_none_month">لا مناسبات في هذا الشهر.</string>
     <string name="events_past">مضى</string>
-    <string name="events_expected">متوقع</string>
     <string name="events_expected_note">تاريخ متوقع: يتحدد برؤية هلال الشهر، وقد يتقدم أو يتأخر يومًا.</string>
     <string name="sacred_month">من الأشهر الحرم</string>
     <string name="legend_occasion">مناسبة</string>
-    <string name="legend_optional">يحتفل بها بعضهم</string>
-    <string name="legend_expected">تاريخ متوقع</string>
     <string name="adhkar_title">الأذكار والأدعية</string>
     <string name="adhkar_search">ابحث عن مناسبة أو ذكر</string>
     <string name="adhkar_credit">من كتاب «حصن المسلم» للشيخ سعيد بن علي بن وهف القحطاني رحمه الله.</string>
@@ -1170,7 +1166,6 @@
     <string name="third_last">في الثلث الأخير</string>
     <string name="third_prayed">صُلّيت</string>
     <string name="third_not_yet">لم تُصلَّ بعد</string>
-    <string name="prayer_now_until">حتى %1$s</string>
     <string name="early_today">تبكيرك اليوم</string>
     <string name="events_none_soon">لا مناسبات قريبة</string>
     <string name="progress_details_title">تقدّمك</string>

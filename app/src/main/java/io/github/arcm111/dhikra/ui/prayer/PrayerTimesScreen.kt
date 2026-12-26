@@ -1,12 +1,24 @@
 package io.github.arcm111.dhikra.ui.prayer
 
+import io.github.arcm111.dhikra.ui.components.BarIcons
+import io.github.arcm111.dhikra.ui.components.LightStatusBarIcons
+import io.github.arcm111.dhikra.ui.components.headerAppBarColors
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.WindowInsets
+import io.github.arcm111.dhikra.data.appPrayerTimes
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.MutableState
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.animateContentSize
 import io.github.arcm111.dhikra.ui.components.PageHeader
-import io.github.arcm111.dhikra.ui.components.dhikraFieldColors
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.foundation.clickable
 import io.github.arcm111.dhikra.data.ReminderSound
@@ -19,7 +31,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.RadioButton
 import androidx.compose.ui.semantics.contentDescription
-import io.github.arcm111.dhikra.data.ArabicText
 import io.github.arcm111.dhikra.data.AsrMadhab
 import io.github.arcm111.dhikra.data.PrayerDefaults
 import io.github.arcm111.dhikra.data.PrayerMethod
@@ -49,7 +60,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -66,10 +76,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -77,12 +85,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -110,52 +116,70 @@ import io.github.arcm111.dhikra.data.PrayerCity
 import io.github.arcm111.dhikra.data.PrayerTimesSource
 import io.github.arcm111.dhikra.data.PrayerTimetable
 import io.github.arcm111.dhikra.data.UpcomingPrayer
-import io.github.arcm111.dhikra.ui.components.DhikraHeader
 import io.github.arcm111.dhikra.ui.components.PrayerIcon
-import io.github.arcm111.dhikra.ui.components.headerAppBarColors
 import io.github.arcm111.dhikra.ui.components.starLattice
 import io.github.arcm111.dhikra.ui.formatClock
-import io.github.arcm111.dhikra.ui.theme.MustardLight
 import io.github.arcm111.dhikra.ui.theme.LocalDhikraPalette
 import io.github.arcm111.dhikra.ui.uiDigits
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.filled.Notifications
 import io.github.arcm111.dhikra.ui.components.BellOffIcon
 
+/** Why the city list is open: to change the user's own city, or to add one to look at. */
+private const val PICK_HOME = "home"
+private const val PICK_ADD = "add"
+
 /**
- * Prayer times, opened from the main menu: the next prayer and the countdown to it (its gear opens
- * the alerts and the calculation settings), then the day's six times, each prayer with a bell
- * saying whether its alert is set, in the city the user picked. The city is chosen from a list (no location
- * permission); until one is chosen the screen asks for it.
+ * The cities whose times the prayer tab shows: the user's own first ([homeId]), then the others kept
+ * to look at. The header's card has a page for each ([pager]); the page under it follows the one shown.
  */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun PrayerTimesScreen(
-    timetable: PrayerTimetable?,
-    source: PrayerTimesSource,
-    onSelectCity: (String) -> Unit,
-    onBack: () -> Unit,
-    alerts: Map<Prayer, PrayerAlert> = emptyMap(),
-    onAlertChange: (Prayer, PrayerAlert) -> Unit = { _, _ -> },
-    settings: PrayerSettings = PrayerSettings(),
-    onSettingsChange: (PrayerSettings) -> Unit = {},
-    /** The reminder before a prayer's time ends while its sections are unfinished, and its sound. */
-    prayerEndReminder: Boolean = true,
-    onPrayerEndReminder: (Boolean) -> Unit = {},
-    prayerEndSound: ReminderSound = ReminderSound.Default,
-    onPrayerEndSound: (ReminderSound) -> Unit = {},
-    /** Open with the next prayer's card already turned into the qibla compass (from the guide). */
-    startWithCompass: Boolean = false,
+@Stable
+internal class CitiesState(
+    val ids: List<String>,
+    val homeId: String?,
+    val pager: PagerState,
+    private val timetables: Map<String, PrayerTimetable>,
+    private val picking: MutableState<String?>,
+    val show: (String) -> Unit,
+    val add: (String) -> Unit,
+    val remove: (String) -> Unit,
 ) {
-    // The card turned into the qibla compass: then it takes the page, its margins even all round.
-    var compass by rememberSaveable { mutableStateOf(startWithCompass) }
-    // The city list open: to change the user's own city, or to add one to look at.
-    var picking by rememberSaveable { mutableStateOf<String?>(null) }
-    // The settings — the alerts and how the times are calculated — open from the gear.
-    var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    fun timetableOf(id: String): PrayerTimetable? = timetables[id]
+
+    val shownId: String? get() = ids.getOrNull(pager.currentPage) ?: homeId
+    val shown: PrayerTimetable? get() = shownId?.let(::timetableOf)
+    val homeShown: Boolean get() = shownId == homeId
+
+    fun pickHome() { picking.value = PICK_HOME }
+    fun pickAnother() { picking.value = PICK_ADD }
+
+    /** The city list, while it is open. */
+    @Composable
+    fun Picker(onSelectHome: (String) -> Unit) {
+        val why = picking.value ?: return
+        val context = LocalContext.current
+        CityPickerSheet(
+            source = remember { appPrayerTimes(context) },
+            selectedId = if (why == PICK_HOME) homeId else null,
+            onSelect = { city ->
+                if (why == PICK_HOME) {
+                    onSelectHome(city.id)
+                    show(city.id)
+                } else {
+                    add(city.id)
+                }
+                picking.value = null
+            },
+            onDismiss = { picking.value = null },
+        )
+    }
+}
+
+/** [CitiesState], with the user's own city's times ([home]); the others' are calculated here, each for its own day. */
+@Composable
+internal fun rememberCities(home: PrayerTimetable?, settings: PrayerSettings): CitiesState {
     val context = LocalContext.current
-    // The cities kept to look at, the user's own among them: on the card, theirs first.
-    val homeId = timetable?.city?.id
+    val homeId = home?.city?.id
     var saved by remember { mutableStateOf(PrayerCities.load(context)) }
     LaunchedEffect(homeId) {
         if (homeId != null && homeId !in saved) {
@@ -163,146 +187,46 @@ fun PrayerTimesScreen(
             PrayerCities.save(context, saved)
         }
     }
-    val cityIds = remember(saved, homeId) { listOfNotNull(homeId) + saved.filter { it != homeId } }
-    // The other cities' times: calculated on the phone as the user's own are, each for its own day.
-    val others by produceState(emptyMap<String, PrayerTimetable>(), cityIds, settings, source) {
+    val ids = remember(saved, homeId) { listOfNotNull(homeId) + saved.filter { it != homeId } }
+    val others by produceState(emptyMap<String, PrayerTimetable>(), ids, settings) {
         value = withContext(Dispatchers.IO) {
-            cityIds.filter { it != homeId }.mapNotNull { id ->
+            val source = appPrayerTimes(context)
+            ids.filter { it != homeId }.mapNotNull { id ->
                 source.city(id)?.let { city -> source.timetable(id, todayIn(city.timeZone)) }?.let { id to it }
             }.toMap()
         }
     }
-    fun timetableOf(id: String): PrayerTimetable? = if (id == homeId) timetable else others[id]
-    val pager = androidx.compose.foundation.pager.rememberPagerState { cityIds.size }
-    // A city added: shown at once; the user's own changed: back to it (first).
+    val pager = rememberPagerState { ids.size }
+    val picking = rememberSaveable { mutableStateOf<String?>(null) }
+    // A city to go to: waited for until it is among them (the user's own changes a moment later).
     var showNext by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(cityIds, showNext) {
-        // (Waited for until it is among them: the user's own city changes a moment later.)
-        val at = showNext?.let { cityIds.indexOf(it) }?.takeIf { it >= 0 } ?: return@LaunchedEffect
+    LaunchedEffect(ids, showNext) {
+        val at = showNext?.let { ids.indexOf(it) }?.takeIf { it >= 0 } ?: return@LaunchedEffect
         pager.animateScrollToPage(at)
         showNext = null
     }
-    val shown = cityIds.getOrNull(pager.currentPage)?.let(::timetableOf) ?: timetable
-    val isOther = shown != null && shown.city.id != homeId
-    val nowMinutes = rememberMinuteOfDay(shown?.city?.timeZone)
-    Scaffold(
-        topBar = {
-            PageHeader(
-                title = stringResource(R.string.prayer_times),
-                onBack = onBack,
-                actions = {
-                    if (timetable != null) {
-                        IconButton(onClick = { settingsOpen = true }) {
-                            Icon(Icons.Outlined.Settings, stringResource(R.string.prayer_settings))
-                        }
-                    }
-                },
-            )
-        },
-        containerColor = MaterialTheme.colorScheme.background,
-    ) { padding ->
-        val card: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { minHeight ->
-            if (timetable != null) {
-                NextPrayerCard(
-                    pager = pager,
-                    cityIds = cityIds,
-                    homeId = timetable.city.id,
-                    timetableOf = ::timetableOf,
-                    compassCity = timetable,
-                    onAdd = { picking = PICK_ADD },
-                    onRemove = { id ->
-                        saved = saved - id
-                        PrayerCities.save(context, saved)
-                    },
-                    compass = compass,
-                    onCompass = { compass = it },
-                    minHeight = minHeight,
-                    startWithCompass = startWithCompass,
-                )
-            }
-        }
-        if (timetable == null || shown == null) {
-            NoCity(onPick = { picking = PICK_HOME }, modifier = Modifier.padding(padding))
-        } else if (compass) {
-            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-                val room = maxHeight - 32.dp
-                Column(
-                    Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) { card(room) }
-            }
-        } else {
-            val layoutDirection = LocalLayoutDirection.current
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().consumeWindowInsets(padding),
-                contentPadding = PaddingValues(
-                    start = padding.calculateStartPadding(layoutDirection) + 16.dp,
-                    end = padding.calculateEndPadding(layoutDirection) + 16.dp,
-                    top = padding.calculateTopPadding() + 16.dp,
-                    bottom = padding.calculateBottomPadding() + 24.dp,
-                ),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                item { card(0.dp) }
-                item {
-                    Text(
-                        text = stringResource(R.string.prayer_today),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .widthIn(max = MaxWidth)
-                            .fillMaxWidth()
-                            .padding(start = 8.dp, top = 24.dp, bottom = 8.dp)
-                            .semantics { heading() },
-                    )
-                }
-                // The city on the card's: another's without bells, the alerts follow the user's own.
-                item { DayTimes(shown, shown.next(nowMinutes), nowMinutes, if (isOther) emptyMap() else alerts) }
-            }
-        }
-    }
-
-    if (settingsOpen && timetable != null) {
-        PrayerSettingsSheet(
-            countryCode = timetable.city.countryCode,
-            alerts = alerts,
-            onAlertChange = onAlertChange,
-            settings = settings,
-            onSettingsChange = onSettingsChange,
-            onDismiss = { settingsOpen = false },
-            city = timetable.city.shownName + stringResource(R.string.list_separator) + timetable.city.shownCountry,
-            onChangeCity = {
-                settingsOpen = false
-                picking = PICK_HOME
-            },
-            prayerEnd = prayerEndReminder,
-            onPrayerEnd = onPrayerEndReminder,
-            prayerEndSound = prayerEndSound,
-            onPrayerEndSound = onPrayerEndSound,
-        )
-    }
-    picking?.let { why ->
-        CityPickerSheet(
-            source = source,
-            selectedId = if (why == PICK_HOME) timetable?.city?.id else null,
-            onSelect = { city ->
-                if (why == PICK_HOME) {
-                    onSelectCity(city.id)
-                } else if (city.id !in saved) {
-                    saved = saved + city.id
+    return remember(ids, homeId, home, others, pager) {
+        CitiesState(
+            ids = ids,
+            homeId = homeId,
+            pager = pager,
+            timetables = if (home != null) others + (home.city.id to home) else others,
+            picking = picking,
+            show = { showNext = it },
+            add = { id ->
+                if (id !in saved) {
+                    saved = saved + id
                     PrayerCities.save(context, saved)
                 }
-                showNext = city.id
-                picking = null
+                showNext = id
             },
-            onDismiss = { picking = null },
+            remove = { id ->
+                saved = saved - id
+                PrayerCities.save(context, saved)
+            },
         )
     }
 }
-
-/** Why the city list is open: to change the user's own city, or to add one to look at. */
-private const val PICK_HOME = "home"
-private const val PICK_ADD = "add"
 
 /** Today's date ("yyyy-MM-dd") where it is now in [timeZone] (the phone's when null). */
 private fun todayIn(timeZone: String?): String =
@@ -327,188 +251,138 @@ private object PrayerCities {
 private val MaxWidth = 560.dp
 
 /**
- * The next prayer, large, on the brand's dark green, a page for each city kept ([cityIds], the
- * user's own first — [homeId]), swiped sideways, dots at the bottom saying where it is among them.
- * In its corner, on the user's own city's page, + adds one; on another's, the bin removes it. The
- * user's own city is marked with the location mark, the others with a globe (theirs is changed in
- * the settings). The Kaaba in its other corner turns it into the qibla compass (of the user's own
- * city), and back, or with the back button.
+ * The prayer tab's title over the city its times are for (the user's own with the location mark,
+ * another with a globe). Tapped: the cities kept, to see or remove one, to add another, and to
+ * change the user's own.
  */
 @Composable
-private fun NextPrayerCard(
-    pager: androidx.compose.foundation.pager.PagerState,
-    cityIds: List<String>,
-    homeId: String,
-    timetableOf: (String) -> PrayerTimetable?,
-    /** The user's own city's, for the qibla (where they are, whichever city is shown). */
-    compassCity: PrayerTimetable,
-    onAdd: () -> Unit,
-    onRemove: (String) -> Unit,
-    /** Turned into the qibla compass, and turning it. */
-    compass: Boolean,
-    onCompass: (Boolean) -> Unit,
-    /** How tall it is at least (the compass's: the page's height). */
-    minHeight: androidx.compose.ui.unit.Dp = 0.dp,
-    startWithCompass: Boolean = false,
-) {
-    val palette = LocalDhikraPalette.current
-    val latitude = compassCity.city.latitude
-    val longitude = compassCity.city.longitude
-    // Opened for the compass (from the guide): back leaves the screen, not just the compass.
-    androidx.activity.compose.BackHandler(enabled = compass && !startWithCompass) { onCompass(false) }
-    Surface(
-        shape = MaterialTheme.shapes.extraLarge,
-        color = Color.Transparent,
-        shadowElevation = 4.dp,
-        modifier = Modifier.widthIn(max = MaxWidth).fillMaxWidth().heightIn(min = minHeight),
-    ) {
-      Box(
-          Modifier
-              .heightIn(min = minHeight)
-              .background(Brush.linearGradient(listOf(palette.headerStart, palette.headerEnd)))
-              .starLattice(Color.White.copy(alpha = 0.05f))
-              .animateContentSize(),
-      ) {
-        androidx.compose.animation.AnimatedContent(
-            targetState = compass && latitude != null && longitude != null,
-            transitionSpec = {
-                (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(250)) togetherWith
-                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150)))
-                    .using(androidx.compose.animation.SizeTransform(clip = false))
-            },
-            label = "qiblaFlip",
-        ) { showCompass ->
-          if (showCompass) {
-            io.github.arcm111.dhikra.ui.qibla.QiblaCompass(
-                latitude = latitude!!,
-                longitude = longitude!!,
-                timeZone = compassCity.city.timeZone,
-                countryCode = compassCity.city.countryCode,
-                // As tall as the card: its parts spread down it.
-                modifier = Modifier
-                    .padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 18.dp)
-                    .heightIn(min = (minHeight - 40.dp).coerceAtLeast(0.dp)),
+internal fun PrayerTabTitle(cities: CitiesState) {
+    var menu by remember { mutableStateOf(false) }
+    val soft = Color.White.copy(alpha = 0.8f)
+    val city = cities.shown?.city
+    Box {
+        Column(
+            Modifier
+                .clip(MaterialTheme.shapes.small)
+                .clickable(onClickLabel = stringResource(R.string.prayer_change_city)) { if (cities.homeId == null) cities.pickHome() else menu = true },
+        ) {
+            Text(stringResource(R.string.prayer_times), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(cityIcon(cities.homeShown), null, tint = soft, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    city?.shownName ?: stringResource(R.string.prayer_choose_city),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = soft,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Icon(Icons.Filled.ArrowDropDown, null, tint = soft, modifier = Modifier.size(18.dp))
+            }
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            if (cities.ids.size > 1) {
+                cities.ids.forEach { id ->
+                    val shown = id == cities.shownId
+                    DropdownMenuItem(
+                        text = { Text(cities.timetableOf(id)?.city?.shownName.orEmpty(), fontWeight = if (shown) FontWeight.SemiBold else null) },
+                        leadingIcon = { Icon(cityIcon(id == cities.homeId), null) },
+                        trailingIcon = if (id == cities.homeId) null else ({
+                            IconButton(onClick = { menu = false; cities.remove(id) }) { Icon(Icons.Outlined.Delete, stringResource(R.string.prayer_city_remove)) }
+                        }),
+                        onClick = { menu = false; cities.show(id) },
+                    )
+                }
+                HorizontalDivider()
+            }
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.prayer_city_add)) },
+                leadingIcon = { Icon(Icons.Filled.Add, null) },
+                onClick = { menu = false; cities.pickAnother() },
             )
-          } else {
-            Column(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                androidx.compose.foundation.pager.HorizontalPager(
-                    state = pager,
-                    key = { cityIds.getOrElse(it) { it } },
-                    verticalAlignment = Alignment.Top,
-                    modifier = Modifier.fillMaxWidth(),
-                ) { page ->
-                    val id = cityIds.getOrNull(page) ?: return@HorizontalPager
-                    val timetable = timetableOf(id)
-                    if (timetable == null) {
-                        Box(Modifier.fillMaxWidth().height(190.dp), contentAlignment = Alignment.Center) {
-                            androidx.compose.material3.CircularProgressIndicator(color = MustardLight)
-                        }
-                    } else {
-                        CityPage(timetable = timetable, home = id == homeId)
-                    }
-                }
-                // Where it is among the cities: a dot each, the one shown lit.
-                if (cityIds.size > 1) {
-                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        repeat(cityIds.size) { i ->
-                            val on = i == pager.currentPage
-                            Box(
-                                Modifier
-                                    .size(if (on) 7.dp else 6.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = if (on) 0.95f else 0.35f)),
-                            )
-                        }
-                    }
-                }
-            }
-          }
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.prayer_change_city)) },
+                leadingIcon = { Icon(Icons.Outlined.LocationOn, null) },
+                onClick = { menu = false; cities.pickHome() },
+            )
         }
-        if (!compass) {
-            // On the user's own city's page, another city to keep; on another's, to remove it.
-            val shownId = cityIds.getOrNull(pager.currentPage)
-            if (shownId == null || shownId == homeId) {
-                IconButton(onClick = onAdd, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)) {
-                    Icon(Icons.Filled.Add, stringResource(R.string.prayer_city_add), tint = Color.White.copy(alpha = 0.9f))
-                }
-            } else {
-                IconButton(onClick = { onRemove(shownId) }, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)) {
-                    Icon(Icons.Outlined.Delete, stringResource(R.string.prayer_city_remove), tint = Color.White.copy(alpha = 0.9f))
-                }
-            }
-        }
-        // The qibla: the compass turns the card into the compass, ✕ turns it back.
-        if (latitude != null && longitude != null) {
-            IconButton(onClick = { onCompass(!compass) }, modifier = Modifier.align(Alignment.TopStart).padding(6.dp)) {
-                if (compass) {
-                    Icon(Icons.Filled.Close, stringResource(R.string.qibla_close), tint = Color.White.copy(alpha = 0.9f))
-                } else {
-                    Icon(io.github.arcm111.dhikra.ui.components.CompassIcon, stringResource(R.string.qibla_title), tint = Color.White.copy(alpha = 0.9f))
-                }
-            }
-        }
-      }
     }
 }
 
-/**
- * One city's page on the green card: its next prayer and time (by its own clock), and its name —
- * the user's own ([home]) with the location mark, another with a globe.
- */
+private fun cityIcon(home: Boolean) = if (home) Icons.Outlined.LocationOn else io.github.arcm111.dhikra.ui.components.GlobeIcon
+
+/** The qibla compass, the whole screen in the app's dark green, for the user's own city; until there is one, it asks for it. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CityPage(timetable: PrayerTimetable, home: Boolean) {
-    val nowMinutes = rememberMinuteOfDay(timetable.city.timeZone)
-    val next = timetable.next(nowMinutes)
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = stringResource(R.string.prayer_next_label),
-            style = MaterialTheme.typography.labelLarge,
-            color = Color.White.copy(alpha = 0.75f),
-        )
-        Spacer(Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(next.prayer.icon, null, tint = MustardLight, modifier = Modifier.size(30.dp))
-            Spacer(Modifier.width(10.dp))
-            Text(
-                text = stringResource(next.prayer.label),
-                style = MaterialTheme.typography.headlineMedium,
-                color = Color.White,
-            )
+fun QiblaScreen(city: PrayerCity?, source: PrayerTimesSource, onSelectCity: (String) -> Unit, onBack: () -> Unit) {
+    val latitude = city?.latitude
+    val longitude = city?.longitude
+    if (latitude == null || longitude == null) {
+        var picking by rememberSaveable { mutableStateOf(false) }
+        Scaffold(
+            topBar = { PageHeader(title = stringResource(R.string.qibla_title), onBack = onBack) },
+            containerColor = MaterialTheme.colorScheme.background,
+        ) { padding -> NoCity(onPick = { picking = true }, modifier = Modifier.padding(padding)) }
+        if (picking) {
+            CityPickerSheet(source = source, selectedId = city?.id, onSelect = { onSelectCity(it.id); picking = false }, onDismiss = { picking = false })
         }
-        Text(
-            text = formatClock(next.atMinutes),
-            style = MaterialTheme.typography.displaySmall,
-            fontWeight = FontWeight.SemiBold,
-            color = Color.White,
+        return
+    }
+    val palette = LocalDhikraPalette.current
+    // Light icons on both system bars, over the green.
+    LightStatusBarIcons()
+    BarIcons.Ask(BarIcons.navigation, dark = false)
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(palette.headerStart, palette.headerEnd)))
+            .starLattice(Color.White.copy(alpha = 0.05f))
+            .safeDrawingPadding(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        TopAppBar(
+            title = {
+                Text(
+                    stringResource(R.string.qibla_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
+                    modifier = Modifier.semantics { heading() },
+                )
+            },
+            navigationIcon = {
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), tint = Color.White) }
+            },
+            windowInsets = WindowInsets(0, 0, 0, 0),
+            colors = headerAppBarColors(),
         )
-        Spacer(Modifier.height(10.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                if (home) Icons.Outlined.LocationOn else io.github.arcm111.dhikra.ui.components.GlobeIcon,
-                null,
-                tint = MustardLight,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                text = timetable.city.shownName + stringResource(R.string.list_separator) + timetable.city.shownCountry,
-                style = MaterialTheme.typography.labelLarge,
-                color = Color.White.copy(alpha = 0.9f),
-                textAlign = TextAlign.Center,
-            )
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).widthIn(max = MaxWidth)) {
+            val room = maxHeight
+            Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                io.github.arcm111.dhikra.ui.qibla.QiblaCompass(
+                    latitude = latitude,
+                    longitude = longitude,
+                    timeZone = city.timeZone,
+                    countryCode = city.countryCode,
+                    // As tall as the room under the title: its parts spread down it.
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).heightIn(min = (room - 24.dp).coerceAtLeast(0.dp)),
+                )
+            }
         }
     }
 }
 
 /** The day's six times in one card; the next prayer is highlighted and those passed are dimmed. */
 @Composable
-private fun DayTimes(timetable: PrayerTimetable, next: UpcomingPrayer, nowMinutes: Int, alerts: Map<Prayer, PrayerAlert>) {
+internal fun DayTimes(timetable: PrayerTimetable, next: UpcomingPrayer, nowMinutes: Int, alerts: Map<Prayer, PrayerAlert>) {
     val scheme = MaterialTheme.colorScheme
     val palette = LocalDhikraPalette.current
     Surface(
         shape = MaterialTheme.shapes.large,
         color = scheme.surfaceContainerLowest,
-        modifier = Modifier.widthIn(max = MaxWidth).fillMaxWidth(),
+        border = BorderStroke(1.dp, scheme.primary.copy(alpha = 0.22f)),
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(6.dp)) {
             Prayer.entries.forEachIndexed { index, prayer ->
@@ -525,7 +399,7 @@ private fun DayTimes(timetable: PrayerTimetable, next: UpcomingPrayer, nowMinute
                         .fillMaxWidth()
                         .clip(MaterialTheme.shapes.medium)
                         .background(if (isNext) scheme.primaryContainer else Color.Transparent)
-                        .padding(horizontal = 12.dp, vertical = 14.dp),
+                        .padding(horizontal = 10.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
@@ -707,43 +581,55 @@ private fun PrayerAlertsCard(alerts: Map<Prayer, PrayerAlert>, onChange: (Prayer
 }
 
 /**
- * The prayer times' settings, from the gear: the five prayers' alerts, the reminder before a
- * prayer's time ends, then how the times are calculated.
+ * The prayer times' settings, a page of its own (from the prayer tab's gear, and the app's
+ * settings): the user's city, the five prayers' alerts, the reminder before a prayer's time ends,
+ * then how the times are calculated.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PrayerSettingsSheet(
-    countryCode: String,
+fun PrayerSettingsScreen(
+    /** The user's own city, which the times, the alerts and the day follow; null until one is chosen. */
+    city: PrayerCity?,
+    source: PrayerTimesSource,
+    onSelectCity: (String) -> Unit,
+    onBack: () -> Unit,
     alerts: Map<Prayer, PrayerAlert>,
     onAlertChange: (Prayer, PrayerAlert) -> Unit,
     settings: PrayerSettings,
     onSettingsChange: (PrayerSettings) -> Unit,
-    onDismiss: () -> Unit,
-    /** The user's own city (its name), which the times, the alerts and the day follow; changed here only. */
-    city: String,
-    onChangeCity: () -> Unit,
+    /** The reminder before a prayer's time ends while its sections are unfinished, and its sound. */
     prayerEnd: Boolean,
     onPrayerEnd: (Boolean) -> Unit,
     prayerEndSound: ReminderSound,
     onPrayerEndSound: (ReminderSound) -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    var picking by rememberSaveable { mutableStateOf(false) }
+    if (picking) {
+        CityPickerSheet(source = source, selectedId = city?.id, onSelect = { onSelectCity(it.id); picking = false }, onDismiss = { picking = false })
+    }
+    Scaffold(
+        topBar = { PageHeader(title = stringResource(R.string.prayer_settings), onBack = onBack) },
+        containerColor = MaterialTheme.colorScheme.background,
+    ) { padding ->
+        if (city == null) {
+            NoCity(onPick = { picking = true }, modifier = Modifier.padding(padding))
+            return@Scaffold
+        }
+        val direction = LocalLayoutDirection.current
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
+            modifier = Modifier.fillMaxSize().consumeWindowInsets(padding),
+            contentPadding = PaddingValues(
+                start = padding.calculateStartPadding(direction) + 16.dp,
+                end = padding.calculateEndPadding(direction) + 16.dp,
+                top = padding.calculateTopPadding(),
+                bottom = padding.calculateBottomPadding() + 32.dp,
+            ),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            item {
-                Text(
-                    text = stringResource(R.string.prayer_settings),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.widthIn(max = MaxWidth).fillMaxWidth().padding(start = 8.dp, bottom = 4.dp).semantics { heading() },
-                )
-            }
-            item { SheetHeading(stringResource(R.string.prayer_city_setting), stringResource(R.string.prayer_city_setting_note)) }
+            item { SettingsHeading(stringResource(R.string.prayer_city_setting), stringResource(R.string.prayer_city_setting_note)) }
             item {
                 val scheme = MaterialTheme.colorScheme
                 Surface(
-                    onClick = onChangeCity,
+                    onClick = { picking = true },
                     shape = MaterialTheme.shapes.large,
                     color = scheme.surfaceContainerLowest,
                     modifier = Modifier.widthIn(max = MaxWidth).fillMaxWidth(),
@@ -751,17 +637,21 @@ private fun PrayerSettingsSheet(
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Outlined.LocationOn, null, tint = scheme.primary)
                         Spacer(Modifier.width(10.dp))
-                        Text(city, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                        Text(
+                            city.shownName + stringResource(R.string.list_separator) + city.shownCountry,
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.weight(1f),
+                        )
                         Text(stringResource(R.string.prayer_change_city), style = MaterialTheme.typography.labelLarge, color = scheme.primary)
                     }
                 }
             }
-            item { SheetHeading(stringResource(R.string.prayer_alerts), stringResource(R.string.prayer_alerts_note)) }
+            item { SettingsHeading(stringResource(R.string.prayer_alerts), stringResource(R.string.prayer_alerts_note)) }
             item { PrayerAlertsCard(alerts, onAlertChange) }
-            item { SheetHeading(stringResource(R.string.prayer_end_setting), stringResource(R.string.prayer_end_setting_hint)) }
+            item { SettingsHeading(stringResource(R.string.prayer_end_setting), stringResource(R.string.prayer_end_setting_hint)) }
             item { PrayerEndCard(prayerEnd, onPrayerEnd, prayerEndSound, onPrayerEndSound) }
-            item { SheetHeading(stringResource(R.string.prayer_calculation), stringResource(R.string.prayer_calculation_note)) }
-            item { CalculationCard(countryCode, settings, onSettingsChange) }
+            item { SettingsHeading(stringResource(R.string.prayer_calculation), stringResource(R.string.prayer_calculation_note)) }
+            item { CalculationCard(city.countryCode, settings, onSettingsChange) }
         }
     }
 }
@@ -818,9 +708,9 @@ private fun PrayerEndCard(enabled: Boolean, onEnabled: (Boolean) -> Unit, sound:
     }
 }
 
-/** A part of the settings sheet: its title, and a line on what it does. */
+/** A part of the settings: its title, and a line on what it does. */
 @Composable
-private fun SheetHeading(title: String, note: String) {
+private fun SettingsHeading(title: String, note: String) {
     Column(Modifier.widthIn(max = MaxWidth).fillMaxWidth().padding(start = 8.dp, top = 20.dp, bottom = 8.dp)) {
         Text(
             text = title,

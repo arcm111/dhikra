@@ -299,8 +299,8 @@ fun SettingsScreen(
     onShareReminders: () -> Unit = {},
     /** How many texts the random reminders have (the library's reminders). */
     reminderCount: Int = 0,
-    /** Opens the prayer times (the city, how they are calculated, their alerts). */
-    onOpenPrayerTimes: () -> Unit = {},
+    /** Opens the prayer times' settings (the city, how they are calculated, their alerts). */
+    onOpenPrayerSettings: () -> Unit = {},
 ) {
     var choosingOverlayFade by rememberSaveable { mutableStateOf(false) }
     if (choosingOverlayFade) {
@@ -454,7 +454,7 @@ fun SettingsScreen(
                 }
                 // The prayer times have their own screen (the city, the alerts, the calculation).
                 SettingsPage.Prayer -> item(key = "prayer") {
-                    CategoryCard(SettingsPage.Prayer, stringResource(R.string.settings_prayer_summary), onClick = onOpenPrayerTimes)
+                    CategoryCard(SettingsPage.Prayer, stringResource(R.string.settings_prayer_summary), onClick = onOpenPrayerSettings)
                 }
             }
             }

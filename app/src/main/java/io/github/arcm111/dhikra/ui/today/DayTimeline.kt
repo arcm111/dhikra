@@ -227,3 +227,27 @@ fun nowAndNext(sections: List<ProgramSection>, periodStart: Int, periodEnd: Int,
     val soonest = ahead.minOfOrNull { it.second }
     return NowAndNext(now = current, next = ahead.filter { it.second == soonest }.map { it.first })
 }
+
+/** The day's sections not done yet, besides those of «الآن», see [stillToDo]. */
+data class StillToDo(val unfinished: List<ProgramSection>, val later: List<ProgramSection>)
+
+/**
+ * The sections with a step left to do ([open] tells), without those due now ([due], ids), in the
+ * day's order. [StillToDo.unfinished]: the ones whose time has passed, then the ones with no time
+ * (theirs is the whole day). [StillToDo.later]: the ones whose time is still to come today.
+ */
+fun DayTimeline.stillToDo(due: Set<String>, open: (ProgramSection) -> Boolean): StillToDo {
+    val unfinished = mutableListOf<ProgramSection>()
+    val later = mutableListOf<ProgramSection>()
+    periods.forEach { period ->
+        var started = period.passed || period.current
+        period.entries.forEach { entry ->
+            when (entry) {
+                is PeriodEntry.Now -> started = false
+                is PeriodEntry.Section -> (if (started) unfinished else later) += entry.section
+            }
+        }
+    }
+    fun left(sections: List<ProgramSection>) = sections.filter { it.id !in due && open(it) }
+    return StillToDo(left(unfinished + untimed), left(later))
+}

@@ -1,5 +1,6 @@
 package io.github.arcm111.dhikra.ui.calendar
 
+import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.border
 import androidx.compose.animation.togetherWith
 import io.github.arcm111.dhikra.data.EventKind
@@ -9,11 +10,7 @@ import io.github.arcm111.dhikra.data.IslamicEvents
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import io.github.arcm111.dhikra.ui.components.PageHeader
-import io.github.arcm111.dhikra.ui.theme.MustardLight
-import io.github.arcm111.dhikra.ui.components.starLattice
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -25,10 +22,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,13 +31,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -54,7 +46,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -71,9 +62,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.arcm111.dhikra.R
 import io.github.arcm111.dhikra.ui.AppLanguage
-import io.github.arcm111.dhikra.ui.components.DhikraHeader
-import io.github.arcm111.dhikra.ui.components.GoldInk
-import io.github.arcm111.dhikra.ui.components.headerAppBarColors
 import io.github.arcm111.dhikra.ui.theme.LocalDhikraPalette
 import io.github.arcm111.dhikra.ui.uiDigits
 import kotlinx.coroutines.launch
@@ -82,42 +70,23 @@ import java.util.Date
 import java.util.TimeZone
 
 /**
- * The calendar: a Hijri month (Umm al-Qura, moved by the user's adjustment) at a time in one fixed
- * card — its name, the year's twelve months as a strip (where the month shown is; the sacred four in
- * gold), the weekdays — whose days alone slide from month to month. The occasions are marked (major
- * ones filled gold, those not all observe dashed, a month not begun yet's with a crescent: expected,
- * by the moon's sighting), recommended fasts as a green dot; under the card, what each mark means
- * and the month's own occasions. The days gone by are faded, and those with prayers missed red
- * ([prayers]). A day tapped says what it holds. The adjustment and the optional occasions from the
- * ⋮ menu.
+ * The calendar, a page of its own: a Hijri month at a time (Umm al-Qura, moved by the user's
+ * adjustment) in one card ([MonthCard]), its days marked with dots — an occasion, a recommended fast,
+ * prayers missed ([prayers]); then the day picked, today at first, and what it holds; then the
+ * month's own occasions. The adjustment and the optional occasions from the ⋮ menu.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CalendarScreen(onBack: () -> Unit, timeZone: String?, prayers: CalendarPrayers = CalendarPrayers()) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val zone = remember(timeZone) { TimeZone.getTimeZone(timeZone ?: TimeZone.getDefault().id) }
-    val pager = rememberPagerState(initialPage = TODAY_PAGE) { PAGES }
     val scope = rememberCoroutineScope()
     var offsetDays by remember { mutableIntStateOf(HijriDate.offsetDays(context)) }
     var showOptional by remember { mutableStateOf(HijriDate.showOptional(context)) }
     var menu by remember { mutableStateOf(false) }
     var adjusting by remember { mutableStateOf(false) }
-    // The day whose occasions are shown: its page and Hijri day.
-    var opened by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-    // The month picker, from the month's title: the page of the month shown when it opened.
-    var picking by rememberSaveable { mutableStateOf<Int?>(null) }
-    picking?.let { page ->
-        MonthPickerDialog(
-            offset = page - TODAY_PAGE,
-            zone = zone,
-            offsetDays = offsetDays,
-            onPick = { offset ->
-                picking = null
-                scope.launch { pager.scrollToPage((TODAY_PAGE + offset).coerceIn(0, PAGES - 1)) }
-            },
-            onDismiss = { picking = null },
-        )
-    }
+    val calendar = rememberCalendarState(timeZone, offsetDays, showOptional)
+    val shown = calendar.pager.currentPage
+    val scroll = rememberScrollState()
     if (adjusting) {
         HijriAdjustDialog(
             days = offsetDays,
@@ -137,8 +106,8 @@ internal fun CalendarScreen(onBack: () -> Unit, timeZone: String?, prayers: Cale
                 title = stringResource(R.string.calendar_title),
                 onBack = onBack,
                 actions = {
-                    if (pager.currentPage != TODAY_PAGE) {
-                        TextButton(onClick = { scope.launch { pager.animateScrollToPage(TODAY_PAGE) } }) {
+                    if (shown != TODAY_PAGE || calendar.picked) {
+                        TextButton(onClick = { scope.launch { calendar.today() } }) {
                             Text(stringResource(R.string.calendar_today))
                         }
                     }
@@ -165,101 +134,40 @@ internal fun CalendarScreen(onBack: () -> Unit, timeZone: String?, prayers: Cale
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
-        // The month shown: the page the pager is on (it turns half way through a swipe).
-        val shown = pager.currentPage
-        val month = remember(shown, zone, offsetDays, showOptional) { hijriMonth(shown - TODAY_PAGE, zone, offsetDays, showOptional) }
+        val month = remember(calendar, shown) { calendar.month(shown) }
+        val selected = calendar.selectedOn(shown)
+        val day = remember(calendar, shown, selected) { calendar.selectedDayOn(shown) }
         Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 16.dp),
+            Modifier.fillMaxSize().padding(padding).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            MonthFrame(
-                month = month,
-                page = shown,
-                onPickMonth = { picking = shown },
-                onStep = { by -> scope.launch { pager.animateScrollToPage((shown + by).coerceIn(0, PAGES - 1)) } },
-                modifier = Modifier.widthIn(max = 560.dp),
-            ) { gridHeight ->
-                HorizontalPager(
-                    state = pager,
-                    modifier = Modifier.fillMaxWidth().height(gridHeight),
-                    beyondViewportPageCount = 1,
-                ) { page ->
-                    val pageMonth = remember(page, zone, offsetDays, showOptional) { hijriMonth(page - TODAY_PAGE, zone, offsetDays, showOptional) }
-                    MonthGrid(pageMonth, prayers, onDay = { day -> opened = page to day.hijri })
-                }
+            val card = Modifier.widthIn(max = 560.dp)
+            MonthCard(calendar, prayers, card)
+            if (day != null) {
+                PlainCard(card) { DayDetails(day, Modifier.padding(16.dp)) }
+                val missed = prayers.missedOn(day.date)
+                if (missed.isNotEmpty()) MissedPrayers(missed, onMadeUp = { prayer, made -> prayers.onMadeUp(day.date, prayer, made) }, modifier = card)
             }
-            Spacer(Modifier.height(12.dp))
-            Legend(Modifier.widthIn(max = 560.dp), missed = prayers.toMakeUp.isNotEmpty())
-            Spacer(Modifier.height(12.dp))
-            MonthOccasions(month, onOpen = { day -> opened = shown to day }, modifier = Modifier.widthIn(max = 560.dp))
+            MonthOccasions(
+                month,
+                onOpen = { hijri ->
+                    calendar.select(shown, hijri)
+                    scope.launch { scroll.animateScrollTo(0) }
+                },
+                modifier = card,
+            )
         }
-    }
-    opened?.let { (page, hijriDay) ->
-        val month = remember(page, zone, offsetDays, showOptional) { hijriMonth(page - TODAY_PAGE, zone, offsetDays, showOptional) }
-        month.days.firstOrNull { it?.hijri == hijriDay }?.let { day -> DaySheet(day, prayers, onDismiss = { opened = null }) }
     }
 }
 
 /** The sacred months (الأشهر الحرم): Muharram, Rajab, Dhu al-Qa'dah and Dhu al-Hijjah. */
 private val SACRED_MONTHS = setOf(1, 7, 11, 12)
 
-/**
- * The month's card, fixed while its days slide: on the header's dark green its name (sliding in the
- * way the month changed, a badge when sacred, tapped to pick another), its Gregorian span and the
- * year's twelve months as a strip (the one shown white, the sacred ones gold; tapped to go to one),
- * between the steps to the month before and after; the weekdays; then the days ([days], given the
- * height they take). A sacred month's card has a gold edge.
- */
+/** The month's name (tapped to pick another) over its Gregorian span, a sacred month said so; sliding in the way the month changed. */
 @Composable
-private fun MonthFrame(
-    month: HijriMonth,
-    page: Int,
-    onPickMonth: () -> Unit,
-    onStep: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-    days: @Composable (androidx.compose.ui.unit.Dp) -> Unit,
-) {
+internal fun MonthTitle(month: HijriMonth, page: Int, onPickMonth: () -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
-    val palette = LocalDhikraPalette.current
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = scheme.surfaceContainerLowest,
-        border = androidx.compose.foundation.BorderStroke(if (month.sacred) 2.dp else 1.5.dp, if (month.sacred) palette.done else scheme.primary.copy(alpha = 0.55f)),
-        shadowElevation = 2.dp,
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Column {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(palette.headerStart, palette.headerEnd)))
-                    .starLattice(Color.White.copy(alpha = 0.05f), spacing = 46.dp, starRadius = 12.dp)
-                    .padding(horizontal = 4.dp, vertical = 10.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { onStep(-1) }) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.calendar_previous), tint = Color.White)
-                    }
-                    MonthTitle(month, page, onPickMonth, Modifier.weight(1f))
-                    IconButton(onClick = { onStep(1) }) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.calendar_next), tint = Color.White)
-                    }
-                }
-                YearStrip(month, onStep, Modifier.padding(horizontal = 16.dp).padding(top = 8.dp))
-            }
-            WeekdayRow(month)
-            // The days: six weeks' room, whatever the month (so nothing moves as they slide).
-            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val cell = (maxWidth - 16.dp) / 7
-                days(cell / CELL_ASPECT * 6 + 8.dp)
-            }
-        }
-    }
-}
-
-/** The month's name (tapped to pick another) over its Gregorian span, sliding in the way the month changed; a sacred month's badge ([compact]: smaller, the badge's star beside the span, so every month takes the same room). */
-@Composable
-internal fun MonthTitle(month: HijriMonth, page: Int, onPickMonth: () -> Unit, modifier: Modifier = Modifier, compact: Boolean = false) {
     androidx.compose.animation.AnimatedContent(
         targetState = page to month,
         transitionSpec = {
@@ -282,51 +190,15 @@ internal fun MonthTitle(month: HijriMonth, page: Int, onPickMonth: () -> Unit, m
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(shownMonth.title, style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge, maxLines = 1, fontWeight = FontWeight.SemiBold, color = MustardLight)
-                Icon(Icons.Filled.ArrowDropDown, null, tint = MustardLight)
+                Text(shownMonth.title, style = MaterialTheme.typography.titleLarge, maxLines = 1, fontWeight = FontWeight.SemiBold, color = scheme.primary)
+                Icon(Icons.Filled.ArrowDropDown, null, tint = scheme.primary)
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (compact && shownMonth.sacred) {
-                    Icon(io.github.arcm111.dhikra.ui.components.StarOrnamentIcon, stringResource(R.string.sacred_month), tint = MustardLight, modifier = Modifier.size(11.dp))
-                    Spacer(Modifier.width(4.dp))
-                }
-                Text(shownMonth.span, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            if (!compact && shownMonth.sacred) {
-                Spacer(Modifier.height(4.dp))
-                Row(
-                    Modifier.clip(androidx.compose.foundation.shape.CircleShape).background(MustardLight.copy(alpha = 0.2f)).padding(horizontal = 10.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(io.github.arcm111.dhikra.ui.components.StarOrnamentIcon, null, tint = MustardLight, modifier = Modifier.size(11.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.sacred_month), style = MaterialTheme.typography.labelSmall, color = MustardLight)
-                }
-            }
-        }
-    }
-}
-
-/** The year's months: where [month] is among them (white), the sacred four gold; tapped to go to one. */
-@Composable
-internal fun YearStrip(month: HijriMonth, onStep: (Int) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        (1..12).forEach { m ->
-            val current = m == month.monthNumber
-            val sacred = m in SACRED_MONTHS
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(if (current) 6.dp else 4.dp)
-                    .clip(androidx.compose.foundation.shape.CircleShape)
-                    .background(
-                        when {
-                            current -> Color.White
-                            sacred -> MustardLight.copy(alpha = 0.75f)
-                            else -> Color.White.copy(alpha = 0.22f)
-                        },
-                    )
-                    .clickable { onStep(m - month.monthNumber) },
+            Text(
+                listOfNotNull(shownMonth.span, if (shownMonth.sacred) stringResource(R.string.sacred_month) else null).joinToString("  ·  "),
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -354,7 +226,7 @@ internal fun WeekdayRow(month: HijriMonth) {
 }
 
 /** A day cell's width to its height. */
-internal const val CELL_ASPECT = 0.9f
+internal const val CELL_ASPECT = 0.82f
 
 /** A month's days, week by week (six weeks' room). */
 @Composable
@@ -375,56 +247,39 @@ internal fun MonthGrid(month: HijriMonth, prayers: CalendarPrayers, onDay: (Cale
     }
 }
 
-/** What the marks mean: an occasion, one not all observe, an expected date, a recommended fast. */
+/** What the dots under the days mean: an occasion, a recommended fast, and prayers [missed] when there are any. */
 @Composable
-private fun Legend(modifier: Modifier = Modifier, missed: Boolean = false) {
+internal fun DotsKey(missed: Boolean, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
-    val palette = LocalDhikraPalette.current
     @Composable
-    fun item(label: String, mark: @Composable () -> Unit) {
+    fun item(label: String, color: Color) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) { mark() }
+            Dot(color, 7.dp)
             Spacer(Modifier.width(6.dp))
             Text(label, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
         }
     }
     androidx.compose.foundation.layout.FlowRow(
-        modifier.fillMaxWidth().padding(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        item(stringResource(R.string.legend_occasion)) {
-            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(4.dp)).background(palette.done.copy(alpha = MAJOR_FILL)).drawBehind {
-                drawRoundRect(palette.done, cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
-            })
-        }
-        if (missed) item(stringResource(R.string.legend_missed)) {
-            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(4.dp)).background(scheme.error.copy(alpha = MISSED_FILL)).border(1.5.dp, scheme.error, RoundedCornerShape(4.dp)))
-        }
-        item(stringResource(R.string.legend_optional)) {
-            Box(Modifier.fillMaxSize().drawBehind {
-                drawRoundRect(
-                    palette.done,
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 2.dp.toPx()))),
-                )
-            })
-        }
-        item(stringResource(R.string.legend_expected)) {
-            Icon(io.github.arcm111.dhikra.ui.components.CrescentIcon, null, tint = palette.doneText, modifier = Modifier.size(14.dp))
-        }
-        item(stringResource(R.string.events_fasting)) {
-            Box(Modifier.size(7.dp).clip(androidx.compose.foundation.shape.CircleShape).background(FastGreen))
-        }
+        item(stringResource(R.string.legend_occasion), LocalDhikraPalette.current.done)
+        item(stringResource(R.string.events_fasting), FastGreen)
+        if (missed) item(stringResource(R.string.legend_missed), scheme.error)
     }
 }
+
+@Composable
+private fun Dot(color: Color, size: androidx.compose.ui.unit.Dp) =
+    Box(Modifier.size(size).clip(androidx.compose.foundation.shape.CircleShape).background(color))
 
 /** An occasion of a month: [event] from Hijri day [from] to [to] (one or several days running). */
 private data class MonthOccasion(val event: IslamicEvent, val from: CalendarDay, val to: CalendarDay)
 
 /**
- * The month's own occasions, in order: each with its day (or days), how far away (or past), and —
- * in a month not begun yet — marked expected, with what that means under them.
+ * The month's own occasions, in order: each with its day (or days) and how far away (or past); in a
+ * month not begun yet, a note under them that their dates are expected.
  */
 @Composable
 private fun MonthOccasions(month: HijriMonth, onOpen: (Int) -> Unit, modifier: Modifier = Modifier) {
@@ -440,12 +295,7 @@ private fun MonthOccasions(month: HijriMonth, onOpen: (Int) -> Unit, modifier: M
         }
         out.sortedBy { it.from.hijri }
     }
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = scheme.surfaceContainerLowest,
-        border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant),
-        modifier = modifier.fillMaxWidth(),
-    ) {
+    PlainCard(modifier) {
         Column(Modifier.padding(vertical = 8.dp)) {
             Text(
                 stringResource(R.string.events_this_month),
@@ -473,7 +323,8 @@ private fun MonthOccasions(month: HijriMonth, onOpen: (Int) -> Unit, modifier: M
                     Box(
                         Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .background(if (o.event.kind == EventKind.MAJOR) palette.done.copy(alpha = if (past) 0.12f else MAJOR_FILL) else Color.Transparent)
+                            .background(palette.done.copy(alpha = if (past) 0.08f else 0.18f))
+                            .widthIn(min = 40.dp)
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -485,16 +336,8 @@ private fun MonthOccasions(month: HijriMonth, onOpen: (Int) -> Unit, modifier: M
                         )
                     }
                     Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(o.event.title), style = MaterialTheme.typography.bodyLarge, color = ink)
-                        if (o.from.expected && !past) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(io.github.arcm111.dhikra.ui.components.CrescentIcon, null, tint = palette.doneText, modifier = Modifier.size(12.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(stringResource(R.string.events_expected), style = MaterialTheme.typography.labelSmall, color = palette.doneText)
-                            }
-                        }
-                    }
+                    Text(stringResource(o.event.title), style = MaterialTheme.typography.bodyLarge, color = ink, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(8.dp))
                     Text(
                         when {
                             o.from.daysAway <= 0 && o.to.daysAway >= 0 -> stringResource(R.string.events_today)
@@ -520,40 +363,18 @@ private fun MonthOccasions(month: HijriMonth, onOpen: (Int) -> Unit, modifier: M
     }
 }
 
-/** How strongly a major occasion's day is tinted gold. */
-private const val MAJOR_FILL = 0.3f
-
-/** How strongly a day with missed prayers is tinted red. */
-private const val MISSED_FILL = 0.14f
-
 /** How faded the days gone by are. */
 private const val PAST_ALPHA = 0.45f
 
-/** A day's occasions: its dates, then each occasion and its note; the fasts under their heading; the prayers missed on it. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun DaySheet(day: CalendarDay, prayers: CalendarPrayers, onDismiss: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val palette = LocalDhikraPalette.current
-    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, containerColor = scheme.surface) {
-        DayDetails(day, Modifier.padding(horizontal = 24.dp).padding(bottom = 16.dp))
-        val missed = prayers.missedOn(day.date)
-        if (missed.isNotEmpty()) {
-            MissedPrayers(missed, onMadeUp = { prayer, made -> prayers.onMadeUp(day.date, prayer, made) }, modifier = Modifier.padding(horizontal = 24.dp))
-        }
-        Spacer(Modifier.height(16.dp))
-    }
-}
-
 /** A day's dates and what it holds: its occasions (an expected date said so) and recommended fasts. */
 @Composable
-internal fun DayDetails(day: CalendarDay, modifier: Modifier = Modifier, dates: Boolean = true) {
+internal fun DayDetails(day: CalendarDay, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     val palette = LocalDhikraPalette.current
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (dates) {
-                Text(day.hijriText, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = scheme.primary)
-                Text(day.gregorianText, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+            Column {
+                Text(day.hijriText, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = scheme.primary)
+                Text(day.gregorianText, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
             }
             val occasions = IslamicEvents.occasions(day.events)
             val fasts = day.events.filter { it.kind == EventKind.FAST }
@@ -723,109 +544,50 @@ internal fun MonthPickerDialog(offset: Int, zone: TimeZone, offsetDays: Int, onP
 }
 
 /**
- * A day: its Hijri date large, its Gregorian date small under it (a Gregorian month's first in
- * gold); today on gold. A major occasion is tinted gold with a gold edge, one not all observe has a
- * dashed gold edge, and a recommended fast a small green dot. A day gone by is faded, and one with
- * [missed] prayers left to make up is red, their number in its corner. Tapped, it says what it holds.
+ * A day: its Hijri date large, its Gregorian date small under it, and a dot for each thing it holds —
+ * an occasion (gold), a recommended fast (green), [missed] prayers left to make up (red). Today is
+ * filled in green, the day [selected] outlined, and the days gone by faded. Tapped, it is shown under the month.
  */
 @Composable
 private fun DayCell(day: CalendarDay, onClick: () -> Unit, selected: Boolean = false, missed: Int = 0) {
     val scheme = MaterialTheme.colorScheme
-    val palette = LocalDhikraPalette.current
     val spoken = if (missed == 0) day.description else day.description + " · " + androidx.compose.ui.res.pluralStringResource(R.plurals.missed_prayers, missed, uiDigits(missed))
-    // Gone by: what is on it faded, but for the red of the prayers left to make up.
     val fade = if (day.daysAway < 0) PAST_ALPHA else 1f
-    val major = day.events.any { it.kind == EventKind.MAJOR }
-    val optional = !major && day.events.any { it.kind == EventKind.OBSERVED_BY_SOME }
-    val fast = day.events.any { it.kind == EventKind.FAST }
-    // An occasion in a month not begun yet: its date expected (the month's moon not sighted yet).
-    val expected = day.expected && (major || optional)
-    val gold = palette.done
-    Box(Modifier.fillMaxSize()) {
-    Column(
+    val shape = RoundedCornerShape(10.dp)
+    val dots = buildList {
+        if (day.events.any { it.kind != EventKind.FAST }) add(LocalDhikraPalette.current.done.copy(alpha = fade))
+        if (day.events.any { it.kind == EventKind.FAST }) add(FastGreen.copy(alpha = fade))
+        if (missed > 0) add(scheme.error)
+    }
+    Box(
         Modifier
             .fillMaxSize()
-            .clip(RoundedCornerShape(10.dp))
-            .then(if (selected) Modifier.border(2.dp, scheme.primary, RoundedCornerShape(10.dp)) else Modifier)
-            .background(
-                when {
-                    day.today -> gold
-                    missed > 0 -> scheme.error.copy(alpha = MISSED_FILL)
-                    major -> gold.copy(alpha = MAJOR_FILL * fade)
-                    optional -> gold.copy(alpha = 0.08f * fade)
-                    else -> Color.Transparent
-                },
-            )
-            .drawBehind {
-                if (day.today && missed == 0) return@drawBehind
-                val radius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx())
-                val inset = 0.75.dp.toPx()
-                if (missed > 0 || major || optional) {
-                    drawRoundRect(
-                        color = if (missed > 0) scheme.error else if (major) gold.copy(alpha = fade) else gold.copy(alpha = 0.8f * fade),
-                        topLeft = Offset(inset, inset),
-                        size = androidx.compose.ui.geometry.Size(size.width - 2 * inset, size.height - 2 * inset),
-                        cornerRadius = radius,
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(
-                            width = 1.5.dp.toPx(),
-                            pathEffect = if (optional && missed == 0) androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())) else null,
-                        ),
-                    )
-                }
-            }
+            .clip(shape)
+            .background(if (day.today) scheme.primary else if (selected) scheme.primary.copy(alpha = 0.10f) else Color.Transparent)
+            .then(if (selected && !day.today) Modifier.border(1.5.dp, scheme.primary, shape) else Modifier)
             .clickable(onClick = onClick)
-            .semantics { contentDescription = spoken },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+            .semantics {
+                contentDescription = spoken
+                this.selected = selected
+            },
+        contentAlignment = Alignment.TopCenter,
     ) {
-        Text(
-            uiDigits(day.hijri),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = if (day.today || major) FontWeight.Bold else FontWeight.Medium,
-            color = when {
-                day.today -> GoldInk
-                missed > 0 -> scheme.error
-                major -> palette.doneText.copy(alpha = fade)
-                else -> scheme.onSurface.copy(alpha = fade)
-            },
-        )
-        Text(
-            uiDigits(day.gregorian),
-            style = MaterialTheme.typography.labelSmall,
-            color = when {
-                day.today -> GoldInk.copy(alpha = 0.8f)
-                missed > 0 -> scheme.error.copy(alpha = 0.8f)
-                day.gregorian == 1 -> palette.doneText.copy(alpha = fade)
-                else -> scheme.onSurfaceVariant.copy(alpha = fade)
-            },
-        )
-        // A recommended fast: a small green dot (its room kept, so the numbers do not move).
-        Box(
-            Modifier
-                .padding(top = 2.dp)
-                .size(5.dp)
-                .clip(androidx.compose.foundation.shape.CircleShape)
-                .background(if (fast) (if (day.today) GoldInk else FastGreen.copy(alpha = fade)) else Color.Transparent),
-        )
-    }
-    // The prayers left to make up: their number, in the other top corner.
-    if (missed > 0) {
-        Box(
-            Modifier.align(Alignment.TopStart).offset((-3).dp, (-3).dp).size(14.dp).clip(androidx.compose.foundation.shape.CircleShape).background(scheme.error),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(uiDigits(missed), style = MaterialTheme.typography.labelSmall.copy(fontSize = androidx.compose.ui.unit.TextUnit(9f, androidx.compose.ui.unit.TextUnitType.Sp), lineHeight = androidx.compose.ui.unit.TextUnit(9f, androidx.compose.ui.unit.TextUnitType.Sp)), color = scheme.onError)
+        Column(Modifier.padding(top = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                uiDigits(day.hijri),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = if (day.today || selected) FontWeight.Bold else FontWeight.Medium,
+                color = if (day.today) scheme.onPrimary else scheme.onSurface.copy(alpha = fade),
+            )
+            Text(
+                uiDigits(day.gregorian),
+                style = MaterialTheme.typography.labelSmall,
+                color = if (day.today) scheme.onPrimary.copy(alpha = 0.8f) else scheme.onSurfaceVariant.copy(alpha = fade),
+            )
         }
-    }
-    // Expected: a small crescent in the top corner.
-    if (expected) {
-        Icon(
-            io.github.arcm111.dhikra.ui.components.CrescentIcon,
-            null,
-            tint = if (day.today) GoldInk else palette.doneText,
-            modifier = Modifier.align(Alignment.TopEnd).padding(3.dp).size(10.dp),
-        )
-    }
+        Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            dots.forEach { Dot(if (day.today) scheme.onPrimary else it, 5.dp) }
+        }
     }
 }
 

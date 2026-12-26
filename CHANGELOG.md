@@ -6,21 +6,32 @@ All notable changes to Dhikra. Versions follow the app's `versionName` (`version
 
 ### New
 
-- **The main view, the day at a glance.** Under the header, the prayer going on, then the program
+- **The main view, the day at a glance.** Under the header, the program
   followed on a card of its own (its sections, steps and about how long a day takes), then the
-  sections due now («الآن»), a little more compact than before. The program card opens the
+  sections due now («الآن»), a little more compact than before, then the others not done yet,
+  in two cards like it, folded until tapped: those later today, and those whose time has passed. The program card opens the
   program on a screen of its own, with its sections by prayer time and «تعديل». The header's title
   is «برنامجي»; the program is changed from the menu («تغيير البرنامج»).
-- **The day, in the main view's header.** A card with the Hijri date, the moon in its phase and the weekday, and
-  today's occasions (fasts too) or the next one and when it comes; it opens the calendar. The date
-  is no longer under the program's name.
+- **The main view, tidied.** The cards in the header and on the page share the same edges (on wide
+  screens too), spacing, icon size and outline. On a phone on its side, the header scrolls
+  with the page.
+- **The day and its prayer, in the main view's header.** A card with the prayer going on and the hour it
+  began, the Hijri date, the weekday and the moon in its phase; a bar filling towards the next
+  prayer's hour (in orange in the last hour); and today's occasions (fasts too) or the next one and
+  when it comes. It opens the calendar. The date is no longer under the program's name.
 - **Progress in detail.** The progress card in the header no longer has the day/week/month/year bar:
   tapping it opens «تقدّمك», with the card and its periods, then today's sections by prayer time,
   each with its steps done (gold once finished), a tap opening the section.
-- **The prayer at a glance, on the program tab.** Over the prayer times' bar: the prayer time going
-  on, the prayers left to make up, the countdown to the next prayer (its colon flashing; minutes and
-  seconds, in orange, in its last hour), and today's five prayers each on its time split in thirds,
-  a dot where it was prayed. Tapping it opens the prayer tab.
+- **The calendar, tidied.** One card with the month, its days and a key; an occasion, a recommended
+  fast and missed prayers are each a dot under the day, today filled in green. The day picked shows what it
+  holds right under the month, then the month's occasions.
+- **The prayer tab, all of the prayer times.** The times page is merged into it: today's times with
+  their alerts, and the gear to their settings (a page of their own). The city is under the title:
+  tapped, it changes, or adds others to look at (a card each in the header, swiped). The compass is beside
+  the menu, and fills the screen. The calendar is no longer on it.
+- **The prayers at a glance, on the prayer tab.** The prayers left to make up, how early today's
+  were, and today's five prayers each on its time split in thirds, a dot where it was prayed.
+  Tapping it opens the calendar.
 - **Prayer timing by thirds.** The «توقيت الصلاة» widget no longer sorts prayers into «أول الوقت /
   في الوقت / متأخرة»: its chart runs from the time's start through its thirds to its end, each
   prayer's dot in the green of its third (the lighter the earlier), and on top how many fell in each
@@ -70,12 +81,9 @@ All notable changes to Dhikra. Versions follow the app's `versionName` (`version
   (its first half hour, and first quarter), on time (before half its time has passed) or delayed.
   The new widget «توقيت الصلاة» draws it as a line over the day, the week, the month or the year, with
   the period's overall timing. Kept on the phone only, from the day you update.
-- **Missed prayers.** A prayer still unchecked when its time ends is kept as missed. Its day is red in
-  the calendar, with the number of prayers to make up; tap the day, then each prayer once you have made
+- **Missed prayers.** A prayer still unchecked when its time ends is kept as missed. Its day has a red
+  dot in the calendar; tap the day, then each prayer once you have made
   it up. Kept on the phone only, from the day you update.
-- **The prayer tab, tidied.** The month is in a card under the prayer times at the top, with your city
-  and the compass; swipe it or the days to turn the month. The days gone by are faded, and the times of
-  the day you pick are one row under the calendar.
 - **Follow a recitation.** Play a recitation in your browser or another app and tap the sound waves
   in the Quran: the surah opens where it is being recited, its ayah lit and in it the word being
   said, and the pages turn with it, on to the next surah. Turn a page yourself and it waits for you to go back. The recognition runs on
@@ -103,6 +111,10 @@ All notable changes to Dhikra. Versions follow the app's `versionName` (`version
 
 - **Collections.** Your favourites are now the first of the sections, and the row of texts opened last
   is gone.
+
+### Fixed
+
+- **Qibla compass, indoors.** Changing the saved location moves the compass's map to it at once.
 
 ## 1.2 (3) — 2026-12-06
 

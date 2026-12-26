@@ -130,7 +130,10 @@ class HomeActions(
     val onResetItem: (ProgramItem) -> Unit,
     /** Starts one section's progress over (after confirmation). */
     val onResetSection: (String) -> Unit = {},
-    val onOpenPrayerTimes: () -> Unit = {},
+    /** Opens the prayer times' settings (the city, how they are calculated, their alerts). */
+    val onOpenPrayerSettings: () -> Unit = {},
+    /** Changes the user's own city (its id), which the prayer times and the day follow. */
+    val onSelectCity: (String) -> Unit = {},
     /** Opens the editor on one section only. */
     val onEditSection: (String) -> Unit = {},
     /** The daily counter: open one dhikr's counter, add a dhikr (library entry id), take one off. */
@@ -188,7 +191,7 @@ class HomeActions(
     /** Opens the favourites, and the library, as screens of their own (from the menu). */
     val onOpenFavourites: () -> Unit = {},
     val onOpenLibrary: () -> Unit = {},
-    /** Opens the qibla compass (the prayer times page, its card turned into the compass). */
+    /** Opens the qibla compass. */
     val onOpenQibla: () -> Unit = {},
     /** The progress over a week, month or year (from the days' records), for the progress card. */
     val onLoadPeriodProgress: suspend (io.github.arcm111.dhikra.data.ProgressPeriod) -> io.github.arcm111.dhikra.data.PeriodProgress? = { null },

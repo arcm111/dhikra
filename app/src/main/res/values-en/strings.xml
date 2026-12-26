@@ -301,7 +301,6 @@
     <string name="prayer_asr">Asr</string>
     <string name="prayer_maghrib">Maghrib</string>
     <string name="prayer_isha">Isha</string>
-    <string name="prayer_next_label">Next prayer</string>
     <string name="prayer_today">Today\'s times</string>
     <string name="prayer_in_hours">in %1$sh %2$sm</string>
     <string name="prayer_in_minutes">in %1$s min</string>
@@ -691,7 +690,8 @@
     <string name="reminder_start_word_hint">Tap the word of the first ayah the reminder starts at.</string>
     <string name="reminder_end_word_hint">Tap the word of the last ayah the reminder ends at.</string>
     <string name="favourites_empty_in">No favourites in %1$s yet.</string>
-    <string name="home_unfinished">Not finished yet (%1$s)</string>
+    <string name="home_unfinished">Not finished yet</string>
+    <string name="home_later">Later today</string>
     <string name="period_day">Day</string>
     <string name="period_week">Week</string>
     <string name="period_month">Month</string>
@@ -717,7 +717,6 @@
     <string name="calendar_previous_year">Previous year</string>
     <string name="calendar_next_year">Next year</string>
     <string name="action_edit_short">Edit</string>
-    <string name="qibla_close">Close compass</string>
     <string name="qibla_distance">%1$s km to Makkah</string>
     <string name="qibla_makkah">Makkah</string>
     <string name="qibla_accuracy">accuracy ±%1$s°</string>
@@ -940,12 +939,9 @@
     <string name="events_this_month">This month\'s occasions</string>
     <string name="events_none_month">No occasions this month.</string>
     <string name="events_past">passed</string>
-    <string name="events_expected">expected</string>
     <string name="events_expected_note">Expected date: set by sighting the month\'s moon; it may come a day earlier or later.</string>
     <string name="sacred_month">A sacred month</string>
     <string name="legend_occasion">Occasion</string>
-    <string name="legend_optional">Observed by some</string>
-    <string name="legend_expected">Expected date</string>
     <string name="adhkar_title">Adhkar and du\'a</string>
     <string name="adhkar_search">Find an occasion or a dhikr</string>
     <string name="adhkar_credit">From «Hisn al-Muslim» by Sa\'id ibn Ali ibn Wahf al-Qahtani (may Allah have mercy on him).</string>
@@ -1106,7 +1102,6 @@
     <string name="third_last">in the last third</string>
     <string name="third_prayed">prayed</string>
     <string name="third_not_yet">not yet</string>
-    <string name="prayer_now_until">Until %1$s</string>
     <string name="early_today">Today, on average</string>
     <string name="events_none_soon">No occasions soon</string>
     <string name="progress_details_title">Your progress</string>

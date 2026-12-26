@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.MaterialTheme
@@ -48,11 +47,7 @@ import io.github.arcm111.dhikra.data.PrayerLog
 import io.github.arcm111.dhikra.data.PrayerThird
 import io.github.arcm111.dhikra.data.PrayerTimetable
 import io.github.arcm111.dhikra.data.timingAt
-import io.github.arcm111.dhikra.ui.formatClock
-import io.github.arcm111.dhikra.ui.prayer.icon
 import io.github.arcm111.dhikra.ui.prayer.label
-import io.github.arcm111.dhikra.ui.prayer.rememberSecondOfDay
-import io.github.arcm111.dhikra.ui.theme.Orange
 import io.github.arcm111.dhikra.ui.uiDigits
 
 /** How one of the day's prayers stands, on the card's thirds. */
@@ -69,13 +64,11 @@ private sealed interface PrayerMark {
 }
 
 /**
- * The prayer at a glance, over the program's sections, in two rows. On top, the prayer time going on
- * — its name large, when it ends — and the time left to the next prayer (in its last hour in minutes
- * and seconds, in orange, as the prayer tab's card). Under a rule, three cells: the prayers left to
- * make up (a check on green when none, the number on red when some), how early today's prayers were
- * on average (the third they fell in, on a meter of the three), and today's five prayers each on its
- * time split in thirds — its start at the top — a dot where it was prayed, in the green of its third:
- * the lighter the earlier. Opens the prayer tab.
+ * The day's prayers at a glance, on the prayer tab, in three cells: the prayers left to make up (a
+ * check on green when none, the number on red when some), how early today's prayers were on average
+ * (the third they fell in, on a meter of the three), and today's five prayers each on its time split
+ * in thirds — its start at the top — a dot where it was prayed, in the green of its third: the
+ * lighter the earlier. Opens the calendar, where the days with prayers missed are marked.
  */
 @Composable
 internal fun PrayerNowCard(
@@ -86,22 +79,11 @@ internal fun PrayerNowCard(
     /** The program's day. */
     today: String,
     nowMinutes: Int,
-    timeZone: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val periods = timeline.prayers
-    val period = periods.getOrNull(timeline.prayerIndex) ?: return
-    val prayer = period.prayer ?: return
-    val next = periods[(timeline.prayerIndex + 1) % periods.size]
-    val nextPrayer = next.prayer ?: return
+    val prayer = timeline.prayers.getOrNull(timeline.prayerIndex)?.prayer ?: return
     val scheme = MaterialTheme.colorScheme
-    // The time left: in minutes (h:mm) while an hour or more is left, then in seconds (m:ss), in orange.
-    val lastHour = minutesLeft(period.end, nowMinutes) <= 60
-    val second = rememberSecondOfDay(timeZone, everySecond = lastHour)
-    val secondsLeft = Math.floorMod(period.end * 60 - second, 24 * 3600)
-    val underHour = secondsLeft < 3600
-    val accent = if (underHour) Orange else scheme.primary
     val missed = remember(log, today, timetable, nowMinutes) { log.toMakeUp(today, timetable, nowMinutes).values.sum() }
     val marks = remember(log, today, timetable, nowMinutes, prayer) {
         val record = log.days[today]
@@ -121,61 +103,15 @@ internal fun PrayerNowCard(
         onClick = onClick,
         shape = MaterialTheme.shapes.large,
         color = scheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, scheme.outlineVariant),
+        border = BorderStroke(1.dp, scheme.primary.copy(alpha = 0.22f)),
         modifier = modifier.fillMaxWidth(),
     ) {
-        Column {
-            Row(Modifier.padding(start = 14.dp, end = 16.dp, top = 10.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(38.dp).background(scheme.primary.copy(alpha = 0.1f), CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(prayer.icon, null, tint = scheme.primary, modifier = Modifier.size(21.dp))
-                }
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        stringResource(prayer.label),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = scheme.primary,
-                        maxLines = 1,
-                    )
-                    Text(
-                        stringResource(R.string.prayer_now_until, formatClock(next.start)),
-                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                        color = scheme.onSurfaceVariant,
-                        maxLines = 1,
-                    )
-                }
-                // The time left to the next prayer.
-                val clock = if (underHour) "%d:%02d".format(secondsLeft / 60, secondsLeft % 60)
-                else "%d:%02d".format(secondsLeft / 3600, secondsLeft % 3600 / 60)
-                val spoken = stringResource(R.string.prayer_next_after, stringResource(nextPrayer.label)) + " " +
-                    if (secondsLeft >= 3600) stringResource(R.string.prayer_in_hours, uiDigits(secondsLeft / 3600), uiDigits(secondsLeft % 3600 / 60))
-                    else stringResource(R.string.prayer_in_minutes, uiDigits(secondsLeft / 60))
-                Column(horizontalAlignment = Alignment.End, modifier = Modifier.clearAndSetSemantics { contentDescription = spoken }) {
-                    Text(
-                        stringResource(R.string.prayer_next_after, stringResource(nextPrayer.label)),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = accent,
-                        maxLines = 1,
-                    )
-                    Text(
-                        uiDigits(clock),
-                        style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (underHour) Orange else scheme.onSurface,
-                        maxLines = 1,
-                    )
-                }
-            }
-            HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.7f))
-            Row(Modifier.height(IntrinsicSize.Min).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                MissedCell(missed, Modifier.weight(1f))
-                CellDivider()
-                EarlyCell(early, Modifier.weight(1.15f))
-                CellDivider()
-                ThirdsGraph(marks, current = prayer, modifier = Modifier.weight(1.5f).padding(horizontal = 6.dp))
-            }
+        Row(Modifier.height(IntrinsicSize.Min).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            MissedCell(missed, Modifier.weight(1f))
+            CellDivider()
+            EarlyCell(early, Modifier.weight(1.15f))
+            CellDivider()
+            ThirdsGraph(marks, current = prayer, modifier = Modifier.weight(1.5f).padding(horizontal = 6.dp))
         }
     }
 }

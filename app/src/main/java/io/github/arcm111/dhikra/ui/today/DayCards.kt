@@ -45,6 +45,8 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -62,7 +64,13 @@ import io.github.arcm111.dhikra.ui.components.sectionIcon
 import io.github.arcm111.dhikra.ui.formatClock
 import io.github.arcm111.dhikra.ui.prayer.label
 import io.github.arcm111.dhikra.ui.theme.MustardLight
+import io.github.arcm111.dhikra.ui.theme.OrangeLight
 import io.github.arcm111.dhikra.ui.uiDigits
+
+/** The main view's cards: their distance from the screen's edge and their content's from theirs, the icon they start with and the gap after it. */
+internal val CardSide = 16.dp
+internal val CardIcon = 40.dp
+internal val CardGap = 12.dp
 
 /** Today's occasions (the fasts too), and the next ones (not today's), as the calendar has them. */
 internal data class DayEvents(val today: List<IslamicEvent>, val next: HijriDate.Coming?)
@@ -110,12 +118,22 @@ internal fun rememberDayDates(timeZone: String?, daysBack: Int, hijriOffset: Int
 }
 
 /**
- * The day, in the main view's header, on its glass. On top, the moon in its phase of the Hijri day,
- * the Hijri date, and under it the weekday. Under a faint rule, today's occasions (a gold star, the fasts
- * too) or else the next one and when it comes. Opens the calendar.
+ * The day, in the main view's header, on its glass. On top, the prayer going on, large, over the hour
+ * it began (with a city chosen), across from the Hijri date over the weekday, and the moon in its
+ * phase; then how far through its time it is ([PrayerBarLine]), and today's occasions (a gold star, the
+ * fasts too) or else the next one and when it comes. Opens the calendar.
  */
 @Composable
-internal fun DateEventsCard(dates: DayDates, events: DayEvents, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun DateEventsCard(
+    dates: DayDates,
+    events: DayEvents,
+    /** The real time of day, in the prayer times' city. */
+    clockMinutes: Int,
+    /** The day's prayer times at [clockMinutes]; null without a city. */
+    prayers: DayTimeline?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val soft = Color.White.copy(alpha = 0.72f)
     Surface(
         onClick = onClick,
@@ -124,15 +142,35 @@ internal fun DateEventsCard(dates: DayDates, events: DayEvents, onClick: () -> U
         contentColor = Color.White,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Column {
-            Row(Modifier.padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                // The moon as it is on this night of the month.
-                MoonPhase(dates.hijriDayOfMonth, Modifier.size(38.dp))
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
+        Column(Modifier.padding(horizontal = CardSide, vertical = 8.dp)) {
+            val period = prayers?.let { it.prayers.getOrNull(it.prayerIndex) }
+            val prayer = period?.prayer
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (prayer != null) {
+                    Column(Modifier.semantics(mergeDescendants = true) {}) {
+                        Text(
+                            stringResource(prayer.label),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White,
+                            maxLines = 1,
+                        )
+                        Text(
+                            formatClock(period.start),
+                            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                            color = soft,
+                            maxLines = 1,
+                        )
+                    }
+                }
+                // Alone, without a city: the date from the card's start.
+                Column(
+                    Modifier.weight(1f).padding(start = if (prayer != null) CardGap else 0.dp, end = 10.dp),
+                    horizontalAlignment = if (prayer != null) Alignment.End else Alignment.Start,
+                ) {
                     Text(
                         dates.hijri,
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White,
                         maxLines = 1,
@@ -140,12 +178,14 @@ internal fun DateEventsCard(dates: DayDates, events: DayEvents, onClick: () -> U
                     )
                     Text(dates.weekday, style = MaterialTheme.typography.labelMedium, color = soft, maxLines = 1)
                 }
+                // The moon as it is on this night of the month.
+                MoonPhase(dates.hijriDayOfMonth, Modifier.size(28.dp))
             }
-            androidx.compose.material3.HorizontalDivider(Modifier.padding(horizontal = 12.dp), color = Color.White.copy(alpha = 0.12f))
+            if (prayers != null) PrayerBarLine(prayers, clockMinutes, Modifier.padding(top = 6.dp))
             // Today's occasions, or the next one.
             val today = events.today
             val next = events.next
-            Row(Modifier.padding(start = 14.dp, end = 14.dp, top = 5.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     Icons.Filled.Star,
                     null,
@@ -173,7 +213,7 @@ internal fun DateEventsCard(dates: DayDates, events: DayEvents, onClick: () -> U
                     VerticalDivider(Modifier.height(14.dp).padding(horizontal = 8.dp), color = Color.White.copy(alpha = 0.2f))
                     Text(
                         title,
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = if (today.isNotEmpty()) MustardLight else Color.White,
                         maxLines = 1,
@@ -183,6 +223,36 @@ internal fun DateEventsCard(dates: DayDates, events: DayEvents, onClick: () -> U
                 }
             }
         }
+    }
+}
+
+/**
+ * How far through its time the prayer going on is: a bar filling from its start to the next prayer, that
+ * one's hour at its end; in gold, and in the last hour in orange, as on the prayer tab. Read aloud
+ * with the time left.
+ */
+@Composable
+private fun PrayerBarLine(timeline: DayTimeline, nowMinutes: Int, modifier: Modifier = Modifier) {
+    val periods = timeline.prayers
+    val period = periods.getOrNull(timeline.prayerIndex) ?: return
+    val next = periods[(timeline.prayerIndex + 1) % periods.size]
+    val nextPrayer = stringResource((next.prayer ?: return).label)
+    val left = minutesLeft(period.end, nowMinutes)
+    val accent = if (left < 60) OrangeLight else MustardLight
+    val spoken = nextPrayer + " " +
+        if (left < 60) stringResource(R.string.prayer_in_minutes, uiDigits(left))
+        else stringResource(R.string.prayer_in_hours, uiDigits(left / 60), uiDigits(left % 60))
+    Row(modifier.clearAndSetSemantics { contentDescription = spoken }, verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f).height(6.dp).background(Color.White.copy(alpha = 0.16f), CircleShape)) {
+            Box(Modifier.fillMaxHeight().fillMaxWidth(periodShare(period.start, period.end, nowMinutes)).background(accent, CircleShape))
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(
+            formatClock(next.start),
+            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+            color = Color.White.copy(alpha = 0.8f),
+            maxLines = 1,
+        )
     }
 }
 
@@ -201,11 +271,11 @@ internal fun ProgramEntryCard(program: io.github.arcm111.dhikra.data.Program, mi
         border = BorderStroke(1.dp, green.copy(alpha = 0.22f)),
         modifier = modifier.fillMaxWidth(),
     ) {
-        Row(Modifier.padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).background(green.copy(alpha = 0.12f), CircleShape), contentAlignment = Alignment.Center) {
+        Row(Modifier.padding(start = CardSide, end = 10.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(CardIcon).background(green.copy(alpha = 0.12f), CircleShape), contentAlignment = Alignment.Center) {
                 Icon(io.github.arcm111.dhikra.ui.components.ProgramIcon, null, tint = green, modifier = Modifier.size(22.dp))
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(CardGap))
             Column(Modifier.weight(1f)) {
                 Text(
                     program.name.ifBlank { stringResource(R.string.default_program_name) },
