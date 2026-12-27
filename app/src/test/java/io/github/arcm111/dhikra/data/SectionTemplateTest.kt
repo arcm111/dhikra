@@ -95,4 +95,27 @@ class SectionTemplateTest {
         assertFalse(program.withoutEntry("dua").templates.single().section.items.any { it.entryId == "dua" })
         assertEquals(0, program.upsertTemplate(template(false)).removeTemplate("tp").templates.size)
     }
+
+    @Test
+    fun aSectionFromATemplateReadsTheSameSubsection() {
+        val step = ProgramItem(id = "b", type = ItemType.HEADING, blockId = "after_prayer")
+        val section = template(false, step).startSection(ProgramSection(title = ""))
+        assertEquals("after_prayer", section.items.single().blockId)
+        assertNotEquals("b", section.items.single().id)
+    }
+
+    @Test
+    fun aProgramsCopyHasItsTemplatesWithIdsOfTheirOwn() {
+        val original = Program(name = "أ", sections = listOf(ProgramSection(id = "s", title = "س", items = listOf(dhikr))), templates = listOf(template(true, dhikr, duaStep)))
+        val copy = original.duplicate("ب")
+        assertEquals("ب", copy.name)
+        assertNotEquals(original.id, copy.id)
+        assertTrue(copy.ids.none { it in original.ids })
+        val (from, to) = original.templates.single() to copy.templates.single()
+        assertEquals(from.section.title, to.section.title)
+        assertTrue(to.forPrayer)
+        assertNotEquals(from.id, to.id)
+        assertEquals(from.section.items.map { it.copy(id = "") }, to.section.items.map { it.copy(id = "") })
+        assertTrue(to.section.items.none { item -> from.section.items.any { it.id == item.id } })
+    }
 }

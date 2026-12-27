@@ -173,14 +173,19 @@ data class Library(
         )
     }
 
-    /** Removes an entry, and takes it out of the groups that read it. */
+    /** Removes an entry, and takes it out of the groups that read it and the subsections' steps. */
     fun remove(entryId: String): Library = copy(
         entries = entries.filterNot { it.id == entryId },
         groups = groups.map { group ->
             if (group.contains(entryId)) group.copy(items = group.items.filterNot { it.entryId == entryId })
             else group
         },
+        blocks = blocks.withoutSteps { it.type.isContent && it.entryId == entryId },
     )
+
+    /** The subsections with the steps [gone] accepts taken out. */
+    private fun List<LibraryBlock>.withoutSteps(gone: (ProgramItem) -> Boolean): List<LibraryBlock> =
+        map { block -> if (block.items.any(gone)) block.copy(items = block.items.filterNot(gone)) else block }
 
     /** Adds or replaces [group]; a new one goes right after the group [after] when given, else last. */
     fun upsertGroup(group: LibraryGroup, after: String? = null): Library {
@@ -200,8 +205,11 @@ data class Library(
         return upsertGroup(copy, after = groupId) to copy
     }
 
-    /** Removes a group; its texts stay in the library. */
-    fun removeGroup(groupId: String): Library = copy(groups = groups.filterNot { it.id == groupId })
+    /** Removes a group, and the subsections' steps that read it; its texts stay in the library. */
+    fun removeGroup(groupId: String): Library = copy(
+        groups = groups.filterNot { it.id == groupId },
+        blocks = blocks.withoutSteps { it.type.isContent && it.groupId == groupId },
+    )
 
     /** Adds [other]'s entries and groups, replacing the ones that share an id. */
     fun merge(other: Library): Library {
@@ -421,6 +429,10 @@ data class Program(
         )
     }
 
+    /** A copy named [name], its templates too, with fresh ids throughout: its progress is its own. */
+    fun duplicate(name: String): Program =
+        copy(id = newId(), name = name).withIdsOutside(ids + templates.flatMap { t -> t.section.items.map { it.id } + t.id })
+
     fun template(id: String?): SectionTemplate? = templates.firstOrNull { it.id == id }
 
     /** Adds the template, or replaces the one of its id. */
@@ -475,9 +487,16 @@ data class Program(
     fun readsGroup(groupId: String, library: Library): Boolean =
         groupUsages(groupId) > 0 || blocksRead(library).any { block -> block.items.any { it.groupId == groupId } }
 
-    /** The library subsections the sections read. */
+    /** The sections, then the templates, that read the library subsection [blockId]. */
+    fun blockPlaces(blockId: String): List<ProgramSection> =
+        (sections + templates.map { it.section }).filter { place -> place.items.any { it.isBlock && it.blockId == blockId } }
+
+    /** How many sections and templates read the library subsection [blockId]. */
+    fun blockUsages(blockId: String): Int = blockPlaces(blockId).size
+
+    /** The library subsections the sections and the templates read. */
     private fun blocksRead(library: Library): List<LibraryBlock> =
-        sections.flatMap { it.items }.filter { it.isBlock }.map { it.blockId }.distinct().mapNotNull(library::block)
+        allSteps.filter { it.isBlock }.map { it.blockId }.distinct().mapNotNull(library::block)
 
     /** Removes every step that references the library entry [entryId]. */
     fun withoutEntry(entryId: String): Program = withoutSteps { it.type.isContent && it.entryId == entryId }
@@ -583,7 +602,27 @@ data class Program(
 }
 
 /** A program together with the library it references: what is stored, exported and shared. */
-data class ProgramBundle(val program: Program, val library: Library)
+data class ProgramBundle(val program: Program, val library: Library) {
+    /**
+     * Deletes the subsection [blockId] from the library: the sections and templates that read it keep
+     * its title and steps as their own, with the ids they were shown with ([ProgramItem.expandedWith]),
+     * so today's progress on them stays.
+     */
+    fun withoutBlock(blockId: String): ProgramBundle {
+        val block = library.block(blockId) ?: return this
+        fun ProgramSection.unlinked() = copy(items = items.flatMap { item ->
+            if (item.blockId != blockId) listOf(item)
+            else listOf(item.copy(title = block.title, blockId = "")) + block.items.map { it.copy(id = "${item.id}/${it.id}") }
+        })
+        return ProgramBundle(
+            program = program.copy(
+                sections = program.sections.map { it.unlinked() },
+                templates = program.templates.map { it.copy(section = it.section.unlinked()) },
+            ),
+            library = library.removeBlock(blockId),
+        )
+    }
+}
 
 /**
  * Everything the app stores: the user's [programs] and the one being followed ([activeId]). Each
@@ -728,6 +767,33 @@ fun List<Program>.usages(entryId: String): Int = sumOf { it.usages(entryId) }
 /** How many steps of these programs read the library group [groupId]. */
 fun List<Program>.groupUsages(groupId: String): Int = sumOf { it.groupUsages(groupId) }
 
+/**
+ * How many steps deleting the entry [entryId] takes away: these programs' own, and those of
+ * [library]'s subsections in each section or template that reads them (once when none does).
+ */
+fun List<Program>.stepsReadingEntry(entryId: String, library: Library): Int =
+    usages(entryId) + blockSteps(library) { it.entryId == entryId }
+
+/** How many steps deleting the group [groupId] takes away, counted as [stepsReadingEntry] does. */
+fun List<Program>.stepsReadingGroup(groupId: String, library: Library): Int =
+    groupUsages(groupId) + blockSteps(library) { it.groupId == groupId }
+
+private fun List<Program>.blockSteps(library: Library, reads: (ProgramItem) -> Boolean): Int = library.blocks.sumOf { block ->
+    block.items.count { it.type.isContent && reads(it) } * sumOf { it.blockUsages(block.id) }.coerceAtLeast(1)
+}
+
+/**
+ * In how many places the entry [entryId] is read: steps of these programs, groups and steps of the
+ * subsections of [library].
+ */
+fun List<Program>.entryPlaces(entryId: String, library: Library): Int =
+    usages(entryId) + library.groupsWith(entryId).size +
+        library.blocks.sumOf { block -> block.items.count { it.type.isContent && it.entryId == entryId } }
+
+/** In how many steps the group [groupId] is read: these programs' and those of [library]'s subsections. */
+fun List<Program>.groupPlaces(groupId: String, library: Library): Int =
+    groupUsages(groupId) + library.blocks.sumOf { block -> block.items.count { it.groupId == groupId } }
+
 /** Whether one of these programs reads [entryId], on its own or through a group. */
 fun List<Program>.reads(entryId: String, library: Library): Boolean = any { it.reads(entryId, library) }
 
@@ -736,6 +802,14 @@ fun List<Program>.readsGroup(groupId: String, library: Library): Boolean = any {
 
 /** The end of a reminder copy's id: see [ProgramStore.withSeparateReminders]. */
 const val REMINDER_COPY_SUFFIX = "_reminder"
+
+/**
+ * Whether the progress kept under [key] is of one of the steps [stepIds]: the step's own, or that of
+ * something it reads («<step id>/…», a group's text or a subsection's step). A step's own id may hold
+ * slashes too (see [ProgramBundle.withoutBlock]).
+ */
+fun isProgressOf(key: String, stepIds: Set<String>): Boolean =
+    generateSequence(key) { it.substringBeforeLast('/', "").ifEmpty { null } }.any { it in stepIds }
 
 fun newId(): String = UUID.randomUUID().toString().replace("-", "").take(12)
 

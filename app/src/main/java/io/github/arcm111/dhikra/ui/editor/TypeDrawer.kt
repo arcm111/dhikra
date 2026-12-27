@@ -374,8 +374,8 @@ internal fun TypeDrawer(
     onDrop: (StepSource, gap: Int) -> Unit,
     /** The tasks written in the programs, for the tasks' drawer. */
     tasks: List<StepSource.Task>,
-    /** Writing a new card of this kind (of [DrawerState.type]). */
-    onNew: () -> Unit,
+    /** Writing a new card of this kind (of [DrawerState.type]); null when they are only picked here. */
+    onNew: (() -> Unit)?,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -506,8 +506,8 @@ internal fun TypeDrawer(
                 placeholder = stringResource(R.string.drawer_search, if (typed) stringResource(state.type.label) else barLabel),
                 modifier = Modifier.weight(1f).testTag(DrawerSearchTag),
             )
-            Spacer(Modifier.width(8.dp))
-            FilledIconButton(
+            if (onNew != null) Spacer(Modifier.width(8.dp))
+            if (onNew != null) FilledIconButton(
                 onClick = onNew,
                 colors = IconButtonDefaults.filledIconButtonColors(containerColor = MustardLight, contentColor = Color(0xFF2A2000)),
                 // As tall as the search box, beside it.
@@ -527,7 +527,6 @@ private fun newLabel(kind: DrawerKind?): String = stringResource(
         null -> R.string.new_task
         DrawerKind.QURAN -> R.string.panel_new_ayat
         DrawerKind.GROUP -> R.string.new_group
-        DrawerKind.BLOCK -> R.string.block_new_title
         else -> R.string.new_entry
     }
 )

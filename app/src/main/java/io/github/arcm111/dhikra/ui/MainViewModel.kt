@@ -15,6 +15,7 @@ import io.github.arcm111.dhikra.data.Favourites
 import io.github.arcm111.dhikra.data.DailyCounter
 import io.github.arcm111.dhikra.data.DefaultProgram
 import io.github.arcm111.dhikra.data.Library
+import io.github.arcm111.dhikra.data.LibraryBlock
 import io.github.arcm111.dhikra.data.LibraryEntry
 import io.github.arcm111.dhikra.data.LibraryGroup
 import io.github.arcm111.dhikra.data.PrayerSettings
@@ -42,6 +43,7 @@ import io.github.arcm111.dhikra.data.ProgramStore
 import io.github.arcm111.dhikra.data.QuranDatabase
 import io.github.arcm111.dhikra.data.QuranLookup
 import io.github.arcm111.dhikra.data.ReminderSound
+import io.github.arcm111.dhikra.data.isProgressOf
 import io.github.arcm111.dhikra.data.newId
 import io.github.arcm111.dhikra.data.ProgramSummary
 import io.github.arcm111.dhikra.data.DhikraContent
@@ -164,8 +166,8 @@ data class UiState(
      * marked done (its steps' progress is kept under their ids, a group's texts as "<step id>/…").
      */
     fun hasProgress(section: ProgramSection): Boolean {
-        val ids = section.items.mapTo(mutableSetOf()) { it.id.substringBefore('/') }
-        return progress.any { (key, count) -> count > 0 && key.substringBefore('/') in ids }
+        val ids = section.items.mapTo(mutableSetOf()) { it.id }
+        return progress.any { (key, count) -> count > 0 && isProgressOf(key, ids) }
     }
 }
 
@@ -454,14 +456,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun resetSection(sectionId: String) {
         val stepIds = _state.value.program.section(sectionId)?.items?.mapTo(mutableSetOf()) { it.id } ?: return
         // A group's texts are tracked as "<step id>/<entry id>", a subsection's steps as "<step id>/<its step id>".
-        updateProgress { progress -> progress.keys.removeAll { it.substringBefore('/') in stepIds } }
+        updateProgress { progress -> progress.keys.removeAll { isProgressOf(it, stepIds) } }
     }
 
     /** Starts today over for the program being followed; the other programs keep their progress. */
     fun resetToday() {
         val stepIds = _state.value.program.sections.flatMapTo(mutableSetOf()) { s -> s.items.map { it.id } }
         // A group's texts are tracked as "<step id>/<entry id>".
-        updateProgress { progress -> progress.keys.removeAll { it.substringBefore('/') in stepIds } }
+        updateProgress { progress -> progress.keys.removeAll { isProgressOf(it, stepIds) } }
     }
 
     /**
@@ -849,6 +851,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
+    /** Adds or replaces a library subsection, with the texts and groups written for it. */
+    fun saveBlock(block: LibraryBlock, entries: List<LibraryEntry>, groups: List<LibraryGroup>) =
+        edit { it.copy(library = it.library.merge(Library(entries, groups, listOf(block)))) }
+
+    /** Deletes a library subsection; the sections and templates that read it keep its steps as their own. */
+    fun deleteBlock(blockId: String) = edit { it.withoutBlock(blockId) }
+
     /** Puts the followed program and its library back as they were ([bundle]): editing cancelled. */
     fun restoreBundle(bundle: io.github.arcm111.dhikra.data.ProgramBundle) = edit { bundle }
 
@@ -942,17 +951,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * Adds a copy of the program followed, named [name] — its sections and steps with fresh ids,
+     * Adds a copy of the program followed, named [name] — its sections, steps and templates with fresh ids,
      * and a copy of its library — and switches to it.
      */
     fun duplicateProgram(name: String) {
-        val program = _state.value.store.active
-        val copy = Program(
-            name = name,
-            sections = program.sections.map { section ->
-                section.copy(id = newId(), items = section.items.map { it.copy(id = newId()) })
-            },
-        )
+        val copy = _state.value.store.active.duplicate(name)
         commit(_state.value.store.let { it.add(copy, it.library) }, reselect = true)
     }
 

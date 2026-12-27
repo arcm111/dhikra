@@ -33,8 +33,8 @@ import io.github.arcm111.dhikra.R
 import io.github.arcm111.dhikra.data.ItemType
 import io.github.arcm111.dhikra.data.ProgramItem
 import io.github.arcm111.dhikra.data.ProgramSection
-import io.github.arcm111.dhikra.data.groupUsages
-import io.github.arcm111.dhikra.data.usages
+import io.github.arcm111.dhikra.data.groupPlaces
+import io.github.arcm111.dhikra.data.entryPlaces
 import io.github.arcm111.dhikra.ui.UiState
 import io.github.arcm111.dhikra.ui.components.ProgramIcon
 import io.github.arcm111.dhikra.ui.components.sectionIcon
@@ -66,6 +66,18 @@ internal fun StepActions(
     var action by remember(item.id) { mutableStateOf(if (step == null || editDirectly) StepAction.Edit else StepAction.Menu) }
     val library = state.library
     val programs = state.libraryReaders
+
+    // Changes the step where it is kept: in the section, or in the subsection it is shown from (its id
+    // then the section's step's, a slash and its own).
+    fun updateStep(id: String, transform: (ProgramItem) -> ProgramItem) {
+        val items = state.program.section(section.id)?.items.orEmpty()
+        val block = if (items.any { it.id == id }) null
+        else items.firstOrNull { it.isBlock && id.startsWith(it.id + "/") }?.let { reader ->
+            library.block(reader.blockId)?.let { b -> b.copy(items = b.items.map { if ("${reader.id}/${it.id}" == id) transform(it) else it }) }
+        }
+        if (block != null) actions.onSaveBlock(block, emptyList(), emptyList())
+        else actions.onEditProgram { it.updateItem(section.id, id, transform) }
+    }
 
     when (action) {
         StepAction.Menu -> AlertDialog(
@@ -118,7 +130,7 @@ internal fun StepActions(
             // A group step: the library group, read by every step that has it.
             step != null && step.isGroup -> {
                 val group = library.group(step.groupId) ?: return onDone()
-                val uses = programs.groupUsages(group.id)
+                val uses = programs.groupPlaces(group.id, library)
                 GroupEditorDialog(
                     type = group.type,
                     initial = group,
@@ -130,7 +142,7 @@ internal fun StepActions(
                     sharedCount = uses,
                     onSaveAsNew = { copy ->
                         actions.onSaveGroup(copy)
-                        actions.onEditProgram { it.updateItem(section.id, step.id) { s -> s.copy(groupId = copy.id) } }
+                        updateStep(step.id) { it.copy(groupId = copy.id) }
                         onDone()
                     },
                 )
@@ -143,7 +155,7 @@ internal fun StepActions(
                     initial = entry,
                     onDismiss = onDone,
                     onSave = { actions.onSaveEntry(it); onDone() },
-                    sharedCount = programs.usages(entry.id) + library.groupsWith(entry.id).size,
+                    sharedCount = programs.entryPlaces(entry.id, library),
                     onSaveAsNew = { copy ->
                         actions.onSaveEntry(copy)
                         val group = parent?.let { library.group(it.groupId) }
@@ -153,7 +165,7 @@ internal fun StepActions(
                                 group.copy(items = group.items.map { if (it.entryId == entry.id) it.copy(entryId = copy.id) else it })
                             )
                         } else if (step != null) {
-                            actions.onEditProgram { it.updateItem(section.id, step.id) { s -> s.copy(entryId = copy.id) } }
+                            updateStep(step.id) { it.copy(entryId = copy.id) }
                         }
                         onDone()
                     },

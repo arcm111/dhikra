@@ -60,6 +60,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.arcm111.dhikra.R
+import io.github.arcm111.dhikra.data.stepsReadingEntry
+import io.github.arcm111.dhikra.data.stepsReadingGroup
 import io.github.arcm111.dhikra.data.ItemType
 import io.github.arcm111.dhikra.data.Library
 import io.github.arcm111.dhikra.data.LibraryEntry
@@ -167,7 +169,7 @@ internal fun LibraryItemViewer(
                 type = group.type,
                 initial = group,
                 library = library,
-                usages = programs.sumOf { it.groupUsages(group.id) },
+                usages = programs.stepsReadingGroup(group.id, library),
                 onDismiss = { editing = false },
                 onSave = { onSaveGroup(it); editing = false },
                 onSaveEntry = onSaveEntry,
@@ -177,7 +179,7 @@ internal fun LibraryItemViewer(
             EntryEditorDialog(
                 type = entry!!.type,
                 initial = entry,
-                usages = programs.sumOf { it.usages(entry.id) },
+                usages = programs.stepsReadingEntry(entry.id, library),
                 groups = library.groupsWith(entry.id).size,
                 onDismiss = { editing = false },
                 onSave = { onSaveEntry(it); editing = false },

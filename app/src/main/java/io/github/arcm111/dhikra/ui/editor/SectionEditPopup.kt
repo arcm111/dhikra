@@ -331,8 +331,6 @@ private sealed interface SubEditor {
     data class Step(val item: ProgramItem?, val before: String? = null, val type: ItemType = ItemType.QURAN) : SubEditor
     /** A new library text, read by a new step above the step [before] (else last); [title] to start with. */
     data class NewText(val type: ItemType, val title: String, val before: String?) : SubEditor
-    /** A new subsection, read by a new step above the step [before] (else last). */
-    data class NewBlock(val before: String?) : SubEditor
     /** A new library group of the collection [type], written from a drawer. */
     data class NewGroup(val type: ItemType) : SubEditor
     /** A new task, from the tasks' drawer. */
@@ -399,10 +397,7 @@ internal fun SectionEditPopup(
         else onSave(edit)
     }
     val readers = remember(programs, library, initial.id) { LibraryReaders(programs, library, initial.id) }
-    val blockUses = remember(programs) {
-        programs.flatMap { it.sections }.flatMap { section -> section.items.filter { it.isBlock }.map { it.blockId }.distinct() }
-            .groupingBy { it }.eachCount()
-    }
+    val blockUses = remember(programs, library) { library.blocks.associate { block -> block.id to programs.sumOf { it.blockUsages(block.id) } } }
     var sub by remember { mutableStateOf<SubEditor?>(null) }
     // A single text or a group tapped in the bar: its kinds shown there, for one to be picked.
     var choosing by remember { mutableStateOf<BarKind?>(null) }
@@ -572,7 +567,8 @@ internal fun SectionEditPopup(
             },
             onDelete = then { remove(item.id) },
             onPickToGroup = if (item.isGroupable) then { drawer = null; picked = setOf(item.id) } else null,
-            onMakeBlock = if (item.type == ItemType.HEADING && !item.isBlock) then { draft.makeBlock(item.id) } else null,
+            // Subsections are made among the templates only.
+            onMakeBlock = if (isTemplate && item.type == ItemType.HEADING && !item.isBlock) then { draft.makeBlock(item.id) } else null,
             onDetachBlock = if (item.isBlock) then { draft.detachBlock(item.id) } else null,
             onInsertBlock = if (draft.library.blocks.isNotEmpty()) ({ sub = SubEditor.PickBlock(item.id) }) else null,
         )
@@ -731,7 +727,7 @@ internal fun SectionEditPopup(
                     resolved = item.resolvedWith(draft.library),
                     draft = draft,
                     readers = readers,
-                    uses = blockUses[item.blockId] ?: 1,
+                    uses = (blockUses[item.blockId] ?: 1).coerceAtLeast(1),
                     pick = pick,
                     flashed = flashed == item.id,
                     onEdit = {
@@ -792,14 +788,14 @@ internal fun SectionEditPopup(
                         focus.clearFocus()
                     },
                     onDrop = { source, gap -> addOne(source, draft.section.items.getOrNull(gap)?.id) },
-                    onNew = {
+                    // A subsection is only picked here: it is made among the templates.
+                    onNew = if (open.bar == BarKind.BLOCK) null else ({
                         sub = when {
                             open.bar == BarKind.GROUP -> SubEditor.NewGroup(open.type)
-                            open.bar == BarKind.BLOCK -> SubEditor.NewBlock(null)
                             open.type == ItemType.TASK -> SubEditor.NewTask
                             else -> SubEditor.NewText(open.type, open.query.trim(), null)
                         }
-                    },
+                    }),
                     onClose = { drawer = null },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -879,22 +875,6 @@ internal fun SectionEditPopup(
                 newType = ItemType.TASK,
             )
         }
-        is SubEditor.NewBlock -> NightEditor { BlockEditorDialog(
-            block = remember(open) { LibraryBlock(title = "") },
-            library = draft.library,
-            uses = 0,
-            isNew = true,
-            tone = sectionTone(section),
-            onSaveEntry = draft::putEntry,
-            onSaveGroup = draft::putGroup,
-            onDismiss = close,
-            onSave = { block ->
-                draft.putBlock(block)
-                drawer?.fresh = block.id
-                drawer?.query = ""
-                close()
-            },
-        ) }
         is SubEditor.NewGroup -> NightEditor { GroupEditorDialog(
             type = open.type,
             initial = null,
@@ -982,7 +962,7 @@ internal fun SectionEditPopup(
             if (block == null) LaunchedEffect(Unit) { close() } else BlockEditorDialog(
                 block = block,
                 library = draft.library,
-                uses = blockUses[block.id] ?: 1,
+                uses = (blockUses[block.id] ?: 1).coerceAtLeast(1),
                 tone = sectionTone(section),
                 onSaveEntry = draft::putEntry,
                 onSaveGroup = draft::putGroup,
@@ -1550,6 +1530,60 @@ private fun BlockStepCard(
 }
 
 /**
+ * A subsection template, opened from the program's templates — the only place they are made: [initial],
+ * or a new one (null). The texts and groups written for it stay a draft until it is saved with them.
+ */
+@Composable
+internal fun BlockTemplatePopup(
+    initial: LibraryBlock?,
+    library: Library,
+    program: Program,
+    onDismiss: () -> Unit,
+    onSave: (LibraryBlock, List<LibraryEntry>, List<LibraryGroup>) -> Unit,
+    /** Deletes it, once confirmed here; null for a new one. */
+    onDelete: (() -> Unit)?,
+) {
+    val block = remember { initial ?: LibraryBlock(title = "") }
+    var entries by remember { mutableStateOf(emptyMap<String, LibraryEntry>()) }
+    var groups by remember { mutableStateOf(emptyMap<String, LibraryGroup>()) }
+    var deleting by remember { mutableStateOf(false) }
+    val places = remember(program, block.id) { program.blockPlaces(block.id) }
+    BlockEditorDialog(
+        block = block,
+        library = remember(library, entries, groups) { library.merge(Library(entries.values.toList(), groups.values.toList())) },
+        uses = places.size,
+        onSaveEntry = { entries = entries + (it.id to it) },
+        onSaveGroup = { groups = groups + (it.id to it) },
+        onDismiss = onDismiss,
+        onSave = { onSave(it, entries.values.toList(), groups.values.toList()) },
+        tone = MaterialTheme.colorScheme.primary,
+        isNew = initial == null,
+        headerActions = {
+            if (onDelete != null) IconButton(onClick = { deleting = true }) {
+                Icon(Icons.Filled.Delete, stringResource(R.string.block_delete), tint = MaterialTheme.colorScheme.error)
+            }
+        },
+    )
+    if (deleting) AlertDialog(
+        onDismissRequest = { deleting = false },
+        icon = { Icon(Icons.Filled.Delete, null) },
+        text = {
+            Text(
+                if (places.isEmpty()) stringResource(R.string.block_delete_message, block.title)
+                else stringResource(R.string.block_delete_used_message, block.title, places.joinToString("\n") { "• " + it.title }),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { deleting = false; onDelete?.invoke() }) {
+                Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/**
  * A library subsection, edited in a popup of its own over the section editor: its title, then its
  * steps — of any kind but a subsection (they do not nest), each a card a tap away from its editor,
  * moved up or down or removed from its menu — and, at the bottom, adding a step (its kind picked
@@ -1858,7 +1892,7 @@ private class StepActions(
     val onDelete: () -> Unit,
     /** Starts picking steps to group with this one; null when it cannot be grouped. */
     val onPickToGroup: (() -> Unit)?,
-    /** For a heading: makes it and its steps a subsection. */
+    /** For a heading of a template: makes it and its steps a subsection. */
     val onMakeBlock: (() -> Unit)?,
     /** For a subsection's step: puts it back as this section's own steps. */
     val onDetachBlock: (() -> Unit)?,

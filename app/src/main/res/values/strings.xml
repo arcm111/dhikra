@@ -448,7 +448,7 @@
     <string name="panel_groups">مجموعات</string>
     <string name="panel_hisn">من حصن المسلم</string>
     <string name="panel_surahs">سور كاملة</string>
-    <string name="panel_no_subsections">لا أقسام فرعية في مكتبتك بعد</string>
+    <string name="panel_no_subsections">لا أقسام فرعية بعد: أنشئها من «القوالب» في تعديل البرنامج.</string>
     <string name="panel_in_section">في القسم</string>
     <string name="drawer_search">ابحث في %1$s</string>
     <string name="bin_remove">أفلِتها هنا لإزالتها من القسم</string>
@@ -540,9 +540,9 @@
     <string name="edited">معدّل</string>
     <string name="shared_with">مشترك · %1$s</string>
     <string name="step_missing">نص محذوف من المكتبة</string>
-    <string name="shared_edit_notice">تقرؤه أيضًا %1$s خطوات في أقسام أخرى. عند حفظ القسم ستختار تحديثها كلها أو حفظ نسخة لهذا القسم فقط.</string>
+    <string name="shared_edit_notice">تقرؤه أيضًا %1$s خطوات في أقسام أو قوالب أخرى. عند حفظ القسم ستختار تحديثها كلها أو حفظ نسخة لهذا القسم فقط.</string>
     <string name="shared_save_title">تعديل محتوى مشترك</string>
-    <string name="shared_save_message">بعض ما عدّلته تقرؤه أقسام أخرى أيضًا، وتحديثه يغيّر %1$s خطوات فيها:</string>
+    <string name="shared_save_message">بعض ما عدّلته تقرؤه أقسام أو قوالب أخرى أيضًا، وتحديثه يغيّر %1$s خطوات فيها:</string>
     <string name="shared_save_hint">حفظ نسخة يُبقي الأصل كما هو للأقسام الأخرى، ويجعل هذا القسم يقرأ النسخة المعدّلة.</string>
     <string name="shared_update_all">تحديث الكل (%1$s)</string>
     <string name="shared_save_copy">حفظ نسخة لهذا القسم فقط</string>
@@ -583,7 +583,7 @@
     <string name="block_summary">قسم فرعي · %1$s خطوات</string>
     <string name="block_editor_title">القسم الفرعي</string>
     <string name="block_title">العنوان</string>
-    <string name="block_shared_notice">تقرؤه %1$s أقسام: تعديله يغيّرها كلها.</string>
+    <string name="block_shared_notice">يُستعمل في %1$s من الأقسام والقوالب: تعديله يغيّرها كلها.</string>
     <string name="block_pick">اختر قسمًا فرعيًا</string>
     <string name="task_check_label">أتممت هذه المهمة</string>
     <string name="task_checked">تمّت المهمة</string>
@@ -1130,6 +1130,11 @@
     <string name="template_prayer_pinned">الصلاة: أول خطوة دائمًا</string>
     <string name="template_kind_prayer">قالب صلاة</string>
     <string name="template_kind_other">قالب عام</string>
+    <string name="template_kind_block">قالب قسم فرعي</string>
+    <string name="template_kind_block_hint">يُستعمل داخل الأقسام والقوالب، وتعديله يغيّرها كلها.</string>
+    <string name="block_delete">حذف القسم الفرعي</string>
+    <string name="block_delete_message">حذف القسم الفرعي «%1$s»؟</string>
+    <string name="block_delete_used_message">حذف القسم الفرعي «%1$s»؟ تبقى خطواته في الأقسام والقوالب التي تستعمله، ويُعدَّل كلٌّ منها وحده:\n%2$s</string>
     <string name="template_kind_prayer_hint">يبدأ بالصلاة نفسها، ويُضاف بعد أي صلاة.</string>
     <string name="template_kind_other_hint">مثل أذكار الصباح: يُضاف في أي وقت.</string>
     <string name="templates_title">القوالب</string>

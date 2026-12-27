@@ -160,6 +160,10 @@ class HomeActions(
     val onSaveSectionEdit: (io.github.arcm111.dhikra.data.SectionEdit) -> Unit = {},
     /** Saves a template as edited: a prayer template when true. */
     val onSaveTemplate: (io.github.arcm111.dhikra.data.SectionEdit, Boolean) -> Unit = { _, _ -> },
+    /** Saves a library subsection, with the texts and groups written for it. */
+    val onSaveBlock: (io.github.arcm111.dhikra.data.LibraryBlock, List<io.github.arcm111.dhikra.data.LibraryEntry>, List<io.github.arcm111.dhikra.data.LibraryGroup>) -> Unit = { _, _, _ -> },
+    /** Deletes a library subsection; what reads it keeps its steps. */
+    val onDeleteBlock: (String) -> Unit = {},
     /** Puts the followed program and its library back as they were: the program's editing cancelled. */
     val onRestoreBundle: (io.github.arcm111.dhikra.data.ProgramBundle) -> Unit = {},
     /** Shares the favourites, or a library text or group ([io.github.arcm111.dhikra.data.Favourites] reference), as a Dhikra file. */

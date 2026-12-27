@@ -2,6 +2,8 @@ package io.github.arcm111.dhikra.ui.hub
 
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
+import io.github.arcm111.dhikra.data.stepsReadingEntry
+import io.github.arcm111.dhikra.data.stepsReadingGroup
 import io.github.arcm111.dhikra.data.ProgramItem
 import io.github.arcm111.dhikra.ui.home.EditStepCard
 import io.github.arcm111.dhikra.ui.library.remindersAccent
@@ -344,7 +346,7 @@ private fun HubTextsPage(
             type = entry.type,
             initial = entry.takeIf { existing || entry.title.isNotEmpty() || entry.text.isNotEmpty() },
             reminder = entry.reminder,
-            usages = state.libraryReaders.sumOf { it.usages(entry.id) },
+            usages = state.libraryReaders.stepsReadingEntry(entry.id, library),
             groups = library.groupsWith(entry.id).size,
             onDismiss = { editingEntry = null },
             onSave = { saved -> actions.onSaveEntry(if (existing || entry.title.isNotEmpty() || entry.text.isNotEmpty()) saved else saved.copy(reminder = entry.reminder)); editingEntry = null },
@@ -355,7 +357,7 @@ private fun HubTextsPage(
         val existing = library.group(group.id) != null
         GroupEditorDialog(
             type = group.type, initial = group, library = library,
-            usages = state.libraryReaders.sumOf { it.groupUsages(group.id) },
+            usages = state.libraryReaders.stepsReadingGroup(group.id, library),
             onDismiss = { editingGroup = null },
             onSave = { actions.onSaveGroup(it); editingGroup = null },
             onSaveEntry = actions.onSaveEntry,

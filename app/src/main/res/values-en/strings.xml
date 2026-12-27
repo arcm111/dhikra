@@ -419,7 +419,7 @@
     <string name="panel_groups">Groups</string>
     <string name="panel_hisn">From Hisn al-Muslim</string>
     <string name="panel_surahs">Whole surahs</string>
-    <string name="panel_no_subsections">No subsections in your library yet</string>
+    <string name="panel_no_subsections">No subsections yet: create one under Templates while editing the program.</string>
     <string name="panel_in_section">In section</string>
     <string name="drawer_search">Search %1$s</string>
     <string name="bin_remove">Drop here to remove from the section</string>
@@ -508,9 +508,9 @@
     <string name="edited">Edited</string>
     <string name="shared_with">Shared · %1$s</string>
     <string name="step_missing">Text removed from the library</string>
-    <string name="shared_edit_notice">Also read by %1$s steps in other sections. When you save the section you can update them all or keep a copy for this section only.</string>
+    <string name="shared_edit_notice">Also read by %1$s steps in other sections or templates. When you save the section you can update them all or keep a copy for this section only.</string>
     <string name="shared_save_title">Shared content changed</string>
-    <string name="shared_save_message">Some of what you edited is also read by other sections; updating it changes %1$s of their steps:</string>
+    <string name="shared_save_message">Some of what you edited is also read by other sections or templates; updating it changes %1$s of their steps:</string>
     <string name="shared_save_hint">Saving a copy leaves the original as it is for the other sections, and this section reads the edited copy.</string>
     <string name="shared_update_all">Update all (%1$s)</string>
     <string name="shared_save_copy">Save a copy for this section</string>
@@ -551,7 +551,7 @@
     <string name="block_summary">Subsection · %1$s steps</string>
     <string name="block_editor_title">Subsection</string>
     <string name="block_title">Title</string>
-    <string name="block_shared_notice">Read by %1$s sections: editing it changes them all.</string>
+    <string name="block_shared_notice">Used in %1$s sections and templates: editing it changes them all.</string>
     <string name="block_pick">Pick a subsection</string>
     <string name="task_check_label">I have done this task</string>
     <string name="task_checked">Task done</string>
@@ -1074,6 +1074,11 @@
     <string name="template_prayer_pinned">The prayer: always the first step</string>
     <string name="template_kind_prayer">Prayer template</string>
     <string name="template_kind_other">General template</string>
+    <string name="template_kind_block">Subsection template</string>
+    <string name="template_kind_block_hint">Used inside sections and templates; editing it changes them all.</string>
+    <string name="block_delete">Delete subsection</string>
+    <string name="block_delete_message">Delete the subsection “%1$s”?</string>
+    <string name="block_delete_used_message">Delete the subsection “%1$s”? The sections and templates using it keep its steps, each then edited on its own:\n%2$s</string>
     <string name="template_kind_prayer_hint">Starts with the prayer itself; added after any prayer.</string>
     <string name="template_kind_other_hint">Like the morning adhkar: added at any time.</string>
     <string name="templates_title">Templates</string>

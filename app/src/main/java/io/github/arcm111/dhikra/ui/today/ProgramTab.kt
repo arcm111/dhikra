@@ -109,6 +109,7 @@ import io.github.arcm111.dhikra.data.ProgramSection
 import io.github.arcm111.dhikra.ui.UiState
 import io.github.arcm111.dhikra.ui.components.ProgramIcon
 import io.github.arcm111.dhikra.ui.components.sectionIcon
+import io.github.arcm111.dhikra.ui.editor.BlockTemplatePopup
 import io.github.arcm111.dhikra.ui.editor.SectionEditPopup
 import io.github.arcm111.dhikra.ui.editor.newSection
 import io.github.arcm111.dhikra.ui.editor.sectionTone
@@ -133,6 +134,9 @@ private data class EditTarget(val sectionId: String?, val prayer: Prayer?, val f
 
 /** A template open in the editor: one of the program's ([id]), or a new one of the kind [forPrayer]. */
 private data class TemplateTarget(val id: String?, val forPrayer: Boolean)
+
+/** A subsection open in its editor: one of the library's ([id]), or a new one. */
+private data class BlockTarget(val id: String?)
 
 /** One group of the program tab: the sections of a prayer time, or those without a time. */
 private data class SectionGroup(
@@ -237,6 +241,30 @@ internal fun ProgramTab(
                 onSaveTemplate = { edit, forPrayer ->
                     actions.onSaveTemplate(edit, forPrayer)
                     editingTemplate = null
+                },
+            )
+        }
+    }
+    var editingBlock by remember { mutableStateOf<BlockTarget?>(null) }
+    editingBlock?.let { target ->
+        val stored = target.id?.let(state.library::block)
+        if (target.id != null && stored == null) {
+            LaunchedEffect(target) { editingBlock = null }
+        } else {
+            BlockTemplatePopup(
+                initial = stored,
+                library = state.library,
+                program = state.program,
+                onDismiss = { editingBlock = null },
+                onSave = { block, entries, groups ->
+                    actions.onSaveBlock(block, entries, groups)
+                    editingBlock = null
+                },
+                onDelete = stored?.let { block ->
+                    {
+                        actions.onDeleteBlock(block.id)
+                        editingBlock = null
+                    }
                 },
             )
         }
@@ -398,6 +426,9 @@ internal fun ProgramTab(
                     templates = state.program.templates,
                     onOpen = { editingTemplate = TemplateTarget(it.id, it.forPrayer) },
                     onNew = { editingTemplate = TemplateTarget(null, it) },
+                    blocks = state.library.blocks,
+                    onOpenBlock = { editingBlock = BlockTarget(it.id) },
+                    onNewBlock = { editingBlock = BlockTarget(null) },
                     modifier = Modifier.padding(bottom = 4.dp),
                 )
             }

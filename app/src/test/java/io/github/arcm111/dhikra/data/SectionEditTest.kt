@@ -102,6 +102,49 @@ class SectionEditTest {
         assertEquals("B!", saved.library.entry("e2")!!.text)
         assertEquals(2, saved.program.sections.size)
     }
+
+    @Test
+    fun copiesKeepTheSubsectionsChangedAndMade() {
+        val stored = LibraryBlock(id = "b1", title = "Old")
+        val base = library.copy(blocks = listOf(stored))
+        val made = LibraryBlock(id = "b2", title = "Made", items = listOf(
+            ProgramItem(id = "x", type = ItemType.DUA, entryId = "e1"),
+            ProgramItem(id = "y", type = ItemType.DUA, groupId = "g1"),
+        ))
+        val section = here.copy(items = listOf(ProgramItem(id = "h", type = ItemType.HEADING, blockId = "b2")))
+        val edit = SectionEdit(section, entries = listOf(ayat.copy(text = "changed")), blocks = listOf(stored.copy(title = "New"), made))
+        val after = edit.withCopiesOfShared(base, programs, copyTitle = { "$it (copy)" }, newId = freshId).libraryAfter(base)
+        assertEquals("New", after.block("b1")!!.title)
+        val (single, grouped) = after.block("b2")!!.items
+        assertEquals("changed", after.entry(single.entryId)!!.text)
+        assertEquals(single.entryId, after.group(grouped.groupId)!!.items.first().entryId)
+        assertEquals("a", after.entry("e1")!!.text)
+    }
+
+    @Test
+    fun textsReadThroughSubsectionsAndTemplatesAreShared() {
+        val block = LibraryBlock(id = "b", title = "Block", items = listOf(
+            ProgramItem(id = "x", type = ItemType.DUA, entryId = "e1"),
+            ProgramItem(id = "y", type = ItemType.DUA, groupId = "g1"),
+        ))
+        val base = library.copy(blocks = listOf(block))
+        fun reader(id: String) = ProgramSection(id = id, title = id, items = listOf(ProgramItem(id = "$id-b", type = ItemType.HEADING, blockId = "b")))
+        val edit = SectionEdit(here, entries = listOf(ayat.copy(text = "changed")))
+        fun steps(program: Program) = edit.sharedImpact(base, listOf(program)).steps
+
+        assertEquals(0, steps(Program(name = "P", sections = listOf(here))))
+        // Its text and its group, in each of the two sections.
+        val both = Program(name = "P", sections = listOf(here, reader("s3"), reader("s4")))
+        assertEquals(4, steps(both))
+        assertEquals(2, steps(Program(name = "P", sections = listOf(here), templates = listOf(SectionTemplate(reader("t"), false)))))
+        // A copy for this section leaves the subsection as it was.
+        val after = edit.withCopiesOfShared(base, listOf(both), copyTitle = { "$it (copy)" }, newId = freshId).libraryAfter(base)
+        assertEquals("a", after.entry("e1")!!.text)
+        assertEquals(block, after.block("b"))
+        // Places: here's step, the group, and the subsection's step (once, however many read it).
+        assertEquals(3, listOf(both).entryPlaces("e1", base))
+        assertEquals(2, listOf(both).groupPlaces("g1", base))
+    }
 }
 
 class NoticeStepTest {

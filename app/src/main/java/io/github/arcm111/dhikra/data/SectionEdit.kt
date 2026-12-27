@@ -39,11 +39,17 @@ data class SharedImpact(val changes: List<SharedChange>, val steps: Int) {
 
 /**
  * Who reads what, outside the section [exceptSectionId], across [programs] (they share [library]):
- * the steps that would show a change made to a text or a group.
+ * the steps that would show a change made to a text or a group — of the sections and the templates,
+ * the steps of the subsections they read included (counted in each place, as they are shown).
  */
 class LibraryReaders(programs: List<Program>, private val library: Library, exceptSectionId: String?) {
     private val steps: List<ProgramItem> = programs.flatMap { program ->
-        program.sections.filter { it.id != exceptSectionId }.flatMap { section -> section.items.filter { it.type.isContent } }
+        (program.sections + program.templates.map { it.section }).filter { it.id != exceptSectionId }
+            .flatMap { it.items }
+            .flatMap { item ->
+                if (item.isBlock) library.block(item.blockId)?.items.orEmpty().map { it.copy(id = "${item.id}/${it.id}") } else listOf(item)
+            }
+            .filter { it.type.isContent }
     }
 
     /** The steps (ids) reading the entry [entryId], on its own or through one of its groups. */
@@ -94,7 +100,7 @@ fun SectionEdit.sharedImpact(base: Library, programs: List<Program>): SharedImpa
  * new copy that only the section reads, the originals left as they were for the other sections.
  * A copy keeps the title it was given, or [copyTitle] of it when it was not renamed. A group the
  * section reads that holds a copied text reads the copy instead — itself copied when other sections
- * read it too.
+ * read it too. The subsections changed or made are saved as they are, a new one reading the copies too.
  */
 fun SectionEdit.withCopiesOfShared(
     base: Library,
@@ -118,10 +124,14 @@ fun SectionEdit.withCopiesOfShared(
     }
     fun entryId(id: String) = entryCopies[id]?.id ?: id
 
+    // The section's steps and those of the subsections made with it: what reads the copies.
+    val newBlocks = blocks.filter { base.block(it.id) == null }
+    val steps = section.items + newBlocks.flatMap { it.items }
+
     // The groups the section reads, their texts swapped for the copies; a shared one changed is copied.
     val groupOut = mutableMapOf<String, LibraryGroup>()
     val groupIds = mutableMapOf<String, String>()
-    section.items.filter { it.isGroup }.map { it.groupId }.distinct().forEach { id ->
+    steps.filter { it.isGroup }.map { it.groupId }.distinct().forEach { id ->
         val edited = draft.group(id) ?: return@forEach
         val group = edited.copy(items = edited.items.map { it.copy(entryId = entryId(it.entryId)) })
         val original = base.group(id)
@@ -141,19 +151,21 @@ fun SectionEdit.withCopiesOfShared(
     }
     // Groups changed that the section does not read (any more): kept unless others read them.
     groups.forEach { group ->
-        val handled = group.id in groupOut || section.items.any { it.groupId == group.id }
+        val handled = group.id in groupOut || steps.any { it.groupId == group.id }
         if (!handled && (base.group(group.id) == null || readers.ofGroup(group.id).isEmpty())) groupOut[group.id] = group
     }
 
-    val items = section.items.map { item ->
+    fun List<ProgramItem>.readingCopies() = map { item ->
         when {
             item.isGroup -> groupIds[item.groupId]?.let { item.copy(groupId = it) } ?: item
             item.type.isContent && item.entryId.isNotEmpty() -> item.copy(entryId = entryId(item.entryId))
             else -> item
         }
     }
+    val items = section.items.readingCopies()
+    val blocksOut = blocks.map { if (base.block(it.id) == null) it.copy(items = it.items.readingCopies()) else it }
     // The section's texts after the swap: a copy nothing reads is left out.
-    val read = items.mapTo(mutableSetOf()) { it.entryId } + groupOut.values.flatMap { g -> g.items.map { it.entryId } }
+    val read = (items + blocksOut.flatMap { it.items }).mapTo(mutableSetOf()) { it.entryId } + groupOut.values.flatMap { g -> g.items.map { it.entryId } }
     val entriesOut = entries.filter { it.id !in entryCopies } + entryCopies.values.filter { it.id in read }
-    return SectionEdit(section.copy(items = items), entriesOut, groupOut.values.toList())
+    return SectionEdit(section.copy(items = items), entriesOut, groupOut.values.toList(), blocksOut)
 }

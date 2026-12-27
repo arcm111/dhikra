@@ -63,7 +63,7 @@ import io.github.arcm111.dhikra.R
 import io.github.arcm111.dhikra.data.ItemType
 import io.github.arcm111.dhikra.data.ProgramItem
 import io.github.arcm111.dhikra.data.ProgramSection
-import io.github.arcm111.dhikra.data.usages
+import io.github.arcm111.dhikra.data.entryPlaces
 import io.github.arcm111.dhikra.ui.UiState
 import io.github.arcm111.dhikra.ui.library.CountStepper
 import io.github.arcm111.dhikra.ui.components.GoldInk
@@ -167,7 +167,7 @@ internal fun ReaderEditScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             // Shared texts change wherever they are read: said before anything is typed.
-            val shared = entry?.let { programs.usages(it.id) + library.groupsWith(it.id).size } ?: 0
+            val shared = entry?.let { programs.entryPlaces(it.id, library) } ?: 0
             if (shared > 1) EditNotice(stringResource(R.string.reader_edit_shared, uiDigits(shared)))
             if (entry != null || task) {
                 EditField(title, { title = it }, stringResource(R.string.reader_edit_title), singleLine = true)

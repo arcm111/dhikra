@@ -47,21 +47,27 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.arcm111.dhikra.R
+import io.github.arcm111.dhikra.data.LibraryBlock
 import io.github.arcm111.dhikra.data.Prayer
 import io.github.arcm111.dhikra.data.SectionTemplate
 import io.github.arcm111.dhikra.ui.components.PrayerIcon
 import io.github.arcm111.dhikra.ui.components.sectionIcon
+import io.github.arcm111.dhikra.ui.editor.SubsectionIcon
 import io.github.arcm111.dhikra.ui.uiDigits
 
 /**
  * The program's templates, over its sections while it is edited: a card each (a tap edits it), and
- * a «+» first to make one, a prayer template or a general one.
+ * a «+» first to make one, a prayer template, a general one or a subsection. The subsections ([blocks])
+ * come last: read by the sections and the templates, and made here only.
  */
 @Composable
 internal fun TemplatesStrip(
     templates: List<SectionTemplate>,
     onOpen: (SectionTemplate) -> Unit,
     onNew: (forPrayer: Boolean) -> Unit,
+    blocks: List<LibraryBlock>,
+    onOpenBlock: (LibraryBlock) -> Unit,
+    onNewBlock: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -102,19 +108,48 @@ internal fun TemplatesStrip(
                             leadingIcon = { Icon(sectionIcon(""), null, tint = scheme.primary) },
                             onClick = { choosing = false; onNew(false) },
                         )
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text(stringResource(R.string.template_kind_block))
+                                    Text(
+                                        stringResource(R.string.template_kind_block_hint),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = scheme.onSurfaceVariant,
+                                    )
+                                }
+                            },
+                            leadingIcon = { Icon(SubsectionIcon, null, tint = scheme.primary) },
+                            onClick = { choosing = false; onNewBlock() },
+                        )
                     }
                 }
             }
             items(templates, key = { it.id }) { template ->
-                TemplateCard(template, onClick = { onOpen(template) }, modifier = Modifier.widthIn(max = 200.dp))
+                TemplateCard(
+                    icon = sectionIcon(template.section.icon),
+                    title = template.section.title,
+                    caption = templateCaption(template),
+                    onClick = { onOpen(template) },
+                    modifier = Modifier.widthIn(max = 200.dp),
+                )
+            }
+            items(blocks, key = { "block/" + it.id }) { block ->
+                TemplateCard(
+                    icon = SubsectionIcon,
+                    title = block.title,
+                    caption = stringResource(R.string.type_subsection) + " · " + stepsText(block.items.size),
+                    onClick = { onOpenBlock(block) },
+                    modifier = Modifier.widthIn(max = 200.dp),
+                )
             }
         }
     }
 }
 
-/** A template: its icon, title, and its kind (a prayer's) or how many steps. */
+/** A template or a subsection: its icon, title, and its kind or how many steps. */
 @Composable
-private fun TemplateCard(template: SectionTemplate, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun TemplateCard(icon: ImageVector, title: String, caption: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
@@ -124,38 +159,40 @@ private fun TemplateCard(template: SectionTemplate, onClick: () -> Unit, modifie
         modifier = modifier.height(52.dp),
     ) {
         Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            TemplateIcon(template)
+            TemplateIcon(icon)
             Spacer(Modifier.width(10.dp))
             Column {
                 Text(
-                    template.section.title,
+                    title,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(templateCaption(template), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1)
+                Text(caption, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1)
             }
         }
     }
 }
 
 @Composable
-private fun TemplateIcon(template: SectionTemplate) {
+private fun TemplateIcon(icon: ImageVector) {
     val scheme = MaterialTheme.colorScheme
-    val icon: ImageVector = sectionIcon(template.section.icon)
     Box(
         Modifier.size(32.dp).background(scheme.primary.copy(alpha = 0.1f), CircleShape),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, null, tint = scheme.primary, modifier = Modifier.size(18.dp)) }
 }
 
+/** «٦ خطوات». */
+@Composable
+private fun stepsText(count: Int): String =
+    androidx.compose.ui.platform.LocalResources.current.getQuantityString(R.plurals.template_steps, count, uiDigits(count))
+
 /** «قالب صلاة · ٦ خطوات», or the steps alone. */
 @Composable
 private fun templateCaption(template: SectionTemplate): String {
-    val steps = androidx.compose.ui.platform.LocalResources.current.getQuantityString(
-        R.plurals.template_steps, template.section.items.size, uiDigits(template.section.items.size),
-    )
+    val steps = stepsText(template.section.items.size)
     return if (template.forPrayer) stringResource(R.string.template_kind_prayer) + " · " + steps else steps
 }
 

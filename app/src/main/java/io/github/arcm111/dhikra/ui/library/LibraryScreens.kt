@@ -144,9 +144,9 @@ import io.github.arcm111.dhikra.data.ProgramJson
 import io.github.arcm111.dhikra.data.QuranPassage
 import io.github.arcm111.dhikra.data.QuranRef
 import io.github.arcm111.dhikra.data.Surah
-import io.github.arcm111.dhikra.data.groupUsages
+import io.github.arcm111.dhikra.data.stepsReadingGroup
 import io.github.arcm111.dhikra.data.reads
-import io.github.arcm111.dhikra.data.usages
+import io.github.arcm111.dhikra.data.stepsReadingEntry
 import io.github.arcm111.dhikra.ui.components.DhikraHeader
 import io.github.arcm111.dhikra.ui.components.BeadsIcon
 import io.github.arcm111.dhikra.ui.components.MosqueIcon
@@ -1219,7 +1219,7 @@ fun CollectionScreen(
         EntryEditorDialog(
             type = type,
             initial = entry,
-            usages = programs.usages(entry.id),
+            usages = programs.stepsReadingEntry(entry.id, library),
             groups = library.groupsWith(entry.id).size,
             onDismiss = { editing = null },
             onSave = { onSave(it); editing = null },
@@ -1231,7 +1231,7 @@ fun CollectionScreen(
             type = type,
             initial = group,
             library = library,
-            usages = programs.groupUsages(group.id),
+            usages = programs.stepsReadingGroup(group.id, library),
             onDismiss = { editingGroup = null },
             onSave = { onSaveGroup(it); editingGroup = null },
             onSaveEntry = onSave,
@@ -2508,7 +2508,7 @@ fun LibraryTab(
         EntryEditorDialog(
             type = entry.type,
             initial = entry,
-            usages = programs.usages(entry.id),
+            usages = programs.stepsReadingEntry(entry.id, library),
             groups = library.groupsWith(entry.id).size,
             onDismiss = { editing = null },
             onSave = { onSave(it); editing = null },
@@ -2520,7 +2520,7 @@ fun LibraryTab(
             type = group.type,
             initial = group,
             library = library,
-            usages = programs.groupUsages(group.id),
+            usages = programs.stepsReadingGroup(group.id, library),
             onDismiss = { editingGroup = null },
             onSave = { onSaveGroup(it); editingGroup = null },
             onSaveEntry = onSave,

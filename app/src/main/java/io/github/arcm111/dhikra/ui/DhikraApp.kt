@@ -257,6 +257,8 @@ fun DhikraApp(viewModel: MainViewModel) {
         onSaveGroupCopy = viewModel::saveGroupCopy,
         onSaveSectionEdit = viewModel::saveSectionEdit,
         onSaveTemplate = viewModel::saveTemplate,
+        onSaveBlock = viewModel::saveBlock,
+        onDeleteBlock = viewModel::deleteBlock,
         onRestoreBundle = viewModel::restoreBundle,
         onDuplicateProgram = { viewModel.duplicateProgram(resources.getString(R.string.section_copy, state.program.name)) },
         onShareProgram = shareProgram,
