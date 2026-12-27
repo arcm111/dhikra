@@ -1,0 +1,18 @@
+<en-US>
+• Follow a recitation: the Quran opens where it is recited and lights each word
+• The ayah or the counter floats over your other apps
+• Three built-in programs, each starting from the prayers
+• Missed prayers to make up, and how early you pray, with a widget
+• New library, with templates for sections
+• Clearer main view, and simpler editing
+• Fixes and refinements
+</en-US>
+<ar>
+• متابعة التلاوة: يفتح المصحف عند موضع القراءة ويُبرز كل كلمة
+• الآية أو العدّاد يطفو فوق التطبيقات الأخرى
+• ثلاثة برامج جاهزة، تبدأ أقسامها بالصلوات
+• الصلوات الفائتة لقضائها، ومدى تبكيرك بالصلاة، مع أداة للشاشة الرئيسية
+• مكتبة جديدة، مع قوالب للأقسام
+• واجهة رئيسية أوضح، وتحرير أسهل
+• إصلاحات وتحسينات
+</ar>

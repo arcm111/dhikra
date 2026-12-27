@@ -9,12 +9,8 @@ import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.RowScope
-import io.github.arcm111.dhikra.ui.components.TaskIcon
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import io.github.arcm111.dhikra.data.PeriodProgress
 import io.github.arcm111.dhikra.data.ProgressPeriod
 import androidx.compose.ui.platform.LocalContext
@@ -22,26 +18,21 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.runtime.produceState
 import io.github.arcm111.dhikra.data.appPrayerTimes
-import io.github.arcm111.dhikra.ui.components.WarningIcon
 import io.github.arcm111.dhikra.ui.library.collectionName
-import io.github.arcm111.dhikra.ui.library.CollectionBar
+import io.github.arcm111.dhikra.ui.library.LibraryCard
+import io.github.arcm111.dhikra.ui.hub.tabName
+import io.github.arcm111.dhikra.ui.components.icon
 import io.github.arcm111.dhikra.ui.components.FieldShape
 import io.github.arcm111.dhikra.ui.components.dhikraFieldColors
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.animation.core.animateFloatAsState
 import io.github.arcm111.dhikra.ui.components.GoldInk
-import io.github.arcm111.dhikra.ui.components.Slice
-import io.github.arcm111.dhikra.ui.components.slice
-import io.github.arcm111.dhikra.ui.components.panelSlice
 import io.github.arcm111.dhikra.ui.editor.tintedHeader
 import io.github.arcm111.dhikra.ui.editor.sectionTone
 import io.github.arcm111.dhikra.ui.prayer.rememberSecondOfDay
-import io.github.arcm111.dhikra.ui.library.LibraryTab
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.runtime.mutableIntStateOf
-import io.github.arcm111.dhikra.ui.prayer.anchorShortLabel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -50,7 +41,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,12 +64,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.materialIcon
-import androidx.compose.material.icons.materialPath
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
@@ -91,7 +76,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.ui.platform.LocalResources
 import io.github.arcm111.dhikra.data.Program
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material3.Button
@@ -104,7 +88,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -118,7 +101,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -145,48 +127,32 @@ import io.github.arcm111.dhikra.ui.prayer.untilText
 import io.github.arcm111.dhikra.ui.theme.LocalDhikraPalette
 import io.github.arcm111.dhikra.ui.theme.MustardLight
 import io.github.arcm111.dhikra.ui.uiDigits
-import io.github.arcm111.dhikra.ui.prayer.shownName
-import io.github.arcm111.dhikra.ui.AppLanguage
-import io.github.arcm111.dhikra.ui.library.libraryCollections
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.vector.ImageVector
 import io.github.arcm111.dhikra.ui.components.LibraryIcon
 import io.github.arcm111.dhikra.ui.components.TodayIcon
 import io.github.arcm111.dhikra.ui.components.ProgramIcon
-import io.github.arcm111.dhikra.ui.home.ProgramSwitcher
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.border
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawOutline
 import io.github.arcm111.dhikra.data.DailyCounter
 import io.github.arcm111.dhikra.data.LibraryEntry
 import io.github.arcm111.dhikra.data.Library
 import io.github.arcm111.dhikra.data.ItemType
 import io.github.arcm111.dhikra.ui.components.FavouriteIcon
-import io.github.arcm111.dhikra.ui.library.EntryCard
-import io.github.arcm111.dhikra.ui.library.GroupEntryCard
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.ExtendedFloatingActionButton
-import io.github.arcm111.dhikra.ui.components.SectionIcon
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.ExperimentalFoundationApi
-import io.github.arcm111.dhikra.ui.components.HomeIcon
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.ColumnScope
@@ -195,58 +161,29 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.drawscope.clipRect
-import io.github.arcm111.dhikra.data.SectionClock
 import java.util.TimeZone
 import androidx.compose.ui.unit.sp
 import io.github.arcm111.dhikra.ui.components.starLattice
 import io.github.arcm111.dhikra.ui.components.NightInk
 import io.github.arcm111.dhikra.ui.theme.ForestLight
-import io.github.arcm111.dhikra.ui.components.StepNode
-import io.github.arcm111.dhikra.ui.components.TimelineRow
-import io.github.arcm111.dhikra.ui.components.TimelineSegments
-import io.github.arcm111.dhikra.ui.components.StepState
-import io.github.arcm111.dhikra.ui.components.StepNodeSize
-import io.github.arcm111.dhikra.ui.components.LocalSectionComplete
-import io.github.arcm111.dhikra.data.ProgramItem
 import io.github.arcm111.dhikra.data.Prayer
 import io.github.arcm111.dhikra.ui.theme.OrangeLight
 import io.github.arcm111.dhikra.ui.theme.Orange
-import io.github.arcm111.dhikra.ui.home.ProgramItemView
-import io.github.arcm111.dhikra.ui.home.nodeCenter
-import io.github.arcm111.dhikra.ui.components.HeadingNode
-import io.github.arcm111.dhikra.ui.components.HeadingNodeSize
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.layout.layout
 import kotlin.math.roundToInt
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material3.OutlinedButton
 
 /** Test tag of the day view's list. */
 const val DayTimelineTag = "day"
@@ -444,8 +381,8 @@ private fun DayView(
                     }
                 }
             }
-            // The Quran's and the collections' screens draw the same header themselves.
-            MainTab.Quran, MainTab.Collections -> Unit
+            // The Quran's and the library's screens draw the same header themselves.
+            MainTab.Quran, MainTab.Library -> Unit
         }
     }
     Box(Modifier.fillMaxSize()) {
@@ -539,15 +476,19 @@ private fun DayView(
                     onOpenSurah = actions.onOpenQuranAt,
                 )
             }
-            MainTab.Collections -> Box(underBar) {
-                io.github.arcm111.dhikra.ui.hub.HubScreen(
+            MainTab.Library -> Box(underBar) {
+                io.github.arcm111.dhikra.ui.hub.LibraryTab(
                     state = state,
                     actions = actions,
-                    onBack = { tab = MainTab.Program },
-                    onOpenHisn = actions.onOpenAdhkar,
-                    onOpenGuide = actions.onOpenGuide,
-                    onOpenItem = actions.onOpenHubItem,
-                    header = { below -> MainTabHeader(stringResource(R.string.tab_collections), headerColors, below) { menu() } },
+                    header = { below ->
+                        MainTabHeader(stringResource(R.string.library), headerColors, below) {
+                            IconButton(onClick = actions.onOpenFavourites) { Icon(FavouriteIcon, stringResource(R.string.favourites_title), tint = Color.White) }
+                            IconButton(onClick = actions.onOpenReminders) {
+                                Icon(io.github.arcm111.dhikra.ui.components.ReminderIcon, stringResource(R.string.reminders_title), tint = Color.White)
+                            }
+                            menu()
+                        }
+                    },
                 )
             }
         }
@@ -629,7 +570,7 @@ private enum class MainTab(val icon: ImageVector, val label: Int) {
     Program(ProgramIcon, R.string.tab_my_program),
     Prayer(io.github.arcm111.dhikra.ui.components.PrayerIcon, R.string.tab_prayer),
     Quran(io.github.arcm111.dhikra.ui.components.QuranIcon, R.string.tab_quran),
-    Collections(LibraryIcon, R.string.tab_collections),
+    Library(LibraryIcon, R.string.library),
 }
 
 /** The bar's own height (over the system's navigation bar), the counters' button rising above it. */
@@ -638,7 +579,7 @@ private val NAV_BAR_HEIGHT = 64.dp
 /**
  * The main view's bar at the bottom, light (the page's surface): the program and the prayer times,
  * the counters' round button in the middle — as the floating counter, green and gold ringed — then
- * the Quran and the collections; the tab shown lit (green, on a soft green pill).
+ * the Quran and the library; the tab shown lit (green, on a soft green pill).
  */
 @Composable
 private fun MainNavBar(selected: MainTab, onSelect: (MainTab) -> Unit, countersOpen: Boolean, onCounters: () -> Unit) {
@@ -658,7 +599,7 @@ private fun MainNavBar(selected: MainTab, onSelect: (MainTab) -> Unit, countersO
                 NavItem(MainTab.Prayer, selected, onSelect)
                 Spacer(Modifier.width(76.dp))
                 NavItem(MainTab.Quran, selected, onSelect)
-                NavItem(MainTab.Collections, selected, onSelect)
+                NavItem(MainTab.Library, selected, onSelect)
             }
         }
         // The counters: a round, gold-ringed button standing out of the bar.
@@ -805,110 +746,79 @@ private fun PrayerTabBody(
 }
 
 /**
- * The favourites, a screen of their own (from the menu): one collection at a time, switched in a
- * bar at the bottom; each opened in the reader; all shared as a Dhikra file.
+ * The favourites, a screen of their own (from the library): one collection at a time, under tabs;
+ * each opened in the reader; all shared as a Dhikra file.
  */
 @Composable
 internal fun FavouritesScreen(state: UiState, actions: HomeActions, onBack: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val layoutDirection = LocalLayoutDirection.current
-    val listState = rememberLazyListState()
+    val library = state.library
+    fun typeOf(ref: String): ItemType? {
+        val id = ref.substringAfter(':')
+        return if (ref.startsWith("group:")) library.group(id)?.type else library.entry(id)?.type
+    }
+    val types = io.github.arcm111.dhikra.ui.hub.LibraryTypes
+    val surahNames = io.github.arcm111.dhikra.ui.library.rememberSurahNames()
+    val withType = state.favourites.mapNotNull { ref -> typeOf(ref)?.let { ref to it } }
+    // The first tab that has any, until one is chosen.
+    var typeKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val type = typeKey?.let(ItemType::fromKey) ?: types.firstOrNull { type -> withType.any { it.second == type } } ?: types.first()
     Scaffold(
-        topBar = { io.github.arcm111.dhikra.ui.components.PageHeader(title = stringResource(R.string.favourites_title), onBack = onBack) },
+        topBar = {
+            io.github.arcm111.dhikra.ui.components.PageHeader(
+                title = stringResource(R.string.favourites_title),
+                onBack = onBack,
+                actions = {
+                    // The favourites as a Dhikra file, for another phone to import.
+                    if (state.favourites.isNotEmpty()) {
+                        IconButton(onClick = actions.onShareFavourites) { Icon(Icons.Outlined.Share, stringResource(R.string.share_favourites)) }
+                    }
+                },
+                below = {
+                    io.github.arcm111.dhikra.ui.components.IconTabs(
+                        tabs = types.map { it.icon to stringResource(it.tabName) },
+                        selected = types.indexOf(type),
+                        onSelect = { typeKey = types[it].key },
+                        modifier = Modifier.padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 8.dp),
+                    )
+                },
+            )
+        },
         containerColor = scheme.background,
     ) { padding ->
-        val contentPadding = PaddingValues(
-            start = padding.calculateStartPadding(layoutDirection) + 8.dp,
-            end = padding.calculateEndPadding(layoutDirection) + 16.dp,
-            top = padding.calculateTopPadding() + 12.dp,
-            bottom = padding.calculateBottomPadding() + 96.dp,
-        )
-        Box(Modifier.fillMaxSize()) {
-                val library = state.library
-                // The favourites of one collection at a time, switched in a bar at the bottom (as the library's).
-                fun typeOf(ref: String): ItemType? {
-                    val id = ref.substringAfter(':')
-                    return if (ref.startsWith("group:")) library.group(id)?.type else library.entry(id)?.type
+        val layoutDirection = LocalLayoutDirection.current
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = padding.calculateStartPadding(layoutDirection) + 16.dp,
+                end = padding.calculateEndPadding(layoutDirection) + 16.dp,
+                top = padding.calculateTopPadding() + 4.dp,
+                bottom = padding.calculateBottomPadding() + 24.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            val shown = withType.filter { it.second == type }.map { it.first }
+            if (shown.isEmpty()) {
+                item(key = "favouritesEmpty") {
+                    EmptyNote(
+                        if (withType.isEmpty()) stringResource(R.string.favourites_empty)
+                        else stringResource(R.string.favourites_empty_in, stringResource(type.collectionName)),
+                    )
                 }
-                val withType = state.favourites.mapNotNull { ref -> typeOf(ref)?.let { ref to it } }
-                var favouriteTypeKey by rememberSaveable { mutableStateOf<String?>(null) }
-                val favouriteType = favouriteTypeKey?.let(ItemType::fromKey)
-                    ?: ItemType.CONTENT.firstOrNull { type -> withType.any { it.second == type } } ?: ItemType.QURAN
-                LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = contentPadding) {
-                    item(key = "favouritesTitle") {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            TabHeading(
-                                title = stringResource(R.string.favourites_title),
-                                description = stringResource(R.string.favourites_subtitle),
-                                modifier = Modifier.weight(1f).padding(start = 8.dp, top = 4.dp),
-                            )
-                            // The favourites as a Dhikra file, for another phone to import.
-                            if (state.favourites.isNotEmpty()) {
-                                IconButton(onClick = actions.onShareFavourites) {
-                                    Icon(Icons.Outlined.Share, stringResource(R.string.share_favourites), tint = scheme.primary)
-                                }
-                            }
-                        }
-                    }
-                    val shown = withType.filter { it.second == favouriteType }.map { it.first }
-                    if (shown.isEmpty()) {
-                        item(key = "favouritesEmpty") {
-                            EmptyNote(
-                                if (withType.isEmpty()) stringResource(R.string.favourites_empty)
-                                else stringResource(R.string.favourites_empty_in, stringResource(favouriteType.collectionName)),
-                                Modifier.padding(start = 8.dp),
-                            )
-                        }
-                    }
-                    items(shown, key = { "favourite/$it" }) { ref ->
-                        val id = ref.substringAfter(':')
-                        val cardModifier = Modifier.padding(start = 8.dp, bottom = 10.dp).animateItem()
-                        val group = if (ref.startsWith("group:")) library.group(id) else null
-                        if (group != null) {
-                            GroupEntryCard(
-                                group = group,
-                                library = library,
-                                onClick = { actions.onOpenFavourite(ref) },
-                                favourite = true,
-                                onToggleFavourite = { actions.onToggleFavourite(ref) },
-                                modifier = cardModifier,
-                            )
-                        } else {
-                            library.entry(id)?.let { entry ->
-                                EntryCard(
-                                    entry = entry,
-                                    onClick = { actions.onOpenFavourite(ref) },
-                                    favourite = true,
-                                    onToggleFavourite = { actions.onToggleFavourite(ref) },
-                                    modifier = cardModifier,
-                                )
-                            }
-                        }
-                    }
-                }
-                CollectionBar(
-                    selected = favouriteType,
-                    onSelect = { chosen -> chosen?.let { favouriteTypeKey = it.key } },
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(
-                            start = contentPadding.calculateStartPadding(layoutDirection) + 8.dp,
-                            end = contentPadding.calculateEndPadding(layoutDirection),
-                            bottom = padding.calculateBottomPadding() + 12.dp,
-                        ),
+            }
+            items(shown, key = { "favourite/$it" }) { ref ->
+                LibraryCard(
+                    ref = ref,
+                    library = library,
+                    favourite = true,
+                    onToggleFavourite = { actions.onToggleFavourite(ref) },
+                    onClick = { actions.onOpenFavourite(ref) },
+                    modifier = Modifier.animateItem(),
+                    surahNames = surahNames,
                 )
+            }
         }
     }
-}
-
-
-/** The day view's tabs, in order: their icon, and their name for accessibility. */
-private enum class DayTab(val icon: ImageVector, val label: Int) {
-    Home(HomeIcon, R.string.tab_home),
-    /** The program: seen, edited, or as the day's timeline. */
-    Calendar(ProgramIcon, R.string.tab_program),
-    Favourites(FavouriteIcon, R.string.tab_favourites),
-    Library(LibraryIcon, R.string.library),
 }
 
 private val MaxContentWidth = 720.dp
@@ -1890,34 +1800,6 @@ private fun CounterPickerDialog(library: Library, added: List<String>, onPick: (
 // ------------------------------------------------------------------------------ Overview
 
 /**
- * A tab's heading (the calendar, the program, the favourites, the library): its title followed by a
- * rule fading out to the end, like a chapter's, with what the tab shows under it.
- */
-@Composable
-internal fun TabHeading(title: String, description: String, modifier: Modifier = Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val rule = scheme.primary.copy(alpha = 0.35f)
-    Column(modifier.fillMaxWidth().padding(bottom = 10.dp).semantics(mergeDescendants = true) { heading() }) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = scheme.primary)
-            Spacer(Modifier.width(12.dp))
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(1.5.dp)
-                    .background(Brush.horizontalGradient(if (rtl) listOf(Color.Transparent, rule) else listOf(rule, Color.Transparent)))
-            )
-        }
-        Text(
-            text = description,
-            style = MaterialTheme.typography.labelMedium,
-            color = scheme.onSurfaceVariant,
-        )
-    }
-}
-
-/**
  * Today's progress through the whole program: a ring with the share of steps done, a line saying
  * what is left (or that the day is complete), the steps done, and beside them the sections as a
  * small borderless table — a column per prayer time, headed by its first letter, with a small
@@ -2236,54 +2118,6 @@ internal val MustardDeep = Color(0xFFA9862C)
 internal val HeaderGlass = Color.White.copy(alpha = 0.10f)
 
 
-
-/**
- * The day view's tabs as one bar under the next prayer, in the same translucent glass: the icons
- * side by side, parted by faint lines; the selected one a brighter pane of the glass. Only
- * transparency draws it.
- */
-@Composable
-private fun DayTabBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = HeaderGlass,
-        contentColor = Color.White,
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Row(Modifier.height(48.dp).selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
-            DayTab.entries.forEachIndexed { index, tab ->
-                if (index > 0) {
-                    // No line beside the selected pane: it is set apart by its own glass.
-                    val quiet = index == selected || index - 1 == selected
-                    Box(
-                        Modifier
-                            .width(1.dp)
-                            .height(24.dp)
-                            .background(Color.White.copy(alpha = if (quiet) 0f else 0.16f))
-                    )
-                }
-                val isSelected = index == selected
-                val label = stringResource(tab.label)
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .background(Color.White.copy(alpha = if (isSelected) 0.18f else 0f))
-                        .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(index) })
-                        .semantics { contentDescription = label },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        tab.icon,
-                        contentDescription = null,
-                        tint = Color.White.copy(alpha = if (isSelected) 1f else 0.62f),
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-            }
-        }
-    }
-}
 
 /**
  * The program edited, over the whole screen: the program — its card, and every

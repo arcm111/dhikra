@@ -70,10 +70,6 @@
 
     <!-- Library -->
     <string name="library">Library</string>
-    <string name="library_hint">Your daily program\'s steps are built from the library\'s texts and groups</string>
-    <string name="library_tab_singles">Single</string>
-    <string name="library_tab_groups">Groups</string>
-    <string name="collection_counts">Texts: %1$s • Groups: %2$s</string>
     <string name="groups_empty">No groups yet. Gather several texts of this library into a group read one after the other.</string>
     <string name="group_texts_count">Texts: %1$s</string>
     <string name="group_count">Group · %1$s</string>
@@ -419,7 +415,7 @@
     <string name="panel_groups">Groups</string>
     <string name="panel_hisn">From Hisn al-Muslim</string>
     <string name="panel_surahs">Whole surahs</string>
-    <string name="panel_no_subsections">No subsections yet: create one under Templates while editing the program.</string>
+    <string name="panel_no_subsections">No subsections yet: create one under Templates, in the library or while editing the program.</string>
     <string name="panel_in_section">In section</string>
     <string name="drawer_search">Search %1$s</string>
     <string name="bin_remove">Drop here to remove from the section</string>
@@ -436,14 +432,11 @@
     <string name="overlay_auto_needs">Needs permission for Dhikra to show over other apps</string>
     <string name="reorder_handle">Drag to reorder</string>
     <string name="section_edit_hint">Tap a step to edit it; drag ≡ to change its order</string>
-    <string name="tab_home">Home</string>
     <string name="tab_schedule">Schedule</string>
     <string name="home_now">Now</string>
     <string name="home_full_schedule">Full schedule</string>
     <string name="home_now_empty">Nothing left for today</string>
     <string name="home_now_no_program">No sections in the program yet</string>
-    <string name="tab_program">Program</string>
-    <string name="tab_favourites">Favourites</string>
     <string name="counter_title">Daily counter</string>
     <string name="counter_add">Add dhikr</string>
     <string name="counter_empty">An open count for each dhikr, starting over every day. Add a dhikr from the library to count it whenever you like, and come back to carry on. The targets rise: 100, 300, 500, 1,000, 3,000, 5,000, 10,000.</string>
@@ -454,7 +447,6 @@
     <string name="counter_count_description">%1$s: %2$s of %3$s</string>
     <string name="counter_screen_title">Daily counter · target %1$s</string>
     <string name="favourites_title">Favourites</string>
-    <string name="favourites_subtitle">What you picked from the library, in one place</string>
     <string name="favourites_empty">Tap ♡ on any text or group in the library to find it here.</string>
     <string name="favourite_add">Add to favourites</string>
     <string name="favourite_remove">Remove from favourites</string>
@@ -942,7 +934,6 @@
     <string name="events_expected_note">Expected date: set by sighting the month\'s moon; it may come a day earlier or later.</string>
     <string name="sacred_month">A sacred month</string>
     <string name="legend_occasion">Occasion</string>
-    <string name="adhkar_title">Adhkar and du\'a</string>
     <string name="adhkar_search">Find an occasion or a dhikr</string>
     <string name="adhkar_credit">From «Hisn al-Muslim» by Sa\'id ibn Ali ibn Wahf al-Qahtani (may Allah have mercy on him).</string>
     <string name="adhkar_results_occasions">Occasions</string>
@@ -1045,30 +1036,14 @@
     <string name="guide_src_hadeethenc">Hadith explanations (optional, online)</string>
     <string name="guide_src_hadeethenc_details">HadeethEnc.com. Shown as published, with no modification, addition or deletion, and attributed to them; kept on the phone once fetched.</string>
     <string name="guide_src_hadeethenc_switch">Fetch explanations from the internet when asked</string>
-    <string name="hub_menu">Library hub (trial)</string>
-    <string name="hub_title">Library</string>
-    <string name="hub_search">Search adhkar and du\'a</string>
-    <string name="hub_sections">Sections</string>
-    <string name="hub_my_texts">My adhkar and du\'a</string>
-    <string name="hub_count">%1$s texts</string>
-    <string name="hub_hisn_note">Adhkar by occasion</string>
-    <string name="hub_guide_note">Step by step, with evidence</string>
     <string name="hub_all">All</string>
     <string name="hub_add">Add</string>
-    <string name="hub_add_text">%1$s: new text</string>
-    <string name="hub_add_group">New group</string>
-    <string name="hub_add_reminder">New reminder</string>
     <string name="hub_copy_edit">Copy to edit</string>
     <string name="hub_locked">Original (read only)</string>
-    <string name="hub_in_program">In my program</string>
-    <string name="hub_group_line">Group · %1$s texts</string>
-    <string name="hub_empty">Nothing here yet. Add with the + button.</string>
     <string name="tab_my_program">My program</string>
     <string name="tab_prayer">Prayer</string>
     <string name="tab_counters">Counters</string>
     <string name="tab_quran">Quran</string>
-    <string name="tab_collections">Collections</string>
-    <string name="hub_groups">Groups</string>
     <string name="template_new">New template</string>
     <string name="template_edit">Edit template</string>
     <string name="template_prayer_pinned">The prayer: always the first step</string>
@@ -1113,4 +1088,15 @@
     <string name="progress_details_sections">Today\'s sections</string>
     <string name="progress_of">%1$s/%2$s</string>
     <string name="change_program">Change program</string>
+    <string name="library_search">Search the library</string>
+    <string name="library_filter">Filter</string>
+    <string name="library_filter_on">Filter (on)</string>
+    <string name="library_mine">Added by me</string>
+    <string name="library_default">Default</string>
+    <string name="library_any_source">Mine and default</string>
+    <string name="library_singles">Single texts</string>
+    <string name="library_groups">Groups</string>
+    <string name="library_section_templates">Section templates</string>
+    <string name="library_subsections">Subsection templates</string>
+    <string name="templates_empty">No templates yet. Make one with +, then start your program\'s sections from it.</string>
 </resources>

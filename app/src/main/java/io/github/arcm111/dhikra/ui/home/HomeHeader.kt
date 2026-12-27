@@ -378,11 +378,8 @@ internal fun OverflowMenu(
             }
             changeProgram?.let { entry(R.string.change_program, { Icon(io.github.arcm111.dhikra.ui.components.ProgramIcon, null) }, it) }
             dayToggle?.let { (label, onClick) -> entry(label, { Icon(TodayIcon, null) }, onClick) }
-            entry(R.string.adhkar_title, { Icon(io.github.arcm111.dhikra.ui.components.BeadsIcon, null) }, actions.onOpenAdhkar)
+            entry(R.string.hisn_source, { Icon(io.github.arcm111.dhikra.ui.components.BeadsIcon, null) }, actions.onOpenAdhkar)
             entry(R.string.guide_title, { Icon(io.github.arcm111.dhikra.ui.components.DropIcon, null) }, actions.onOpenGuide)
-            // The favourites and the library (the collections, the prayer times, the Quran and the calendar are in the bar).
-            entry(R.string.favourites_title, { Icon(io.github.arcm111.dhikra.ui.components.FavouriteIcon, null) }, actions.onOpenFavourites)
-            entry(R.string.library, { Icon(io.github.arcm111.dhikra.ui.components.LibraryIcon, null) }, actions.onOpenLibrary)
             // The program followed, as a Dhikra file for another phone.
             entry(R.string.share_program, { Icon(Icons.Outlined.Share, null) }, actions.onShareProgram)
             HorizontalDivider()

@@ -54,15 +54,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.arcm111.dhikra.R
-import io.github.arcm111.dhikra.data.ArabicText
-import io.github.arcm111.dhikra.data.ItemType
 import io.github.arcm111.dhikra.data.ProgramJson
 import io.github.arcm111.dhikra.data.DhikraFile
 import io.github.arcm111.dhikra.reminder.ReminderScheduler
 import io.github.arcm111.dhikra.ui.editor.EditorScreen
 import io.github.arcm111.dhikra.ui.home.HomeActions
 import io.github.arcm111.dhikra.ui.home.HomeScreen
-import io.github.arcm111.dhikra.ui.library.CollectionScreen
 import io.github.arcm111.dhikra.ui.library.AboutScreen
 import io.github.arcm111.dhikra.ui.library.LibraryItemViewer
 import io.github.arcm111.dhikra.ui.library.SettingsActions
@@ -96,13 +93,11 @@ private object Route {
     const val QURAN = "quran"
     const val ADHKAR = "adhkar"
     const val GUIDE = "guide"
-    /** The library hub; a text or group opened from it ("hubitem/" + reference); the Quran at a place ("quranat/" + "sura,page"). */
-    const val HUB = "hub"
-    const val HUB_ITEM = "hubitem/"
+    /** The Quran at a place ("quranat/" + "sura,page"). */
     const val QURAN_AT = "quranat/"
-    /** The favourites and the library, screens of their own (from the menu). */
+    /** The favourites and the reminders' texts, screens of their own (from the library). */
     const val FAVOURITES = "favourites"
-    const val LIBRARY = "library"
+    const val REMINDERS = "reminders"
     /** The qibla compass (from the prayer tab, and the guide). */
     const val QIBLA = "qibla"
 
@@ -110,7 +105,6 @@ private object Route {
     const val FAVOURITE = "favourite/"
     /** The prayer times' settings (the times are on the main view's prayer tab). */
     const val PRAYER = "prayer"
-    const val COLLECTION = "collection/"
 
     /** The daily counter of one dhikr (its library entry id follows). */
     const val COUNTER = "counter/"
@@ -127,13 +121,11 @@ private object Route {
     /** Separates the screens of the saved back stack. */
     const val SEPARATOR = "|"
 
-    fun collection(type: ItemType) = COLLECTION + type.key
-
     /** How deep [route] is, to slide forwards or backwards. */
     fun depth(route: String) = when {
         route == TODAY -> 0
         route == HOME -> 1
-        route.startsWith(COLLECTION) -> 3
+        route.startsWith(ITEM) -> 3
         else -> 2
     }
 }
@@ -229,7 +221,6 @@ fun DhikraApp(viewModel: MainViewModel) {
         onSelectProgram = viewModel::selectProgram,
         onCreateProgram = { dialog = AppDialog.NewProgram },
         onEdit = { navigate(Route.EDITOR) },
-        onOpenCollection = { navigate(Route.collection(it)) },
         onOpenSettings = { navigate(Route.SETTINGS) },
         onOpenAbout = { navigate(Route.ABOUT) },
         onTextSize = { dialog = AppDialog.TextSize },
@@ -278,11 +269,9 @@ fun DhikraApp(viewModel: MainViewModel) {
         onOpenQuran = { navigate(Route.QURAN) },
         onOpenAdhkar = { navigate(Route.ADHKAR) },
         onOpenGuide = { navigate(Route.GUIDE) },
-        onOpenHub = { navigate(Route.HUB) },
-        onOpenHubItem = { ref -> navigate(Route.HUB_ITEM + ref) },
         onOpenQuranAt = { place -> navigate(Route.QURAN_AT + "${place.sura},${place.page}") },
         onOpenFavourites = { navigate(Route.FAVOURITES) },
-        onOpenLibrary = { navigate(Route.LIBRARY) },
+        onOpenReminders = { navigate(Route.REMINDERS) },
         onOpenQibla = { navigate(Route.QIBLA) },
     )
     val settingsActions = SettingsActions(
@@ -366,58 +355,12 @@ fun DhikraApp(viewModel: MainViewModel) {
                 current == Route.QURAN -> io.github.arcm111.dhikra.ui.quran.QuranScreen(state = state, actions = homeActions, onBack = back)
                 current == Route.ADHKAR -> io.github.arcm111.dhikra.ui.hisn.AdhkarScreen(state = state, actions = homeActions, onBack = back)
                 current == Route.GUIDE -> io.github.arcm111.dhikra.ui.guide.GuideScreen(state = state, actions = homeActions, onBack = back)
-                current == Route.HUB -> io.github.arcm111.dhikra.ui.hub.HubScreen(
-                    state = state,
-                    actions = homeActions,
-                    onBack = back,
-                    onOpenHisn = { navigate(Route.ADHKAR) },
-                    onOpenGuide = { navigate(Route.GUIDE) },
-                    onOpenItem = { ref -> navigate(Route.HUB_ITEM + ref) },
-                )
                 current == Route.FAVOURITES -> io.github.arcm111.dhikra.ui.today.FavouritesScreen(state = state, actions = homeActions, onBack = back)
-                current == Route.LIBRARY -> androidx.compose.material3.Scaffold(
-                    topBar = { io.github.arcm111.dhikra.ui.components.PageHeader(title = stringResource(R.string.library), onBack = back) },
-                    containerColor = androidx.compose.material3.MaterialTheme.colorScheme.background,
-                ) { padding ->
-                    io.github.arcm111.dhikra.ui.library.LibraryTab(
-                        library = state.library,
-                        programs = state.libraryReaders,
-                        favourites = state.favourites,
-                        onSave = viewModel::saveEntry,
-                        onDelete = viewModel::deleteEntry,
-                        onSaveGroup = viewModel::saveGroup,
-                        onDeleteGroup = viewModel::deleteGroup,
-                        onSaveGroupCopy = viewModel::saveGroupCopy,
-                        onToggleFavourite = viewModel::toggleFavourite,
-                        listState = androidx.compose.foundation.lazy.rememberLazyListState(),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 8.dp, end = 16.dp, top = padding.calculateTopPadding() + 12.dp, bottom = 24.dp),
-                        bottomInset = padding.calculateBottomPadding(),
-                        onOpenItem = { ref -> navigate(Route.ITEM + ref) },
-                        onShareItems = homeActions.onShareItems,
-                    )
-                }
+                current == Route.REMINDERS -> io.github.arcm111.dhikra.ui.hub.RemindersScreen(state = state, actions = homeActions, onBack = back)
                 current.startsWith(Route.QURAN_AT) -> {
                     val place = current.removePrefix(Route.QURAN_AT).split(',').mapNotNull { it.toIntOrNull() }
                         .takeIf { it.size == 2 }?.let { io.github.arcm111.dhikra.data.QuranPlace(it[0], it[1]) }
                     io.github.arcm111.dhikra.ui.quran.QuranScreen(state = state, actions = homeActions, onBack = back, openAt = place)
-                }
-                current.startsWith(Route.HUB_ITEM) -> {
-                    val ref = current.removePrefix(Route.HUB_ITEM)
-                    LibraryItemViewer(
-                        ref = ref,
-                        library = state.library,
-                        favourites = state.favourites,
-                        onToggleFavourite = viewModel::toggleFavourite,
-                        programs = state.libraryReaders,
-                        onSaveEntry = viewModel::saveEntry,
-                        onDeleteEntry = viewModel::deleteEntry,
-                        onSaveGroup = viewModel::saveGroup,
-                        onDeleteGroup = viewModel::deleteGroup,
-                        onShareFile = { shareItem(it) },
-                        onDismiss = back,
-                        textScale = state.textScale,
-                        lockOriginals = true,
-                    )
                 }
                 current == Route.CALENDAR -> io.github.arcm111.dhikra.ui.calendar.CalendarScreen(
                     onBack = back,
@@ -443,20 +386,6 @@ fun DhikraApp(viewModel: MainViewModel) {
                     onPrayerEnd = viewModel::setPrayerEndReminder,
                     prayerEndSound = state.prayerEndSound,
                     onPrayerEndSound = viewModel::setPrayerEndSound,
-                )
-                current.startsWith(Route.COLLECTION) -> CollectionScreen(
-                    type = ItemType.fromKey(current.removePrefix(Route.COLLECTION)),
-                    library = state.library,
-                    programs = state.libraryReaders,
-                    onBack = back,
-                    onSave = viewModel::saveEntry,
-                    onDelete = viewModel::deleteEntry,
-                    onSaveGroup = viewModel::saveGroup,
-                    onDeleteGroup = viewModel::deleteGroup,
-                    onSaveGroupCopy = viewModel::saveGroupCopy,
-                    favourites = state.favourites,
-                    onToggleFavourite = viewModel::toggleFavourite,
-                    onOpenItem = { ref -> navigate(Route.ITEM + ref) },
                 )
                 current == Route.TODAY -> TodayScreen(
                     state = state,
@@ -507,6 +436,7 @@ fun DhikraApp(viewModel: MainViewModel) {
                         onShareFile = { shareItem(it) },
                         onDismiss = back,
                         textScale = state.textScale,
+                        lockOriginals = true,
                     )
                 }
                 current.startsWith(Route.FAVOURITE) -> {

@@ -388,6 +388,20 @@ val SortIcon: ImageVector = lineIcon(
     "M14,16l3,3 3,-3",
 )
 
+/** A page laid out in empty blocks, a title over two columns: the templates new sections start from. */
+val TemplatesIcon: ImageVector = lineIcon(
+    "DhikraTemplates",
+    "M5,4h14a1,1 0 0 1 1,1v2.8a1,1 0 0 1 -1,1h-14a1,1 0 0 1 -1,-1v-2.8a1,1 0 0 1 1,-1z",
+    "M5,12.2h5a1,1 0 0 1 1,1v5.8a1,1 0 0 1 -1,1h-5a1,1 0 0 1 -1,-1v-5.8a1,1 0 0 1 1,-1z",
+    "M14.6,13h5.4",
+    "M14.6,16.1h5.4",
+    "M14.6,19.2h3.2",
+    autoMirror = true,
+)
+
+/** A funnel: choosing which items a list shows. */
+val FilterIcon: ImageVector = lineIcon("DhikraFilter", "M4,5h16l-6.2,7.4v6.1l-3.6,-2.2v-3.9z")
+
 /** A microphone on its stand: listening to what is said around the phone. */
 val MicIcon: ImageVector = lineIcon(
     "DhikraMic",

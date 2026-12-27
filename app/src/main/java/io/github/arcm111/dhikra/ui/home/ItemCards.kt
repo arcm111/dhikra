@@ -17,7 +17,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -31,7 +30,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -69,7 +67,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.arcm111.dhikra.R
-import io.github.arcm111.dhikra.data.ArabicText
 import io.github.arcm111.dhikra.data.ItemType
 import io.github.arcm111.dhikra.data.ProgramItem
 import io.github.arcm111.dhikra.ui.components.ExpandIcon
@@ -772,6 +769,8 @@ internal fun EditStepCard(
     panel: Color? = null,
     /** Under its header, inside the card: what it reads, unfolded (the section editor's drawer). */
     below: (@Composable ColumnScope.() -> Unit)? = null,
+    /** Held (picking cards, in the library). */
+    onLongClick: (() -> Unit)? = null,
     trailing: @Composable () -> Unit,
 ) {
     val colors = if (item.type == ItemType.TASK) taskColors() else stepColors()
@@ -797,7 +796,7 @@ internal fun EditStepCard(
         StepSurface(colors = colors, complete = false, focused = false, modifier = Modifier) {
           Column {
             Row(
-                Modifier.fillMaxWidth().clickable(onClick = onClick).height(IntrinsicSize.Min),
+                Modifier.fillMaxWidth().combinedClickable(onLongClick = onLongClick, onClick = onClick).height(IntrinsicSize.Min),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconPanel(item.type, complete = false, accent = panel) { tint ->

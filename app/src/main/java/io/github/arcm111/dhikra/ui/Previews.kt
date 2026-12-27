@@ -29,9 +29,6 @@ import io.github.arcm111.dhikra.ui.home.HomeActions
 import io.github.arcm111.dhikra.ui.home.HomeScreen
 import io.github.arcm111.dhikra.ui.home.ProgramItemView
 import io.github.arcm111.dhikra.ui.home.StepReader
-import io.github.arcm111.dhikra.ui.library.CollectionScreen
-import io.github.arcm111.dhikra.ui.library.GROUPS_TAB
-import io.github.arcm111.dhikra.ui.library.LibraryScreen
 import io.github.arcm111.dhikra.ui.library.QuranPassagePicker
 import io.github.arcm111.dhikra.ui.library.SettingsActions
 import io.github.arcm111.dhikra.ui.library.SettingsScreen
@@ -129,7 +126,6 @@ private val noHomeActions = HomeActions(
     onSelectProgram = {},
     onCreateProgram = {},
     onEdit = {},
-    onOpenCollection = {},
     onOpenSettings = {},
     onTextSize = {},
     onResetToday = {},
@@ -304,53 +300,6 @@ private fun SettingsPreview() {
         SettingsScreen(
             onBack = {},
             actions = SettingsActions({}, {}, {}, {}, {}, {}),
-        )
-    }
-}
-
-@Preview(name = "Library", showSystemUi = true, locale = "ar")
-@Composable
-private fun LibraryPreview() {
-    DhikraTheme {
-        LibraryScreen(
-            library = sample.library,
-            onBack = {},
-            onOpenCollection = {},
-        )
-    }
-}
-
-@Preview(name = "Collection", showSystemUi = true, locale = "ar")
-@Composable
-private fun CollectionPreview() {
-    DhikraTheme {
-        CollectionScreen(
-            type = ItemType.DUA,
-            library = sample.library,
-            programs = listOf(sample.program),
-            onBack = {},
-            onSave = {},
-            onDelete = {},
-            onSaveGroup = {},
-            onDeleteGroup = {},
-        )
-    }
-}
-
-@Preview(name = "Collection groups", showSystemUi = true, locale = "ar")
-@Composable
-private fun CollectionGroupsPreview() {
-    DhikraTheme {
-        CollectionScreen(
-            type = ItemType.DUA,
-            library = sample.library,
-            programs = listOf(sample.program),
-            onBack = {},
-            onSave = {},
-            onDelete = {},
-            onSaveGroup = {},
-            onDeleteGroup = {},
-            initialTab = GROUPS_TAB,
         )
     }
 }

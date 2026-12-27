@@ -44,7 +44,7 @@ class GuideScreenTest {
                         state = UiState(loading = false),
                         actions = HomeActions(
                             onSelectSection = {}, onSelectProgram = {}, onCreateProgram = {}, onEdit = {},
-                            onOpenCollection = {}, onOpenSettings = {}, onTextSize = { textSizeOpened = true },
+                            onOpenSettings = {}, onTextSize = { textSizeOpened = true },
                             onResetToday = {}, onIncrement = {}, onDecrement = {}, onRepetitionRead = { _, _ -> },
                             onSetComplete = { _, _ -> }, onResetItem = {},
                         ),

@@ -69,10 +69,6 @@
 
     <!-- Library -->
     <string name="library">المكتبة</string>
-    <string name="library_hint">نصوص المكتبة ومجموعاتها هي ما تُبنى منه خطوات برنامجك اليومي</string>
-    <string name="library_tab_singles">مفردة</string>
-    <string name="library_tab_groups">مجموعات</string>
-    <string name="collection_counts">النصوص: %1$s • المجموعات: %2$s</string>
     <string name="groups_empty">لا توجد مجموعات بعد. اجمع عدة نصوص من هذه المكتبة في مجموعة تُقرأ متتابعة.</string>
     <string name="group_texts_count">النصوص: %1$s</string>
     <string name="group_count">مجموعة · %1$s</string>
@@ -448,7 +444,7 @@
     <string name="panel_groups">مجموعات</string>
     <string name="panel_hisn">من حصن المسلم</string>
     <string name="panel_surahs">سور كاملة</string>
-    <string name="panel_no_subsections">لا أقسام فرعية بعد: أنشئها من «القوالب» في تعديل البرنامج.</string>
+    <string name="panel_no_subsections">لا أقسام فرعية بعد: أنشئها من «القوالب» في المكتبة أو في تعديل البرنامج.</string>
     <string name="panel_in_section">في القسم</string>
     <string name="drawer_search">ابحث في %1$s</string>
     <string name="bin_remove">أفلِتها هنا لإزالتها من القسم</string>
@@ -465,14 +461,11 @@
     <string name="overlay_auto_needs">يحتاج إلى السماح لذكرى بالظهور فوق التطبيقات الأخرى</string>
     <string name="reorder_handle">اسحب لإعادة الترتيب</string>
     <string name="section_edit_hint">اضغط خطوة لتعديلها، واسحب ≡ لتغيير ترتيبها</string>
-    <string name="tab_home">الرئيسية</string>
     <string name="tab_schedule">الجدول</string>
     <string name="home_now">الآن</string>
     <string name="home_full_schedule">الجدول كاملًا</string>
     <string name="home_now_empty">لا أقسام متبقية لليوم</string>
     <string name="home_now_no_program">لا أقسام في البرنامج بعد</string>
-    <string name="tab_program">البرنامج</string>
-    <string name="tab_favourites">المفضلة</string>
     <string name="counter_title">العدّاد اليومي</string>
     <string name="counter_add">إضافة ذكر</string>
     <string name="counter_empty">عدّ مفتوح لكل ذكر، يبدأ من جديد كل يوم. أضف ذكرًا من المكتبة لتعدّه متى شئت، وتعود إليه لتكمل العدّ. تتدرّج الأهداف: ١٠٠، ٣٠٠، ٥٠٠، ١٠٠٠، ٣٠٠٠، ٥٠٠٠، ١٠٠٠٠.</string>
@@ -483,7 +476,6 @@
     <string name="counter_count_description">%1$s: %2$s من %3$s</string>
     <string name="counter_screen_title">العدّاد اليومي · الهدف %1$s</string>
     <string name="favourites_title">المفضلة</string>
-    <string name="favourites_subtitle">ما اخترته من المكتبة، في مكان واحد</string>
     <string name="favourites_empty">اضغط ♡ على أي نص أو مجموعة في المكتبة لتجدها هنا.</string>
     <string name="favourite_add">إضافة إلى المفضلة</string>
     <string name="favourite_remove">إزالة من المفضلة</string>
@@ -978,7 +970,6 @@
     <string name="events_expected_note">تاريخ متوقع: يتحدد برؤية هلال الشهر، وقد يتقدم أو يتأخر يومًا.</string>
     <string name="sacred_month">من الأشهر الحرم</string>
     <string name="legend_occasion">مناسبة</string>
-    <string name="adhkar_title">الأذكار والأدعية</string>
     <string name="adhkar_search">ابحث عن مناسبة أو ذكر</string>
     <string name="adhkar_credit">من كتاب «حصن المسلم» للشيخ سعيد بن علي بن وهف القحطاني رحمه الله.</string>
     <string name="adhkar_results_occasions">المناسبات</string>
@@ -1101,30 +1092,14 @@
     <string name="guide_src_hadeethenc">شرح الأحاديث (اختياري، عبر الإنترنت)</string>
     <string name="guide_src_hadeethenc_details">موسوعة الأحاديث النبوية HadeethEnc.com. يُعرض الشرح كما نشرته الموسوعة دون تعديل أو زيادة أو حذف، مع نسبته إليها، ويُحفظ على الهاتف بعد جلبه.</string>
     <string name="guide_src_hadeethenc_switch">جلب الشرح من الإنترنت عند طلبه</string>
-    <string name="hub_menu">المكتبة الشاملة (تجريبي)</string>
-    <string name="hub_title">المكتبة</string>
-    <string name="hub_search">ابحث في الأذكار والأدعية</string>
-    <string name="hub_sections">الأقسام</string>
-    <string name="hub_my_texts">أذكاري وأدعيتي</string>
-    <string name="hub_count">%1$s نصًا</string>
-    <string name="hub_hisn_note">الأذكار بحسب المناسبة</string>
-    <string name="hub_guide_note">خطوة بخطوة مع الأدلة</string>
     <string name="hub_all">الكل</string>
     <string name="hub_add">إضافة</string>
-    <string name="hub_add_text">%1$s: نص جديد</string>
-    <string name="hub_add_group">مجموعة جديدة</string>
-    <string name="hub_add_reminder">تذكير جديد</string>
     <string name="hub_copy_edit">نسخ للتعديل</string>
     <string name="hub_locked">نص أصلي (للقراءة فقط)</string>
-    <string name="hub_in_program">في برنامجي</string>
-    <string name="hub_group_line">مجموعة · %1$s نصوص</string>
-    <string name="hub_empty">لا شيء هنا بعد. أضف بالزر +.</string>
     <string name="tab_my_program">برنامجي</string>
     <string name="tab_prayer">الصلاة</string>
     <string name="tab_counters">العدّادات</string>
     <string name="tab_quran">القرآن</string>
-    <string name="tab_collections">المجموعات</string>
-    <string name="hub_groups">مجاميع</string>
     <string name="template_new">قالب جديد</string>
     <string name="template_edit">تعديل القالب</string>
     <string name="template_prayer_pinned">الصلاة: أول خطوة دائمًا</string>
@@ -1177,4 +1152,15 @@
     <string name="progress_details_sections">أقسام اليوم</string>
     <string name="progress_of">%1$s\u200F/\u200F%2$s</string>
     <string name="change_program">تغيير البرنامج</string>
+    <string name="library_search">ابحث في المكتبة</string>
+    <string name="library_filter">تصفية</string>
+    <string name="library_filter_on">تصفية (مفعّلة)</string>
+    <string name="library_mine">من إضافتي</string>
+    <string name="library_default">افتراضي</string>
+    <string name="library_any_source">من إضافتي والافتراضي</string>
+    <string name="library_singles">النصوص المفردة</string>
+    <string name="library_groups">المجموعات</string>
+    <string name="library_section_templates">قوالب الأقسام</string>
+    <string name="library_subsections">قوالب الأقسام الفرعية</string>
+    <string name="templates_empty">لا توجد قوالب بعد. أنشئ قالبًا بالزر +، ثم ابدأ منه أقسام برنامجك.</string>
 </resources>

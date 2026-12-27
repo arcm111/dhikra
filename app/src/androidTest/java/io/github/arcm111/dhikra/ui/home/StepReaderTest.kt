@@ -109,7 +109,6 @@ class StepReaderTest {
                             onSelectProgram = {},
                             onCreateProgram = {},
                             onEdit = {},
-                            onOpenCollection = {},
                             onOpenSettings = {},
                             onTextSize = {},
                             onResetToday = {},

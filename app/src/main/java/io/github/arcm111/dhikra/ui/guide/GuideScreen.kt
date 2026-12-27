@@ -1075,7 +1075,7 @@ private fun CounterReader(guide: Guide, section: GuideSection, state: UiState, a
     val local = state.copy(progress = counts.toMap())
     val counting = remember(actions) {
         HomeActions(
-            onSelectSection = {}, onSelectProgram = {}, onCreateProgram = {}, onEdit = {}, onOpenCollection = {},
+            onSelectSection = {}, onSelectProgram = {}, onCreateProgram = {}, onEdit = {},
             onOpenSettings = {}, onTextSize = actions.onTextSize, onResetToday = {},
             onIncrement = { item -> counts[item.id] = ((counts[item.id] ?: 0) + 1).coerceAtMost(item.target) },
             onDecrement = { item -> counts[item.id] = ((counts[item.id] ?: 0) - 1).coerceAtLeast(0) },

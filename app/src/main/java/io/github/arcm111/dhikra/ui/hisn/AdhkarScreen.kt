@@ -100,7 +100,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * «الأذكار والأدعية»: Hisn al-Muslim's occasions by purpose — themes as a grid of cards, a theme's
+ * «حصن المسلم»: Hisn al-Muslim's occasions by purpose — themes as a grid of cards, a theme's
  * occasions as a list — or found by their words (an occasion's name, or any text's). An occasion
  * reads in the full-screen reader, its texts one after the other; a text can be kept as a favourite
  * or added to a section of the program (copied into the program's library then).
@@ -132,7 +132,7 @@ fun AdhkarScreen(state: UiState, actions: HomeActions, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             PageHeader(
-                title = theme?.name ?: stringResource(R.string.adhkar_title),
+                title = theme?.name ?: stringResource(R.string.hisn_source),
                 onBack = { if (theme != null) themeId = null else onBack() },
                 below = {
                     io.github.arcm111.dhikra.ui.components.SearchBox(

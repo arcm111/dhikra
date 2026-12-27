@@ -1,6 +1,5 @@
 package io.github.arcm111.dhikra.ui.home
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.SizeTransform
@@ -14,7 +13,6 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -76,7 +74,6 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
@@ -116,8 +113,6 @@ class HomeActions(
     val onSelectProgram: (String) -> Unit,
     val onCreateProgram: () -> Unit,
     val onEdit: () -> Unit,
-    /** Opens one of the library's collections (the library is a tab of the day view). */
-    val onOpenCollection: (ItemType) -> Unit,
     val onOpenSettings: () -> Unit,
     /** Opens «عن التطبيق»: its version, licence, privacy policy and sources. */
     val onOpenAbout: () -> Unit = {},
@@ -168,8 +163,6 @@ class HomeActions(
     val onRestoreBundle: (io.github.arcm111.dhikra.data.ProgramBundle) -> Unit = {},
     /** Shares the favourites, or a library text or group ([io.github.arcm111.dhikra.data.Favourites] reference), as a Dhikra file. */
     val onShareFavourites: () -> Unit = {},
-    /** Opens a library text or group ([io.github.arcm111.dhikra.data.Favourites] reference) full screen, to read. */
-    val onOpenItem: (String) -> Unit = {},
     /** Shares several library texts or groups of one collection as one Dhikra file. */
     val onShareItems: (List<String>) -> Unit = {},
     /** Yesterday's program: take it up again, go back to today's, or put the offer aside. */
@@ -186,15 +179,13 @@ class HomeActions(
     val onOpenAdhkar: () -> Unit = {},
     /** Opens the purification and prayer guide. */
     val onOpenGuide: () -> Unit = {},
-    /** Opens the library hub (in trial, beside the screens it is to replace). */
-    val onOpenHub: () -> Unit = {},
-    /** Opens a text or group from the collections (its originals locked: copied to edit). */
-    val onOpenHubItem: (String) -> Unit = {},
+    /** Opens a library text or group ([io.github.arcm111.dhikra.data.Favourites] reference) full screen (the app's own locked: copied to edit). */
+    val onOpenItem: (String) -> Unit = {},
     /** Opens the Quran's reader at a place. */
     val onOpenQuranAt: (io.github.arcm111.dhikra.data.QuranPlace) -> Unit = {},
-    /** Opens the favourites, and the library, as screens of their own (from the menu). */
+    /** Opens the favourites, and the reminders' texts, as screens of their own (from the library). */
     val onOpenFavourites: () -> Unit = {},
-    val onOpenLibrary: () -> Unit = {},
+    val onOpenReminders: () -> Unit = {},
     /** Opens the qibla compass. */
     val onOpenQibla: () -> Unit = {},
     /** The progress over a week, month or year (from the days' records), for the progress card. */

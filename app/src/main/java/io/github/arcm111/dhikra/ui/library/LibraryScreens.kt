@@ -5,27 +5,21 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.role
 import io.github.arcm111.dhikra.ui.components.PageHeader
 import io.github.arcm111.dhikra.ui.theme.LocalDhikraPalette
-import io.github.arcm111.dhikra.ui.components.PopupLabel
 import io.github.arcm111.dhikra.data.Quran
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.material3.Checkbox
-import androidx.compose.foundation.combinedClickable
 import io.github.arcm111.dhikra.ui.formatClock
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material.icons.filled.Notifications
 import io.github.arcm111.dhikra.reminder.InspirationReminders
-import io.github.arcm111.dhikra.data.readsGroup
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import io.github.arcm111.dhikra.ui.components.slice
-import io.github.arcm111.dhikra.ui.components.panelSlice
-import androidx.compose.ui.focus.focusRequester
 import kotlinx.coroutines.launch
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material.icons.filled.ArrowDropDown
 import io.github.arcm111.dhikra.ui.home.label
+import io.github.arcm111.dhikra.ui.home.EditStepCard
+import io.github.arcm111.dhikra.data.ProgramItem
 import io.github.arcm111.dhikra.ui.components.CompactTextField
 import io.github.arcm111.dhikra.ui.components.EditorPopup
 import io.github.arcm111.dhikra.ui.components.EditorPopupTitle
@@ -52,7 +46,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -63,15 +56,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -80,26 +69,20 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -130,8 +113,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import io.github.arcm111.dhikra.R
 import io.github.arcm111.dhikra.data.ArabicText
 import io.github.arcm111.dhikra.data.GroupItem
@@ -139,39 +120,27 @@ import io.github.arcm111.dhikra.data.ItemType
 import io.github.arcm111.dhikra.data.Library
 import io.github.arcm111.dhikra.data.LibraryEntry
 import io.github.arcm111.dhikra.data.LibraryGroup
-import io.github.arcm111.dhikra.data.Program
 import io.github.arcm111.dhikra.data.ProgramJson
 import io.github.arcm111.dhikra.data.QuranPassage
 import io.github.arcm111.dhikra.data.QuranRef
 import io.github.arcm111.dhikra.data.Surah
-import io.github.arcm111.dhikra.data.stepsReadingGroup
 import io.github.arcm111.dhikra.data.reads
-import io.github.arcm111.dhikra.data.stepsReadingEntry
-import io.github.arcm111.dhikra.ui.components.DhikraHeader
 import io.github.arcm111.dhikra.ui.components.BeadsIcon
 import io.github.arcm111.dhikra.ui.components.MosqueIcon
 import io.github.arcm111.dhikra.ui.components.PrayerIcon
 import io.github.arcm111.dhikra.ui.components.ReminderSoundDialog
 import io.github.arcm111.dhikra.ui.components.reminderSoundLabel
-import io.github.arcm111.dhikra.ui.components.HeaderTab
-import io.github.arcm111.dhikra.ui.components.Pill
 import io.github.arcm111.dhikra.ui.components.QuranIcon
 import io.github.arcm111.dhikra.ui.components.StarOrnamentIcon
-import io.github.arcm111.dhikra.ui.components.headerAppBarColors
 import io.github.arcm111.dhikra.ui.components.icon
-import io.github.arcm111.dhikra.ui.home.GroupBadge
 import io.github.arcm111.dhikra.ui.home.colors
 import io.github.arcm111.dhikra.ui.theme.ReadingStyles
 import io.github.arcm111.dhikra.ui.uiDigits
-import io.github.arcm111.dhikra.data.Favourites
 import io.github.arcm111.dhikra.ui.components.FavouriteIcon
 import io.github.arcm111.dhikra.ui.components.FavouriteFilledIcon
 import androidx.compose.material.icons.outlined.Info
 import io.github.arcm111.dhikra.data.newId
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.safeDrawing
 import io.github.arcm111.dhikra.ui.components.clearButton
-import io.github.arcm111.dhikra.ui.components.DialogSystemBarIcons
 import androidx.compose.material3.Slider
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.viewinterop.AndroidView
@@ -208,76 +177,6 @@ class SettingsActions(
 @Composable
 private fun ScreenHeader(title: String, onBack: () -> Unit, tabs: (@Composable () -> Unit)? = null) {
     PageHeader(title = title, onBack = onBack, below = tabs)
-}
-
-/**
- * The library's four collections, each with how many texts and groups it holds: the library tab of
- * the day view (and [LibraryScreen]).
- */
-fun LazyListScope.libraryCollections(
-    library: Library,
-    onOpenCollection: (ItemType) -> Unit,
-    modifier: Modifier = Modifier,
-    /** The line saying what the library is for (left out where a heading already says it). */
-    showHint: Boolean = true,
-) {
-    if (showHint) item {
-        Text(
-            text = stringResource(R.string.library_hint),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = modifier.padding(start = 8.dp, end = 8.dp, bottom = 4.dp),
-        )
-    }
-    item {
-        SettingsGroup(modifier) {
-            ItemType.CONTENT.forEachIndexed { index, type ->
-                if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                val colors = type.colors()
-                SettingsRow(
-                    title = stringResource(type.collectionName),
-                    subtitle = stringResource(
-                        R.string.collection_counts,
-                        uiDigits(library.ofType(type).size),
-                        uiDigits(library.groupsOfType(type).size),
-                    ),
-                    leading = {
-                        Box(
-                            Modifier.size(40.dp).clip(CircleShape).background(
-                                colors.accent.copy(alpha = 0.13f)
-                            ),
-                            contentAlignment = Alignment.Center,
-                        ) { Icon(type.icon, null, tint = colors.accent, modifier = Modifier.size(22.dp)) }
-                    },
-                    chevron = true,
-                    onClick = { onOpenCollection(type) },
-                )
-            }
-        }
-    }
-}
-
-/** The library on a screen of its own: its four collections and how many texts each holds. */
-@Composable
-fun LibraryScreen(library: Library, onBack: () -> Unit, onOpenCollection: (ItemType) -> Unit) {
-    Scaffold(
-        topBar = { ScreenHeader(stringResource(R.string.library), onBack) },
-        containerColor = MaterialTheme.colorScheme.background,
-    ) { padding ->
-        val layoutDirection = LocalLayoutDirection.current
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().consumeWindowInsets(padding),
-            contentPadding = PaddingValues(
-                start = padding.calculateStartPadding(layoutDirection) + 16.dp,
-                end = padding.calculateEndPadding(layoutDirection) + 16.dp,
-                top = padding.calculateTopPadding() + 16.dp,
-                bottom = padding.calculateBottomPadding() + 24.dp,
-            ),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            libraryCollections(library, onOpenCollection)
-        }
-    }
 }
 
 @Composable
@@ -1069,205 +968,12 @@ private fun SettingsRow(
 
 // ------------------------------------------------------------------------------ Collection
 
-/** Index of the tab showing the groups of a collection (the first one shows its single texts). */
-const val GROUPS_TAB = 1
-
-/**
- * One library collection, in two tabs: its single texts, and its groups of texts (read one after
- * the other). Both are searchable, with add / edit / delete.
- */
-@Composable
-fun CollectionScreen(
-    type: ItemType,
-    library: Library,
-    /** All the user's programs: a text is "in the program" when one of them reads it. */
-    programs: List<Program>,
-    onBack: () -> Unit,
-    onSave: (LibraryEntry) -> Unit,
-    onDelete: (String) -> Unit,
-    onSaveGroup: (LibraryGroup) -> Unit,
-    onDeleteGroup: (String) -> Unit,
-    initialTab: Int = 0,
-    /** Saves a copy of a group (the copy, the original's id), placed right after the original. */
-    onSaveGroupCopy: (LibraryGroup, String) -> Unit = { copy, _ -> onSaveGroup(copy) },
-    /** The favourites ([Favourites] references), and marking or unmarking one. */
-    favourites: List<String> = emptyList(),
-    onToggleFavourite: (String) -> Unit = {},
-    /** Opens a text or group ([Favourites] reference) full screen, to read. */
-    onOpenItem: (String) -> Unit = {},
-) {
-    var tab by rememberSaveable { mutableIntStateOf(initialTab) }
-
-    var query by rememberSaveable { mutableStateOf("") }
-    val resources = LocalResources.current
-    var editing by remember { mutableStateOf<LibraryEntry?>(null) }
-    var editingGroup by remember { mutableStateOf<LibraryGroup?>(null) }
-    var adding by rememberSaveable { mutableStateOf(false) }
-    val groupsTab = tab == GROUPS_TAB
-    val entries = library.ofType(type)
-    val groups = library.groupsOfType(type)
-    val key = ArabicText.searchKey(query)
-    val shownEntries = remember(entries, key) { if (key.isEmpty()) entries else entries.filter { it.matches(key) } }
-    val shownGroups = remember(groups, library, key) {
-        if (key.isEmpty()) groups
-        else groups.filter { group ->
-            ArabicText.searchKey(group.title + " " + group.description).contains(key) ||
-                group.items.any { library.entry(it.entryId)?.matches(key) == true }
-        }
-    }
-
-    Scaffold(
-        topBar = {
-            ScreenHeader(stringResource(type.collectionName), onBack) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp).selectableGroup(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    CollectionTab(R.string.library_tab_singles, entries.size, selected = !groupsTab) { tab = 0 }
-                    CollectionTab(R.string.library_tab_groups, groups.size, selected = groupsTab) { tab = GROUPS_TAB }
-                }
-            }
-        },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                onClick = { adding = true },
-                icon = { Icon(Icons.Filled.Add, null) },
-                text = { Text(stringResource(if (groupsTab) R.string.add_group else R.string.add_entry)) },
-            )
-        },
-        containerColor = MaterialTheme.colorScheme.background,
-    ) { padding ->
-        val layoutDirection = LocalLayoutDirection.current
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().consumeWindowInsets(padding),
-            contentPadding = PaddingValues(
-                start = padding.calculateStartPadding(layoutDirection) + 16.dp,
-                end = padding.calculateEndPadding(layoutDirection) + 16.dp,
-                top = padding.calculateTopPadding() + 16.dp,
-                bottom = padding.calculateBottomPadding() + 96.dp,
-            ),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (type == ItemType.QURAN) {
-                item(key = "source") { QuranSourceNote() }
-            }
-            if (entries.isNotEmpty() || groups.isNotEmpty()) {
-                item(key = "search") { SearchField(query, onQueryChange = { query = it }) }
-            }
-            if (groupsTab) {
-                if (shownGroups.isEmpty()) {
-                    item(key = "empty") { EmptyText(if (groups.isEmpty()) R.string.groups_empty else R.string.no_results) }
-                }
-                items(shownGroups, key = { "group:" + it.id }) { group ->
-                    GroupEntryCard(
-                        group = group,
-                        library = library,
-                        inProgram = programs.readsGroup(group.id, library),
-                        onClick = { onOpenItem(Favourites.group(group.id)) },
-                        favourite = Favourites.group(group.id) in favourites,
-                        onToggleFavourite = { onToggleFavourite(Favourites.group(group.id)) },
-                        onDuplicate = {
-                            // The copy is saved at once, right after the original, and opened to rename it.
-                            library.duplicateGroup(group.id) { resources.getString(R.string.section_copy, it) }?.let { (_, copy) ->
-                                onSaveGroupCopy(copy, group.id)
-                                editingGroup = copy
-                            }
-                        },
-                        modifier = Modifier.animateItem(),
-                    )
-                }
-            } else {
-                if (shownEntries.isEmpty()) {
-                    item(key = "empty") { EmptyText(if (entries.isEmpty()) R.string.collection_empty else R.string.no_results) }
-                }
-                items(shownEntries, key = { "entry:" + it.id }) { entry ->
-                    EntryCard(
-                        entry = entry,
-                        inProgram = programs.reads(entry.id, library),
-                        onClick = { onOpenItem(Favourites.entry(entry.id)) },
-                        favourite = Favourites.entry(entry.id) in favourites,
-                        onToggleFavourite = { onToggleFavourite(Favourites.entry(entry.id)) },
-                        modifier = Modifier.animateItem(),
-                    )
-                }
-            }
-        }
-    }
-
-    if (adding) {
-        if (groupsTab) {
-            GroupEditorDialog(
-                type = type,
-                initial = null,
-                library = library,
-                onDismiss = { adding = false },
-                onSave = { onSaveGroup(it); adding = false },
-                onSaveEntry = onSave,
-            )
-        } else {
-            EntryEditorDialog(
-                type = type,
-                initial = null,
-                onDismiss = { adding = false },
-                onSave = { onSave(it); adding = false },
-            )
-        }
-    }
-    editing?.let { entry ->
-        EntryEditorDialog(
-            type = type,
-            initial = entry,
-            usages = programs.stepsReadingEntry(entry.id, library),
-            groups = library.groupsWith(entry.id).size,
-            onDismiss = { editing = null },
-            onSave = { onSave(it); editing = null },
-            onDelete = { onDelete(entry.id); editing = null },
-        )
-    }
-    editingGroup?.let { group ->
-        GroupEditorDialog(
-            type = type,
-            initial = group,
-            library = library,
-            usages = programs.stepsReadingGroup(group.id, library),
-            onDismiss = { editingGroup = null },
-            onSave = { onSaveGroup(it); editingGroup = null },
-            onSaveEntry = onSave,
-            onDelete = { onDeleteGroup(group.id); editingGroup = null },
-        )
-    }
-}
-
-/** A tab of a collection: its name and how many items it holds. */
-@Composable
-private fun CollectionTab(label: Int, count: Int, selected: Boolean, onClick: () -> Unit) {
-    // On the page: filled in green when chosen, outlined otherwise.
-    val scheme = MaterialTheme.colorScheme
-    Surface(
-        selected = selected,
-        onClick = onClick,
-        shape = CircleShape,
-        color = if (selected) scheme.primary else scheme.surfaceContainerLowest,
-        contentColor = if (selected) scheme.onPrimary else scheme.primary,
-        border = if (selected) null else BorderStroke(1.dp, scheme.primary.copy(alpha = 0.4f)),
-        modifier = Modifier.semantics { role = Role.Tab },
-    ) {
-        Row(Modifier.height(40.dp).padding(start = 14.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(label), style = MaterialTheme.typography.labelLarge, maxLines = 1)
-            Spacer(Modifier.width(8.dp))
-            Text(uiDigits(count), style = MaterialTheme.typography.labelMedium, maxLines = 1)
-        }
-    }
-}
-
 @Composable
 internal fun SearchField(query: String, onQueryChange: (String) -> Unit) =
     io.github.arcm111.dhikra.ui.components.SearchBox(value = query, onValueChange = onQueryChange, placeholder = stringResource(R.string.search))
 
 @Composable
-private fun EmptyText(text: Int) {
+internal fun EmptyText(text: Int) {
     Text(
         text = stringResource(text),
         style = MaterialTheme.typography.bodyMedium,
@@ -1284,66 +990,6 @@ internal val LibraryEntry.previewText: String
 /** Whether the entry's title, description or text contains the search [key] (see [ArabicText.searchKey]). */
 internal fun LibraryEntry.matches(key: String): Boolean =
     ArabicText.searchKey("$title $description $text").contains(key)
-
-/** A library text, tinted with its collection's colors (the Quran on its dark green). */
-@Composable
-fun EntryCard(
-    entry: LibraryEntry,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    inProgram: Boolean = false,
-    selected: Boolean = false,
-    /** Adds the favourite heart: filled when [favourite], tapping it marks or unmarks the text. */
-    onToggleFavourite: (() -> Unit)? = null,
-    favourite: Boolean = false,
-) {
-    val colors = entry.type.colors()
-    Surface(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.large,
-        color = colors.container,
-        border = when {
-            selected -> androidx.compose.foundation.BorderStroke(2.dp, colors.accent)
-            colors.border.alpha > 0f -> androidx.compose.foundation.BorderStroke(1.dp, colors.border)
-            else -> null
-        },
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = entry.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = if (entry.type == ItemType.QURAN) colors.accent else colors.ink,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                if (inProgram) {
-                    io.github.arcm111.dhikra.ui.components.Pill(stringResource(R.string.entry_in_program), colors.accent)
-                }
-                onToggleFavourite?.let { FavouriteButton(favourite, colors.accent, it) }
-            }
-            if (entry.description.isNotBlank()) {
-                Text(
-                    text = entry.description,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.ink.copy(alpha = 0.7f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Text(
-                text = entry.previewText,
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.ink.copy(alpha = 0.85f),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 6.dp),
-            )
-        }
-    }
-}
 
 private const val BASMALA = "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ"
 private const val ISTIADHA = "أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ"
@@ -1697,80 +1343,6 @@ private fun SaveAsNewDialog(initialName: String, onDismiss: () -> Unit, onSave: 
 @Composable
 internal fun ItemType.surfaceAccent(): Color = colors().accent
 
-/** A group of the library: its badge, title, description and the titles of its texts in order. */
-@Composable
-fun GroupEntryCard(
-    group: LibraryGroup,
-    library: Library,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    inProgram: Boolean = false,
-    selected: Boolean = false,
-    /** Adds a menu to the card with «تعديل» ([onClick]) and «تكرار» (this). */
-    onDuplicate: (() -> Unit)? = null,
-    /** Adds the favourite heart: filled when [favourite], tapping it marks or unmarks the group. */
-    onToggleFavourite: (() -> Unit)? = null,
-    favourite: Boolean = false,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val accent = group.type.surfaceAccent()
-    val border = group.type.colors().border
-    val titles = group.items.mapNotNull { item ->
-        library.entry(item.entryId)?.let { entry ->
-            if (item.count > 1) entry.title + " " + stringResource(R.string.times_count, uiDigits(item.count))
-            else entry.title
-        }
-    }
-    Surface(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.large,
-        color = scheme.surfaceContainerLowest,
-        border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) accent else border),
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp)) {
-            GroupBadge(group.type, group.items.size, modifier = Modifier.padding(top = 2.dp), size = 40.dp)
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = group.title,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = scheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (inProgram) Pill(stringResource(R.string.entry_in_program), accent)
-                    onToggleFavourite?.let { FavouriteButton(favourite, accent, it) }
-                    if (onDuplicate != null) GroupCardMenu(onEdit = onClick, onDuplicate = onDuplicate)
-                }
-                Text(
-                    text = listOf(
-                        stringResource(R.string.group_texts_count, uiDigits(titles.size)),
-                        if (group.isChoice) {
-                            stringResource(R.string.group_required_short, uiDigits(group.required))
-                        } else "",
-                        group.description,
-                    ).filter { it.isNotBlank() }.joinToString(" • "),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = accent,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = titles.joinToString(stringResource(R.string.list_separator)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
-            }
-        }
-    }
-}
-
 /** The heart on a library card: filled once the text or group is a favourite. */
 @Composable
 private fun FavouriteButton(favourite: Boolean, accent: Color, onToggle: () -> Unit) {
@@ -1786,14 +1358,14 @@ private fun FavouriteButton(favourite: Boolean, accent: Color, onToggle: () -> U
 
 /** A library group's menu: edit it, or make a copy of it. */
 @Composable
-private fun GroupCardMenu(onEdit: () -> Unit, onDuplicate: () -> Unit) {
+private fun GroupCardMenu(onEdit: (() -> Unit)?, onDuplicate: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }, modifier = Modifier.size(36.dp)) {
             Icon(Icons.Filled.MoreVert, stringResource(R.string.action_more))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
+            if (onEdit != null) DropdownMenuItem(
                 text = { Text(stringResource(R.string.edit_group)) },
                 leadingIcon = { Icon(Icons.Filled.Edit, null) },
                 onClick = { open = false; onEdit() },
@@ -2285,256 +1857,12 @@ private fun <T> List<T>.moved(index: Int, delta: Int): List<T> {
     return toMutableList().also { it.add(target, it.removeAt(index)) }
 }
 
-// ------------------------------------------------------------------------------ Library tab
-
-/**
- * The library tab of the day view, compact: one toolbar row (the collection, its texts or groups,
- * search behind an icon, adding), then its texts as slim rows in one framed panel — as the day's
- * prayer panels — and the collections switched in a bar at the bottom.
- */
-@Composable
-fun LibraryTab(
-    library: Library,
-    programs: List<Program>,
-    favourites: List<String>,
-    onSave: (LibraryEntry) -> Unit,
-    onDelete: (String) -> Unit,
-    onSaveGroup: (LibraryGroup) -> Unit,
-    onDeleteGroup: (String) -> Unit,
-    onSaveGroupCopy: (LibraryGroup, String) -> Unit,
-    onToggleFavourite: (String) -> Unit,
-    listState: androidx.compose.foundation.lazy.LazyListState,
-    contentPadding: PaddingValues,
-    /** The room the system bars take at the bottom (the collections' bar sits above it). */
-    bottomInset: androidx.compose.ui.unit.Dp,
-    /** Opens a text or group ([Favourites] reference) full screen, to read. */
-    onOpenItem: (String) -> Unit = {},
-    /** Shares texts or groups ([Favourites] references, of one collection) as one Dhikra file. */
-    onShareItems: (List<String>) -> Unit = {},
-) {
-    var typeKey by rememberSaveable { mutableStateOf(ItemType.QURAN.key) }
-    // The random reminders, a place of their own in the bar (their texts kept apart from the collections).
-    val remindersShown = typeKey == REMINDERS_KEY
-    var newReminderType by rememberSaveable { mutableStateOf<String?>(null) }
-    // The texts or groups picked to share ([Favourites] references), in the order picked; empty when not selecting.
-    var picked by rememberSaveable { mutableStateOf(listOf<String>()) }
-    val selecting = picked.isNotEmpty()
-    androidx.activity.compose.BackHandler(enabled = selecting) { picked = emptyList() }
-    fun toggle(ref: String) { picked = if (ref in picked) picked - ref else picked + ref }
-    val type = if (remindersShown) ItemType.DUA else ItemType.fromKey(typeKey)
-    val accent = if (remindersShown) remindersAccent() else type.colors().accent
-    var tab by rememberSaveable { mutableIntStateOf(0) }
-    var query by rememberSaveable { mutableStateOf("") }
-    var searching by rememberSaveable { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<LibraryEntry?>(null) }
-    var editingGroup by remember { mutableStateOf<LibraryGroup?>(null) }
-    var adding by rememberSaveable { mutableStateOf(false) }
-    val resources = LocalResources.current
-    val context = LocalContext.current
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val layoutDirection = LocalLayoutDirection.current
-    val surahNames = rememberSurahNames()
-    val groupsTab = tab == GROUPS_TAB && !remindersShown
-    val entries = if (remindersShown) library.reminders else library.ofType(type)
-    val groups = if (remindersShown) emptyList() else library.groupsOfType(type)
-    val key = ArabicText.searchKey(query)
-    val shownEntries = remember(entries, key) { if (key.isEmpty()) entries else entries.filter { it.matches(key) } }
-    val shownGroups = remember(groups, library, key) {
-        if (key.isEmpty()) groups
-        else groups.filter { group ->
-            ArabicText.searchKey(group.title + " " + group.description).contains(key) ||
-                group.items.any { library.entry(it.entryId)?.matches(key) == true }
-        }
-    }
-    val start = contentPadding.calculateStartPadding(layoutDirection) + 8.dp
-    val end = contentPadding.calculateEndPadding(layoutDirection)
-    fun toTop() = scope.launch { listState.scrollToItem(0) }
-    val searchOpen = searching || query.isNotEmpty()
-    Box(Modifier.fillMaxSize()) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(
-                    start = start,
-                    end = end,
-                    top = contentPadding.calculateTopPadding(),
-                    // Above the collections' bar.
-                    bottom = bottomInset + 80.dp,
-                )
-        ) {
-            if (selecting) SelectionBar(
-                count = picked.size,
-                accent = accent,
-                onClose = { picked = emptyList() },
-                onSelectAll = {
-                    picked = if (groupsTab) shownGroups.map { Favourites.group(it.id) } else shownEntries.map { Favourites.entry(it.id) }
-                },
-                onShare = { onShareItems(picked); picked = emptyList() },
-                modifier = Modifier.padding(bottom = 12.dp),
-            ) else LibraryToolbar(
-                type = type,
-                reminders = remindersShown,
-                texts = entries.size,
-                groups = groups.size,
-                groupsTab = groupsTab,
-                onTab = { tab = it; picked = emptyList(); toTop() },
-                searching = searchOpen,
-                query = query,
-                onQuery = { query = it },
-                onSearch = { searching = true },
-                onCloseSearch = { query = ""; searching = false },
-                // A reminder: ayat of the Quran, so no kind to choose.
-                onAdd = { if (remindersShown) newReminderType = ItemType.QURAN.key else adding = true },
-                modifier = Modifier.padding(bottom = 12.dp),
-            )
-            // The texts (or groups) in their own framed, scrolling container: the toolbar stays.
-            val shape = RoundedCornerShape(16.dp)
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .fillMaxWidth()
-                    .clip(shape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-                    .border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f), shape),
-                contentPadding = PaddingValues(vertical = 6.dp),
-            ) {
-                if (groupsTab) {
-                    if (shownGroups.isEmpty()) {
-                        item(key = "empty") { EmptyText(if (groups.isEmpty()) R.string.groups_empty else R.string.no_results) }
-                    }
-                    itemsIndexed(shownGroups, key = { _, it -> "group:" + it.id }) { index, group ->
-                        GroupRow(
-                            group = group,
-                            library = library,
-                            slice = slice(top = index == 0, bottom = index == shownGroups.lastIndex),
-                            inProgram = programs.readsGroup(group.id, library),
-                            favourite = Favourites.group(group.id) in favourites,
-                            onToggleFavourite = { onToggleFavourite(Favourites.group(group.id)) },
-                            onClick = { if (selecting) toggle(Favourites.group(group.id)) else onOpenItem(Favourites.group(group.id)) },
-                            selected = if (selecting) Favourites.group(group.id) in picked else null,
-                            onLongClick = { toggle(Favourites.group(group.id)) },
-                            onDuplicate = {
-                                library.duplicateGroup(group.id) { resources.getString(R.string.section_copy, it) }?.let { (_, copy) ->
-                                    onSaveGroupCopy(copy, group.id)
-                                    editingGroup = copy
-                                }
-                            },
-                        )
-                    }
-                } else {
-                    if (shownEntries.isEmpty()) {
-                        item(key = "empty") {
-                            EmptyText(
-                                when {
-                                    entries.isNotEmpty() -> R.string.no_results
-                                    remindersShown -> R.string.reminders_empty
-                                    else -> R.string.collection_empty
-                                }
-                            )
-                        }
-                    }
-                    itemsIndexed(shownEntries, key = { _, it -> "entry:" + it.id }) { index, entry ->
-                        EntryRow(
-                            entry = entry,
-                            slice = slice(top = index == 0, bottom = index == shownEntries.lastIndex),
-                            inProgram = programs.reads(entry.id, library),
-                            favourite = Favourites.entry(entry.id) in favourites,
-                            onToggleFavourite = { onToggleFavourite(Favourites.entry(entry.id)) },
-                            // Among the reminders, what each is (they come from every collection).
-                            showType = remindersShown,
-                            title = shownTitle(entry, surahNames),
-                            onClick = { if (selecting) toggle(Favourites.entry(entry.id)) else onOpenItem(Favourites.entry(entry.id)) },
-                            selected = if (selecting) Favourites.entry(entry.id) in picked else null,
-                            onLongClick = { toggle(Favourites.entry(entry.id)) },
-                        )
-                    }
-                    // Where the Quran's text comes from, after its passages.
-                    if ((type == ItemType.QURAN || remindersShown) && shownEntries.any { it.quran != null }) {
-                        item(key = "source") { QuranSourceNote(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) }
-                    }
-                }
-            }
-        }
-        CollectionBar(
-            selected = if (remindersShown) null else type,
-            onSelect = { chosen ->
-                val key = chosen?.key ?: REMINDERS_KEY
-                if (key != typeKey) {
-                    // A selection stays within one collection.
-                    picked = emptyList()
-                    typeKey = key
-                    query = ""
-                    searching = false
-                    toTop()
-                }
-            },
-            reminders = true,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(start = start, end = end, bottom = bottomInset + 12.dp),
-        )
-    }
-
-    newReminderType?.let { key ->
-        EntryEditorDialog(
-            type = ItemType.fromKey(key),
-            initial = null,
-            reminder = true,
-            onDismiss = { newReminderType = null },
-            onSave = { onSave(it); newReminderType = null },
-        )
-    }
-    if (adding) {
-        if (groupsTab) {
-            GroupEditorDialog(
-                type = type,
-                initial = null,
-                library = library,
-                onDismiss = { adding = false },
-                onSave = { onSaveGroup(it); adding = false },
-                onSaveEntry = onSave,
-            )
-        } else {
-            EntryEditorDialog(
-                type = type,
-                initial = null,
-                onDismiss = { adding = false },
-                onSave = { onSave(it); adding = false },
-            )
-        }
-    }
-    editing?.let { entry ->
-        EntryEditorDialog(
-            type = entry.type,
-            initial = entry,
-            usages = programs.stepsReadingEntry(entry.id, library),
-            groups = library.groupsWith(entry.id).size,
-            onDismiss = { editing = null },
-            onSave = { onSave(it); editing = null },
-            onDelete = { onDelete(entry.id); editing = null },
-        )
-    }
-    editingGroup?.let { group ->
-        GroupEditorDialog(
-            type = group.type,
-            initial = group,
-            library = library,
-            usages = programs.stepsReadingGroup(group.id, library),
-            onDismiss = { editingGroup = null },
-            onSave = { onSaveGroup(it); editingGroup = null },
-            onSaveEntry = onSave,
-            onDelete = { onDeleteGroup(group.id); editingGroup = null },
-        )
-    }
-}
-
 /**
  * The library tab's toolbar while texts or groups are picked to share: closing the selection, how
  * many are picked, picking all those shown, and sharing them as one Dhikra file.
  */
 @Composable
-private fun SelectionBar(
+internal fun SelectionBar(
     count: Int,
     accent: Color,
     onClose: () -> Unit,
@@ -2563,142 +1891,6 @@ private fun SelectionBar(
     }
 }
 
-/**
- * The library tab's toolbar: its texts or its groups (one choice of the two, with their counts),
- * search and adding. Searching, the field takes the toolbar's width and the other tools go in a
- * menu at its end.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun LibraryToolbar(
-    type: ItemType,
-    /** The reminders shown: no groups among them, only how many there are. */
-    reminders: Boolean,
-    texts: Int,
-    groups: Int,
-    groupsTab: Boolean,
-    onTab: (Int) -> Unit,
-    searching: Boolean,
-    query: String,
-    onQuery: (String) -> Unit,
-    onSearch: () -> Unit,
-    onCloseSearch: () -> Unit,
-    onAdd: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = type.colors()
-    val accent = if (reminders) remindersAccent() else colors.accent
-    val addLabel = stringResource(
-        when {
-            reminders -> R.string.reminder_add
-            groupsTab -> R.string.add_group
-            else -> R.string.add_entry
-        }
-    )
-    Row(modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (searching) {
-            LibrarySearch(query = query, onQuery = onQuery, onClose = onCloseSearch, modifier = Modifier.weight(1f))
-            // The tools the field covers: the two kinds and adding.
-            var menu by remember { mutableStateOf(false) }
-            Box {
-                IconButton(onClick = { menu = true }) {
-                    Icon(Icons.Filled.MoreVert, stringResource(R.string.action_more))
-                }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    listOf(0 to "${stringResource(R.string.library_tab_singles)} ${uiDigits(texts)}", GROUPS_TAB to "${stringResource(R.string.library_tab_groups)} ${uiDigits(groups)}")
-                        .forEach { (tab, label) ->
-                            DropdownMenuItem(
-                                text = { Text(label) },
-                                leadingIcon = { RadioButton(selected = (tab == GROUPS_TAB) == groupsTab, onClick = null) },
-                                onClick = { menu = false; onTab(tab) },
-                            )
-                        }
-                    HorizontalDivider()
-                    DropdownMenuItem(
-                        text = { Text(addLabel) },
-                        leadingIcon = { Icon(Icons.Filled.Add, null) },
-                        onClick = { menu = false; onAdd() },
-                    )
-                }
-            }
-            return@Row
-        }
-        if (reminders) {
-            // The reminders: their name and how many, no groups.
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Notifications, null, tint = accent, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    "${stringResource(R.string.reminders_title)} ${uiDigits(texts)}",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = accent,
-                    maxLines = 1,
-                )
-            }
-        } else SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
-            listOf(0 to (R.string.library_tab_singles to texts), GROUPS_TAB to (R.string.library_tab_groups to groups))
-                .forEachIndexed { index, (tab, labelAndCount) ->
-                    SegmentedButton(
-                        selected = (tab == GROUPS_TAB) == groupsTab,
-                        onClick = { onTab(tab) },
-                        shape = SegmentedButtonDefaults.itemShape(index, 2),
-                        colors = SegmentedButtonDefaults.colors(
-                            activeContainerColor = accent.copy(alpha = 0.16f),
-                            activeContentColor = accent,
-                            activeBorderColor = accent.copy(alpha = 0.7f),
-                            inactiveBorderColor = accent.copy(alpha = 0.4f),
-                        ),
-                        label = {
-                            Text(
-                                "${stringResource(labelAndCount.first)} ${uiDigits(labelAndCount.second)}",
-                                style = MaterialTheme.typography.labelLarge,
-                                maxLines = 1,
-                            )
-                        },
-                    )
-                }
-        }
-        Spacer(Modifier.width(6.dp))
-        IconButton(onClick = onSearch) {
-            Icon(Icons.Filled.Search, stringResource(R.string.search), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Surface(
-            onClick = onAdd,
-            shape = CircleShape,
-            color = accent.copy(alpha = 0.14f),
-            contentColor = accent,
-            border = BorderStroke(1.5.dp, accent.copy(alpha = 0.7f)),
-            modifier = Modifier.size(40.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.Add, addLabel, modifier = Modifier.size(22.dp))
-            }
-        }
-    }
-}
-
-/** The search field, opened from the toolbar: focused at once; its ✕ empties and closes it. */
-@Composable
-private fun LibrarySearch(query: String, onQuery: (String) -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
-    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    io.github.arcm111.dhikra.ui.components.SearchBox(
-        value = query,
-        onValueChange = onQuery,
-        placeholder = stringResource(R.string.search),
-        onClose = onClose,
-        modifier = modifier.focusRequester(focus),
-    )
-}
-
-/** A thin line between two rows of the panel. */
-@Composable
-private fun RowDivider(slice: io.github.arcm111.dhikra.ui.components.Slice) {
-    if (slice == io.github.arcm111.dhikra.ui.components.Slice.Middle || slice == io.github.arcm111.dhikra.ui.components.Slice.Bottom) {
-        HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-    }
-}
-
 /** A dot in the collection's colour: the text (or group) is read by a program. */
 @Composable
 private fun InProgramDot(accent: Color) {
@@ -2712,128 +1904,59 @@ private fun InProgramDot(accent: Color) {
     )
 }
 
-/** A text of the library as a slim row of the panel: its title, its opening words, the marks and the heart. */
+/**
+ * A text or group of the library ([ref], a [Favourites] reference) as a card, as a section shows its
+ * steps: its collection's panel, title and first words (a group on its stacked sheets, with how many
+ * texts), a dot when the program reads it; at its end the heart, and a group's menu ([onDuplicate]).
+ */
 @Composable
-private fun EntryRow(
-    entry: LibraryEntry,
-    slice: io.github.arcm111.dhikra.ui.components.Slice,
-    inProgram: Boolean,
-    favourite: Boolean,
-    onToggleFavourite: () -> Unit,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    /** While selecting: whether it is picked (null when not selecting). */
-    selected: Boolean? = null,
-    /** A long press: starts selecting with it. */
-    onLongClick: () -> Unit = {},
-    /** Its collection said before its words (among the reminders). */
-    showType: Boolean = false,
-    /** The title shown (a Quran reminder's by its surah and ayat). */
-    title: String = entry.title,
-) {
-    val colors = entry.type.colors()
-    val scheme = MaterialTheme.colorScheme
-    Column(modifier.fillMaxWidth().background(if (selected == true) colors.accent.copy(alpha = 0.10f) else Color.Transparent)) {
-        RowDivider(slice)
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                .padding(start = if (selected != null) 4.dp else 16.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (selected != null) Checkbox(checked = selected, onCheckedChange = null, modifier = Modifier.padding(horizontal = 8.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = if (entry.type == ItemType.QURAN) colors.accent else scheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    if (inProgram) {
-                        Spacer(Modifier.width(6.dp))
-                        InProgramDot(colors.accent)
-                    }
-                }
-                Text(
-                    listOfNotNull(if (showType) stringResource(entry.type.label) else null, entry.description, entry.previewText)
-                        .filter { it.isNotBlank() }.joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            // While selecting, the row is only picked or not.
-            if (selected == null) {
-                FavouriteButton(favourite, colors.accent, onToggleFavourite)
-            }
-        }
-    }
-}
-
-/** A group of the library as a slim row of the panel: its badge, title, texts, the marks, heart and menu. */
-@Composable
-private fun GroupRow(
-    group: LibraryGroup,
+internal fun LibraryCard(
+    ref: String,
     library: Library,
-    slice: io.github.arcm111.dhikra.ui.components.Slice,
-    inProgram: Boolean,
     favourite: Boolean,
     onToggleFavourite: () -> Unit,
     onClick: () -> Unit,
-    onDuplicate: () -> Unit,
     modifier: Modifier = Modifier,
+    inProgram: Boolean = false,
     /** While selecting: whether it is picked (null when not selecting). */
     selected: Boolean? = null,
     /** A long press: starts selecting with it. */
-    onLongClick: () -> Unit = {},
+    onLongClick: (() -> Unit)? = null,
+    /** A group's editor; null for the app's own, only copied. */
+    onEdit: (() -> Unit)? = null,
+    onDuplicate: (() -> Unit)? = null,
+    surahNames: Map<Int, String> = emptyMap(),
 ) {
-    val accent = group.type.colors().accent
-    val scheme = MaterialTheme.colorScheme
-    val titles = group.items.mapNotNull { library.entry(it.entryId)?.title }
-    Column(modifier.fillMaxWidth().background(if (selected == true) accent.copy(alpha = 0.10f) else Color.Transparent)) {
-        RowDivider(slice)
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                .padding(start = if (selected != null) 4.dp else 16.dp, end = 2.dp, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (selected != null) Checkbox(checked = selected, onCheckedChange = null, modifier = Modifier.padding(horizontal = 8.dp))
-            GroupBadge(group.type, group.items.size, size = 32.dp)
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        group.title,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = scheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    if (inProgram) {
-                        Spacer(Modifier.width(6.dp))
-                        InProgramDot(accent)
-                    }
-                }
-                Text(
-                    titles.joinToString(stringResource(R.string.list_separator)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+    val id = ref.substringAfter(':')
+    val group = if (ref.startsWith("group:")) library.group(id) else null
+    val entry = if (group == null) library.entry(id) else null
+    val type = group?.type ?: entry?.type ?: return
+    val accent = type.colors().accent
+    val step = remember(ref, library) {
+        ProgramItem(id = ref, type = type, entryId = if (group == null) id else "", groupId = if (group != null) id else "").resolvedWith(library)
+    } ?: return
+    EditStepCard(
+        item = if (entry != null) step.copy(title = shownTitle(entry, surahNames)) else step,
+        missing = false,
+        onClick = onClick,
+        onLongClick = onLongClick,
+        modifier = modifier,
+        label = entry?.let {
+            listOf(it.description, it.previewText).filter(String::isNotBlank).joinToString(" · ").replace('\n', ' ').take(160)
+        },
+        marks = {
+            if (inProgram) {
+                InProgramDot(accent)
+                Spacer(Modifier.width(6.dp))
             }
-            if (selected == null) {
-                FavouriteButton(favourite, accent, onToggleFavourite)
-                GroupCardMenu(onEdit = onClick, onDuplicate = onDuplicate)
-            }
+        },
+    ) {
+        // While selecting, the card is only picked or not.
+        if (selected != null) Checkbox(checked = selected, onCheckedChange = null, modifier = Modifier.padding(horizontal = 14.dp))
+        else {
+            FavouriteButton(favourite, accent, onToggleFavourite)
+            if (onDuplicate != null) GroupCardMenu(onEdit = onEdit, onDuplicate = onDuplicate)
+            Spacer(Modifier.width(6.dp))
         }
     }
 }
@@ -2868,59 +1991,3 @@ internal fun shownTitle(entry: LibraryEntry, surahNames: Map<Int, String>): Stri
 /** The reminders' colour: the gold of what is done, as their bell. */
 @Composable
 internal fun remindersAccent(): Color = LocalDhikraPalette.current.done
-
-/** The key of the reminders in the library tab's bar (beside the collections' keys). */
-private const val REMINDERS_KEY = "reminders"
-
-/**
- * The collections, as a bar at the bottom of the library tab (and of the favourites): a button
- * each — its icon and name — the one shown ([selected]) filled in its colour; and, with
- * [reminders], the random reminders last (selected: [selected] null).
- */
-@Composable
-internal fun CollectionBar(
-    selected: ItemType?,
-    onSelect: (ItemType?) -> Unit,
-    modifier: Modifier = Modifier,
-    reminders: Boolean = false,
-) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = scheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.7f)),
-        shadowElevation = 6.dp,
-        modifier = modifier.fillMaxWidth().selectableGroup(),
-    ) {
-        Row(Modifier.height(56.dp).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            val buttons = ItemType.CONTENT.map { it as ItemType? } + if (reminders) listOf(null) else emptyList()
-            buttons.forEach { type ->
-                val accent = type?.colors()?.accent ?: remindersAccent()
-                val onAccent = type?.colors()?.onAccent ?: io.github.arcm111.dhikra.ui.components.GoldInk
-                val on = type == selected
-                val name = stringResource(type?.label ?: R.string.reminders_title)
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxSize()
-                        .clip(MaterialTheme.shapes.medium)
-                        .background(if (on) accent else Color.Transparent)
-                        .selectable(selected = on, role = Role.Tab) { onSelect(type) }
-                        .semantics(mergeDescendants = true) { contentDescription = name },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Icon(type?.icon ?: Icons.Outlined.Notifications, null, tint = if (on) onAccent else accent, modifier = Modifier.size(20.dp))
-                    Text(
-                        name,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (on) FontWeight.SemiBold else null,
-                        color = if (on) onAccent else scheme.onSurfaceVariant,
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
-    }
-}
-

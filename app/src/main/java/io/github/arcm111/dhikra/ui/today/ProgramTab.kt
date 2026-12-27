@@ -9,16 +9,12 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import kotlin.math.roundToInt
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.foundation.gestures.draggable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -40,7 +36,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,7 +53,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -101,7 +95,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.arcm111.dhikra.R
-import io.github.arcm111.dhikra.data.ItemType
 import io.github.arcm111.dhikra.data.Prayer
 import io.github.arcm111.dhikra.data.Program
 import io.github.arcm111.dhikra.data.startSection
@@ -109,7 +102,6 @@ import io.github.arcm111.dhikra.data.ProgramSection
 import io.github.arcm111.dhikra.ui.UiState
 import io.github.arcm111.dhikra.ui.components.ProgramIcon
 import io.github.arcm111.dhikra.ui.components.sectionIcon
-import io.github.arcm111.dhikra.ui.editor.BlockTemplatePopup
 import io.github.arcm111.dhikra.ui.editor.SectionEditPopup
 import io.github.arcm111.dhikra.ui.editor.newSection
 import io.github.arcm111.dhikra.ui.editor.sectionTone
@@ -131,12 +123,6 @@ import androidx.compose.ui.graphics.lerp
 
 /** What the editor popup is open on: the section [sectionId], or a new one added to [prayer]'s time (or none). */
 private data class EditTarget(val sectionId: String?, val prayer: Prayer?, val fromTemplate: String? = null)
-
-/** A template open in the editor: one of the program's ([id]), or a new one of the kind [forPrayer]. */
-private data class TemplateTarget(val id: String?, val forPrayer: Boolean)
-
-/** A subsection open in its editor: one of the library's ([id]), or a new one. */
-private data class BlockTarget(val id: String?)
 
 /** One group of the program tab: the sections of a prayer time, or those without a time. */
 private data class SectionGroup(
@@ -217,58 +203,7 @@ internal fun ProgramTab(
             onDismiss = { starting = null },
         )
     }
-    editingTemplate?.let { target ->
-        val stored = target.id?.let(state.program::template)
-        val initial = stored?.section ?: remember(target) { newSection(null, null).copy(reminderMinutes = null, anchor = null) }
-        if (target.id != null && stored == null) {
-            LaunchedEffect(target) { editingTemplate = null }
-        } else {
-            SectionEditPopup(
-                initial = initial,
-                isNew = stored == null,
-                library = state.library,
-                programs = state.libraryReaders,
-                timetable = state.prayerTimes,
-                onDismiss = { editingTemplate = null },
-                onSave = {},
-                onDelete = stored?.let { template ->
-                    {
-                        onEditProgram { it.removeTemplate(template.id) }
-                        editingTemplate = null
-                    }
-                },
-                templateKind = stored?.forPrayer ?: target.forPrayer,
-                onSaveTemplate = { edit, forPrayer ->
-                    actions.onSaveTemplate(edit, forPrayer)
-                    editingTemplate = null
-                },
-            )
-        }
-    }
-    var editingBlock by remember { mutableStateOf<BlockTarget?>(null) }
-    editingBlock?.let { target ->
-        val stored = target.id?.let(state.library::block)
-        if (target.id != null && stored == null) {
-            LaunchedEffect(target) { editingBlock = null }
-        } else {
-            BlockTemplatePopup(
-                initial = stored,
-                library = state.library,
-                program = state.program,
-                onDismiss = { editingBlock = null },
-                onSave = { block, entries, groups ->
-                    actions.onSaveBlock(block, entries, groups)
-                    editingBlock = null
-                },
-                onDelete = stored?.let { block ->
-                    {
-                        actions.onDeleteBlock(block.id)
-                        editingBlock = null
-                    }
-                },
-            )
-        }
-    }
+    editingTemplate?.let { target -> TemplateEditor(target, state, actions, onClose = { editingTemplate = null }) }
     var deleting by remember { mutableStateOf<ProgramSection?>(null) }
     // A section whose progress is to be started over, once confirmed.
     var resetting by remember { mutableStateOf<ProgramSection?>(null) }
@@ -424,11 +359,11 @@ internal fun ProgramTab(
             if (!readOnly) item(key = "templates") {
                 TemplatesStrip(
                     templates = state.program.templates,
-                    onOpen = { editingTemplate = TemplateTarget(it.id, it.forPrayer) },
-                    onNew = { editingTemplate = TemplateTarget(null, it) },
+                    onOpen = { editingTemplate = TemplateTarget.Section(it.id, it.forPrayer) },
+                    onNew = { editingTemplate = TemplateTarget.Section(null, it) },
                     blocks = state.library.blocks,
-                    onOpenBlock = { editingBlock = BlockTarget(it.id) },
-                    onNewBlock = { editingBlock = BlockTarget(null) },
+                    onOpenBlock = { editingTemplate = TemplateTarget.Block(it.id) },
+                    onNewBlock = { editingTemplate = TemplateTarget.Block(null) },
                     modifier = Modifier.padding(bottom = 4.dp),
                 )
             }
