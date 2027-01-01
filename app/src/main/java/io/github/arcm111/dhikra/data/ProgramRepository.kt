@@ -46,7 +46,7 @@ class ProgramRepository(
         bundle.copy(library = bundle.library.withQuranText(quran))
 
     /** One at a time: the screens, the widgets and the reminders load at once as the app starts, and a load may save too. */
-    private fun loadStored(): ProgramStore = synchronized(storeLock) { withPrayerTasks(loadPrograms()) }
+    private fun loadStored(): ProgramStore = synchronized(storeLock) { withPrayerTasks(withHisnProgram(loadPrograms())) }
 
     private fun loadPrograms(): ProgramStore {
         val stored = runCatching { readStored() }
@@ -137,6 +137,21 @@ class ProgramRepository(
             }
         }
         prefs.edit { putBoolean(KEY_PRAYER_TASKS, true) }
+        return changed
+    }
+
+    /**
+     * Once: the program of Hisn al-Muslim added to the programs stored before it was built in, and
+     * its texts to their libraries; everything else in them (and the day's progress) kept. Taken off afterwards, it stays off.
+     */
+    private fun withHisnProgram(store: ProgramStore): ProgramStore {
+        if (prefs.getBoolean(KEY_HISN_PROGRAM, false)) return store
+        val changed = store.withAdded(DefaultProgram.HISN_ID, DefaultProgram.store())
+        if (changed != store) {
+            backUp(storeFile, "programs-before-hisn.json")
+            save(changed)
+        }
+        prefs.edit { putBoolean(KEY_HISN_PROGRAM, true) }
         return changed
     }
 
@@ -356,6 +371,7 @@ class ProgramRepository(
         private const val LEGACY_PROGRAM_FILE = "program.json"
         private const val PREFS = "dhikra"
         private const val PRAYER_LOG_FILE = "prayer-log.json"
+        private const val KEY_HISN_PROGRAM = "hisn_program_added"
         private const val KEY_PRAYER_TASKS = "prayer_tasks_added"
         private const val KEY_PROGRESS_DAY = "progress_day"
         private const val KEY_PROGRESS = "progress"

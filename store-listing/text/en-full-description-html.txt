@@ -35,10 +35,11 @@ Dhikra turns your daily remembrance into a simple program, organised around the 
 • Optional gentle reminders through the day, with texts you pick<br>
 <br>
 <b>PRIVATE BY DESIGN</b><br>
-• Works fully offline, with no internet permission<br>
-• No location access: you pick your city<br>
+• Your program, the Quran, adhkar and prayer times work without the internet; only the indoor qibla map and the optional hadith explanations go online<br>
+• You pick your city for the prayer times; location is optional, only to set a place for the indoor qibla<br>
+• Following a recitation listens only when you start it; the sound is recognised on your phone, never saved or sent<br>
 • No ads, no analytics, no account<br>
-• Everything you create stays on your phone<br>
+• What you create is kept on your phone<br>
 <br>
 Available in Arabic and English, with a full right-to-left interface.<br>
 <br>

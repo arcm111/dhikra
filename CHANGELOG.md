@@ -2,6 +2,43 @@
 
 All notable changes to Dhikra. Versions follow the app's `versionName` (`versionCode` in brackets).
 
+## Unreleased
+
+### New
+
+- **A program of Hisn al-Muslim**, beside the three levels: the book's day, from Fajr to sleep, with its
+  texts and counts — the morning and evening, after each prayer, Witr. It joins the programs you have, which
+  stay as they are, and its texts join their libraries.
+- **A daily Quran target.** Set how many pages of the mushaf to read a day; the card on the main view shows
+  how much of it is read, and a tap goes on from where you stopped. Pages count once you have stayed on them
+  long enough to read them, and so do the ayat of a recitation the app follows; pages read in another mushaf
+  are added by hand. Kept on the phone only.
+- **The recitation on the main view.** While the app listens to one, the Quran card shows its surah and ayah
+  and opens them; a dot marks the Quran tab.
+- **When you prayed.** Forgot to check a prayer off? Tap it in the day's prayer times and say when you prayed
+  it. A prayer kept as missed on an earlier day is corrected the same way, from the calendar.
+
+- **Today's progress as a widget**, as the card on the main view: the share done, what is left before the next
+  prayer, and the sections by prayer time.
+
+### Improved
+
+- The main view's first card counts down to the next prayer, to the second, under the name of the one going on;
+  its bar is as wide as the card, and when there are several occasions they take turns: today's, then the next.
+- A library text opens on the dark screen of a section's steps, its notes as there, with its favourite mark and
+  a menu for the rest. A swipe up shows the whole list, to pick another.
+- The library's adhkar and du'a are grouped by what they are about — tasbih, hamd, istighfar, refuge… — under
+  headings, with a chip each to show one alone; the Quran's passages have headings too. Your own texts can be
+  given a category.
+- An empty card after the cities on the prayer tab adds another.
+- A prayer not prayed yet stays at the top of what is due until its time ends, whatever comes due after it.
+- The main view no longer lists the sections of later in the day; the program shows them.
+- The prayer tab shows the time, the day and the country of each city over its prayer card, and its settings
+  moved to the top, beside the qibla.
+- The library's tabs are swiped between, and its search is under them.
+- The day's prayer times take less room, have headings, show when each prayer was prayed, and light the prayer
+  going on rather than the next.
+
 ## 1.3 (4) — 2026-12-27
 
 ### New

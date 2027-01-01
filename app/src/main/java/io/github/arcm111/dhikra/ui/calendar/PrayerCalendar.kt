@@ -5,6 +5,11 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -47,6 +52,7 @@ import io.github.arcm111.dhikra.R
 import io.github.arcm111.dhikra.data.HijriDate
 import io.github.arcm111.dhikra.data.MissedPrayer
 import io.github.arcm111.dhikra.data.Prayer
+import io.github.arcm111.dhikra.data.PrayerTimetable
 import io.github.arcm111.dhikra.ui.UiState
 import io.github.arcm111.dhikra.ui.prayer.label
 import io.github.arcm111.dhikra.ui.prayer.rememberMinuteOfDay
@@ -59,17 +65,28 @@ internal class CalendarPrayers(
     val toMakeUp: Map<String, Int> = emptyMap(),
     val missedOn: (String) -> List<MissedPrayer> = { emptyList() },
     val onMadeUp: (String, Prayer, Boolean) -> Unit = { _, _, _ -> },
+    /** A missed one prayed in its time after all, at these minutes of the day. */
+    val onPrayed: (String, Prayer, Int) -> Unit = { _, _, _ -> },
+    /** A day's prayer times in the user's city. */
+    val timesOn: suspend (String) -> PrayerTimetable? = { null },
 )
 
 /** The prayers missed, as of now: a prayer of today is one once its time has ended. */
 @Composable
-internal fun rememberCalendarPrayers(state: UiState, onMadeUp: (String, Prayer, Boolean) -> Unit): CalendarPrayers {
+internal fun rememberCalendarPrayers(
+    state: UiState,
+    onMadeUp: (String, Prayer, Boolean) -> Unit,
+    onPrayed: (String, Prayer, Int) -> Unit = { _, _, _ -> },
+    timesOn: suspend (String) -> PrayerTimetable? = { null },
+): CalendarPrayers {
     val now = rememberMinuteOfDay(state.prayerTimes?.city?.timeZone)
     return remember(state.prayerLog, state.today, state.prayerTimes, now) {
         CalendarPrayers(
             toMakeUp = state.prayerLog.toMakeUp(state.today, state.prayerTimes, now),
             missedOn = { day -> state.prayerLog.missed(day, state.today, state.prayerTimes, now) },
             onMadeUp = onMadeUp,
+            onPrayed = onPrayed,
+            timesOn = timesOn,
         )
     }
 }
@@ -198,9 +215,12 @@ internal fun PlainCard(modifier: Modifier = Modifier, content: @Composable () ->
     )
 }
 
-/** The prayers missed on a day, to make up (قضاء): each tapped once prayed (or again, if it was not). */
+/**
+ * The prayers missed on a day, to make up (قضاء): each tapped once prayed (or again, if it was not).
+ * One that was prayed in its time and only not checked off is said so with [onForgot], if given.
+ */
 @Composable
-internal fun MissedPrayers(missed: List<MissedPrayer>, onMadeUp: (Prayer, Boolean) -> Unit, modifier: Modifier = Modifier) {
+internal fun MissedPrayers(missed: List<MissedPrayer>, onMadeUp: (Prayer, Boolean) -> Unit, modifier: Modifier = Modifier, onForgot: ((Prayer) -> Unit)? = null) {
     val scheme = MaterialTheme.colorScheme
     val left = missed.count { !it.madeUp }
     val ink = if (left > 0) scheme.error else scheme.primary
@@ -226,6 +246,19 @@ internal fun MissedPrayers(missed: List<MissedPrayer>, onMadeUp: (Prayer, Boolea
                         label = { Text(stringResource(prayer.label)) },
                         leadingIcon = if (made) ({ Icon(Icons.Filled.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,
                     )
+                }
+            }
+            if (onForgot != null) {
+                var choosing by remember { mutableStateOf(false) }
+                Box {
+                    TextButton(onClick = { missed.singleOrNull()?.let { onForgot(it.prayer) } ?: run { choosing = true } }, contentPadding = PaddingValues(0.dp)) {
+                        Text(stringResource(R.string.prayed_forgot))
+                    }
+                    DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
+                        missed.forEach { (prayer, _) ->
+                            DropdownMenuItem(text = { Text(stringResource(prayer.label)) }, onClick = { choosing = false; onForgot(prayer) })
+                        }
+                    }
                 }
             }
         }

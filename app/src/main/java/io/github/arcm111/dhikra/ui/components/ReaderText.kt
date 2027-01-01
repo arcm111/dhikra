@@ -273,6 +273,12 @@ class AyatLayout internal constructor(
         return layout.getLineTop(layout.getLineForOffset(words[at.coerceAtMost(words.lastIndex)]))
     }
 
+    /** The ayat that end on the lines from [top] to [bottom]; null: none does. */
+    fun endingBetween(top: Int, bottom: Int): IntRange? {
+        val ends = markers.indices.filter { i -> layout.getLineTop(layout.getLineForOffset(markers[i])).let { it >= top - 1 && it < bottom - 1 } }
+        return if (ends.isEmpty()) null else firstAyah + ends.first()..firstAyah + ends.last()
+    }
+
     /** The part of each line [ayah] is on, to be lit (not the line's margins); null: not here. */
     fun shape(ayah: Int): List<Rect>? {
         val i = ayah - firstAyah

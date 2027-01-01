@@ -265,6 +265,7 @@ fun DhikraApp(viewModel: MainViewModel) {
         onDismissYesterday = viewModel::dismissYesterday,
         onLoadPeriodProgress = viewModel::periodProgress,
         onPrayerMadeUp = viewModel::setPrayerMadeUp,
+        onPrayerPrayed = viewModel::setPrayerPrayed,
         onOpenCalendar = { navigate(Route.CALENDAR) },
         onOpenQuran = { navigate(Route.QURAN) },
         onOpenAdhkar = { navigate(Route.ADHKAR) },
@@ -365,7 +366,12 @@ fun DhikraApp(viewModel: MainViewModel) {
                 current == Route.CALENDAR -> io.github.arcm111.dhikra.ui.calendar.CalendarScreen(
                     onBack = back,
                     timeZone = state.prayerTimes?.city?.timeZone,
-                    prayers = io.github.arcm111.dhikra.ui.calendar.rememberCalendarPrayers(state, viewModel::setPrayerMadeUp),
+                    prayers = io.github.arcm111.dhikra.ui.calendar.rememberCalendarPrayers(
+                        state,
+                        onMadeUp = viewModel::setPrayerMadeUp,
+                        onPrayed = viewModel::setPrayerPrayed,
+                        timesOn = viewModel::prayerTimesOn,
+                    ),
                 )
                 current == Route.QIBLA -> QiblaScreen(
                     city = state.prayerTimes?.city,
@@ -425,18 +431,10 @@ fun DhikraApp(viewModel: MainViewModel) {
                     val ref = current.removePrefix(Route.ITEM)
                     LibraryItemViewer(
                         ref = ref,
-                        library = state.library,
-                        favourites = state.favourites,
-                        onToggleFavourite = viewModel::toggleFavourite,
-                        programs = state.libraryReaders,
-                        onSaveEntry = viewModel::saveEntry,
-                        onDeleteEntry = viewModel::deleteEntry,
-                        onSaveGroup = viewModel::saveGroup,
-                        onDeleteGroup = viewModel::deleteGroup,
-                        onShareFile = { shareItem(it) },
+                        state = state,
+                        actions = homeActions,
+                        onShareFile = shareItem,
                         onDismiss = back,
-                        textScale = state.textScale,
-                        lockOriginals = true,
                     )
                 }
                 current.startsWith(Route.FAVOURITE) -> {

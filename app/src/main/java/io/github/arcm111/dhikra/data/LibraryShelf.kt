@@ -6,6 +6,12 @@ enum class ShelfKind { ALL, SINGLES, GROUPS }
 /** Whose items show: the user's own, or those that come with the app (see [LibraryLocks]). */
 enum class ShelfSource { ALL, MINE, DEFAULT }
 
+/** Of the texts' tabs: all of them, those about one thing, or those that do not say what they are about. */
+sealed interface ShelfCategory {
+    data object All : ShelfCategory
+    data class Of(val category: LibraryCategory?) : ShelfCategory
+}
+
 data class ShelfFilter(val kind: ShelfKind = ShelfKind.ALL, val source: ShelfSource = ShelfSource.ALL) {
     val isActive: Boolean get() = this != ShelfFilter()
 }
@@ -47,9 +53,16 @@ private fun LibraryEntry.holds(key: String) = ArabicText.searchKey("$title $desc
  * The collection [type] as the library tab lists it, as references ([Favourites]): its groups, then
  * its single texts — of the Quran whole ayat only (the reminders and the passages of a part of an
  * ayah left out) — those [filter] lets through and, with a search [key], those that hold it (a
- * group also by its texts).
+ * group also by its texts), about [category]. Those that come with the app are in the order of what
+ * they are about ([LibraryCategory]).
  */
-fun Library.shelf(type: ItemType, filter: ShelfFilter = ShelfFilter(), key: String = "", builtIn: Library = DefaultProgram.library()): Shelf<String> {
+fun Library.shelf(
+    type: ItemType,
+    filter: ShelfFilter = ShelfFilter(),
+    key: String = "",
+    builtIn: Library = DefaultProgram.library(),
+    category: ShelfCategory = ShelfCategory.All,
+): Shelf<String> {
     val groups = if (filter.kind == ShelfKind.SINGLES) emptyList() else groupsOfType(type).filter { group ->
         key.isEmpty() || ArabicText.searchKey("${group.title} ${group.description}").contains(key) ||
             group.items.any { entry(it.entryId)?.holds(key) == true }
@@ -58,7 +71,9 @@ fun Library.shelf(type: ItemType, filter: ShelfFilter = ShelfFilter(), key: Stri
         (entry.quran == null || entry.quran == entry.quran.whole) && (key.isEmpty() || entry.holds(key))
     }
     return (groups.map { Favourites.group(it.id) } + entries.map { Favourites.entry(it.id) })
+        .filter { category !is ShelfCategory.Of || categoryOf(it) == category.category }
         .shelved(filter.source) { LibraryLocks.isLocked(it, builtIn) }
+        .let { shelf -> shelf.copy(defaults = shelf.defaults.byCategory(::categoryOf).flatMap { it.items }) }
 }
 
 /** The program's templates as the library tab lists them: the sections' first, then the subsections; found by title. */

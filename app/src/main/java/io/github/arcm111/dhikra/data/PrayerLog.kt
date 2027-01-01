@@ -59,6 +59,17 @@ data class PrayerLog(
         return if (record == days[day]) this else copy(days = days + (day to record))
     }
 
+    /**
+     * [prayer] of [day] prayed in its time, as the user tells it afterwards: checked off, no longer
+     * missed or made up, and when ([timing]; null: not known) in place of what was kept.
+     */
+    fun prayed(day: String, prayer: Prayer, timing: Timing?): PrayerLog {
+        if (start == null || day < start || !prayer.isPrayer) return this
+        val record = days[day] ?: DayPrayers()
+        val times = if (timing == null) record.timing - prayer else record.timing + (prayer to timing)
+        return copy(days = days + (day to record.copy(done = record.done + prayer, madeUp = record.madeUp - prayer, timing = times)))
+    }
+
     /** [prayer] of [day] made up, or not after all. */
     fun madeUp(day: String, prayer: Prayer, made: Boolean): PrayerLog {
         val record = days[day] ?: return this

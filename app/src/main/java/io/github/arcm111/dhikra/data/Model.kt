@@ -54,6 +54,8 @@ data class LibraryEntry(
      * steps and groups), in the library's reminders.
      */
     val reminder: Boolean = false,
+    /** What the text is about, a [LibraryCategory]'s key, as the user chose; empty when not said (see [shownCategory]). */
+    val category: String = "",
 ) {
     /** The line shown above the text: the [opening] chosen, else the basmala of a passage opening its surah. */
     val displayOpening: String
@@ -716,6 +718,29 @@ data class ProgramStore(
         val libraries = allLibraries + defaults.programs.associate { it.id to defaults.libraryOf(it.id) }
         val active = if (merged.any { it.id == activeId }) activeId else defaults.activeId
         return ProgramStore(merged, active, libraries[active] ?: Library(), libraries - active)
+    }
+
+    /**
+     * The built-in program [id] added from [defaults], after the other built-in ones (at the end,
+     * without any), with its library, unless it is there already. The texts and groups it reads join
+     * the other programs' libraries too, where they lack them; everything else stays as it is.
+     */
+    fun withAdded(id: String, defaults: ProgramStore): ProgramStore {
+        val added = defaults.programs.firstOrNull { it.id == id } ?: return this
+        val from = defaults.libraryOf(id)
+        val groups = from.groups.filter { added.readsGroup(it.id, from) }
+        val entries = from.entries.filter { added.reads(it.id, from) }
+        val joined = mapLibraries { _, library ->
+            library.copy(
+                entries = library.entries + entries.filter { library.entry(it.id) == null },
+                groups = library.groups + groups.filter { library.group(it.id) == null },
+            )
+        }
+        if (programs.any { it.id == id }) return joined
+        val builtIn = defaults.programs.mapTo(mutableSetOf()) { it.id }
+        val at = programs.indexOfLast { it.id in builtIn }.let { if (it < 0) programs.size else it + 1 }
+        val fresh = added.withIdsOutside(programs.flatMapTo(mutableSetOf()) { it.ids })
+        return joined.copy(programs = programs.take(at) + fresh + programs.drop(at), libraries = joined.libraries + (id to from))
     }
 
     /**

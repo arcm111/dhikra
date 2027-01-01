@@ -145,7 +145,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- Home-screen widgets: the prayer time (as on the header) and the Hijri month. -->
+        <!-- Home-screen widgets: the prayer time and the day's progress (as on the header), the prayers' timing, and the Hijri month. -->
         <receiver
             android:name=".widget.PrayerWidget"
             android:exported="true"
@@ -168,6 +168,18 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_timing_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.DayProgressWidget"
+            android:exported="false"
+            android:label="@string/today_progress">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_progress_info" />
         </receiver>
 
         <receiver

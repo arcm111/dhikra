@@ -2,7 +2,10 @@ package io.github.arcm111.dhikra.ui.today
 
 import io.github.arcm111.dhikra.data.Prayer
 import io.github.arcm111.dhikra.data.PrayerTimetable
+import io.github.arcm111.dhikra.data.ProgramItem
 import io.github.arcm111.dhikra.data.ProgramSection
+import io.github.arcm111.dhikra.data.prayerTasks
+import io.github.arcm111.dhikra.ui.uiDigits
 
 private const val MINUTES_PER_DAY = 24 * 60
 
@@ -228,26 +231,50 @@ fun nowAndNext(sections: List<ProgramSection>, periodStart: Int, periodEnd: Int,
     return NowAndNext(now = current, next = ahead.filter { it.second == soonest }.map { it.first })
 }
 
-/** The day's sections not done yet, besides those of «الآن», see [stillToDo]. */
-data class StillToDo(val unfinished: List<ProgramSection>, val later: List<ProgramSection>)
+/**
+ * The sections holding the prayer going on ([prayers]) while it is not prayed: its tasks
+ * ([prayerTasks]) that are not all [done]. From the prayer's time until it ends, whatever other
+ * sections come due meanwhile; empty once it is prayed, outside a prayer's time, or without a city.
+ */
+fun DayTimeline.prayerToPray(sections: List<ProgramSection>, done: (ProgramItem) -> Boolean): List<ProgramSection> {
+    val prayer = prayers.getOrNull(prayerIndex)?.prayer ?: return emptyList()
+    return prayerTasks(sections, prayer).filterNot { done(it.step) }.map { it.section }.distinctBy { it.id }
+}
+
+/** The sections left to do: [count] of them, [before] the next prayer, or (null) in the rest of the day. */
+data class SectionsLeft(val count: Int, val before: Prayer?)
 
 /**
- * The sections with a step left to do ([open] tells), without those due now ([due], ids), in the
- * day's order. [StillToDo.unfinished]: the ones whose time has passed, then the ones with no time
- * (theirs is the whole day). [StillToDo.later]: the ones whose time is still to come today.
+ * How many of [sections] still have a step to do ([open] tells): those of the period going on while
+ * it has some and a prayer follows it, else the whole day's.
  */
-fun DayTimeline.stillToDo(due: Set<String>, open: (ProgramSection) -> Boolean): StillToDo {
+fun DayTimeline.sectionsLeft(sections: List<ProgramSection>, open: (ProgramSection) -> Boolean): SectionsLeft {
+    val now = periods.getOrNull(currentIndex)?.sections?.count(open) ?: 0
+    val next = periods.getOrNull(currentIndex + 1)?.prayer
+    return if (now > 0 && next != null) SectionsLeft(now, next) else SectionsLeft(sections.count(open), null)
+}
+
+/** The time left as a countdown: «١:٠٤:٠٩» (h:mm:ss), then without the hours «٤:٣٤», then the seconds alone «٥٩». */
+fun countdownText(seconds: Int): String {
+    val units = listOf(seconds / 3600, seconds % 3600 / 60, seconds % 60).dropWhile { it == 0 }.ifEmpty { listOf(0) }
+    return uiDigits(units.mapIndexed { i, unit -> if (i == 0) "$unit" else "$unit".padStart(2, '0') }.joinToString(":"))
+}
+
+/**
+ * The day's sections with a step left to do ([open] tells) whose time has passed, in the day's
+ * order, then the ones with no time (theirs is the whole day); without those due now ([due], ids).
+ * The ones still to come are left out: they show when their time does.
+ */
+fun DayTimeline.stillToDo(due: Set<String>, open: (ProgramSection) -> Boolean): List<ProgramSection> {
     val unfinished = mutableListOf<ProgramSection>()
-    val later = mutableListOf<ProgramSection>()
     periods.forEach { period ->
         var started = period.passed || period.current
         period.entries.forEach { entry ->
             when (entry) {
                 is PeriodEntry.Now -> started = false
-                is PeriodEntry.Section -> (if (started) unfinished else later) += entry.section
+                is PeriodEntry.Section -> if (started) unfinished += entry.section
             }
         }
     }
-    fun left(sections: List<ProgramSection>) = sections.filter { it.id !in due && open(it) }
-    return StillToDo(left(unfinished + untimed), left(later))
+    return (unfinished + untimed).filter { it.id !in due && open(it) }
 }

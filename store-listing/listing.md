@@ -21,7 +21,7 @@ Dhikra: Adhkar & Prayer Times
 ### Short description
 
 ```
-Your daily program of adhkar, Quran and du'a around the prayer times. Offline.
+Your daily program of adhkar, Quran and du'a around the prayer times. No ads.
 ```
 
 ### Full description
@@ -64,10 +64,11 @@ REMINDERS
 • Optional gentle reminders through the day, with texts you pick
 
 PRIVATE BY DESIGN
-• Works fully offline, with no internet permission
-• No location access: you pick your city
+• Your program, the Quran, adhkar and prayer times work without the internet; only the indoor qibla map and the optional hadith explanations go online
+• You pick your city for the prayer times; location is optional, only to set a place for the indoor qibla
+• Following a recitation listens only when you start it; the sound is recognised on your phone, never saved or sent
 • No ads, no analytics, no account
-• Everything you create stays on your phone
+• What you create is kept on your phone
 
 Available in Arabic and English, with a full right-to-left interface.
 
@@ -87,7 +88,7 @@ Dhikra is free and open source (GPL-3.0).
 ### Short description
 
 ```
-برنامجك اليومي من الأذكار والقرآن والدعاء حول مواقيت الصلاة، بلا إنترنت.
+برنامجك اليومي من الأذكار والقرآن والدعاء حول مواقيت الصلاة، بلا إعلانات.
 ```
 
 ### Full description
@@ -130,10 +131,11 @@ Dhikra is free and open source (GPL-3.0).
 • تذكيرات لطيفة اختيارية خلال اليوم بنصوص تختارها
 
 خصوصيتك أولًا
-• يعمل بلا إنترنت تمامًا، ولا يطلب صلاحية الإنترنت
-• لا يصل إلى موقعك؛ أنت تختار مدينتك
+• يعمل برنامجك والقرآن والأذكار ومواقيت الصلاة بلا إنترنت؛ ولا يتصل به إلا خريطة القبلة داخل المباني وشروح الأحاديث الاختيارية
+• أنت تختار مدينتك لمواقيت الصلاة؛ والموقع اختياري، لتحديد مكان للقبلة داخل المباني فقط
+• متابعة التلاوة لا تستمع إلا حين تبدؤها، ويُتعرّف على الصوت على هاتفك ولا يُحفظ ولا يُرسل
 • بلا إعلانات ولا تحليلات ولا حساب
-• كل ما تنشئه يبقى على هاتفك
+• ما تنشئه يُحفظ على هاتفك
 
 بالعربية والإنجليزية، بواجهة كاملة من اليمين إلى اليسار.
 

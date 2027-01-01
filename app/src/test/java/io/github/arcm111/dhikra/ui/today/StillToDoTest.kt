@@ -17,16 +17,15 @@ class StillToDoTest {
     )
 
     private fun ids(due: Set<String>, done: Set<String> = emptySet()) =
-        buildDayTimeline(day, null, 13 * 60).stillToDo(due) { it.id !in done }
-            .let { rest -> rest.unfinished.map { it.id } to rest.later.map { it.id } }
+        buildDayTimeline(day, null, 13 * 60).stillToDo(due) { it.id !in done }.map { it.id }
 
     @Test
-    fun passedThenUntimedAndTheOnesToCome() {
-        assertEquals(listOf("morning", "untimed") to listOf("afternoon", "evening"), ids(due = setOf("noon")))
+    fun passedThenUntimed_notTheOnesToCome() {
+        assertEquals(listOf("morning", "untimed"), ids(due = setOf("noon")))
     }
 
     @Test
     fun theOnesDoneAreLeftOut() {
-        assertEquals(listOf("untimed") to listOf("evening"), ids(due = setOf("noon"), done = setOf("morning", "afternoon")))
+        assertEquals(listOf("untimed"), ids(due = setOf("noon"), done = setOf("morning", "afternoon")))
     }
 }

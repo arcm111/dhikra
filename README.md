@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  Android 7.0+ · Arabic &amp; English · Works fully offline · No ads, no tracking
+  Android 7.0+ · Arabic &amp; English · Works offline · No ads, no tracking
 </p>
 
 ---
@@ -66,14 +66,21 @@ All screens: [English overview](docs/screenshots/en/overview.png) · [Arabic ove
 - **Prayer times** – calculated on the device for the city you pick from a built-in list of cities worldwide,
   with each country's usual method and Asr school, adjustable per prayer.
 - **Reminders** – a reminder for each section at its prayer or time, with your choice of sound.
-- **Widgets** – the next prayer and the Hijri month on your home screen.
+- **Widgets** – the next prayer, today's progress and the Hijri month on your home screen.
 - **Several programs** – switch between programs, and share, export or import them as `.dhikra.json` files.
 - **Arabic and English** – full right-to-left layout in Arabic.
 
 ## Privacy
 
-Dhikra has no internet permission, no location permission, no ads, no analytics and no accounts. Everything you
-create stays on your device. See the [privacy policy](docs/privacy-policy.html).
+Dhikra has no ads, no analytics of its own and no accounts, and the developer receives nothing about you. The daily
+program, Quran, adhkar, prayer times and reminders work without the internet. Two optional features go online:
+
+- **Indoor qibla map** – the place you set, or the postcode or address you search for, is sent to map services (Google
+  Maps, OpenStreetMap, postcodes.io). The location permission is optional, and only helps you set that place.
+- **Hadith explanations** – fetched from HadeethEnc.com when you ask for one.
+
+Following a recitation uses the microphone or another app's sound, only once you start it; it is recognised on the
+phone, and never saved or sent. See the [privacy policy](docs/privacy-policy.html).
 
 ## Building
 
@@ -103,7 +110,7 @@ different name and with a different icon, so that people aren't misled into thin
 
 | Component | Source | License |
 |---|---|---|
-| Quran text (Uthmani) | [Tanzil Project](https://tanzil.net) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), used verbatim |
+| Quran text (Uthmani), and the ayat of each page of the mushaf | [Tanzil Project](https://tanzil.net) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), the text used verbatim |
 | Cities, coordinates and time zones | [GeoNames](https://www.geonames.org) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Morning and evening adhkar | [Seen-Arabic/Morning-And-Evening-Adhkar-DB](https://github.com/Seen-Arabic/Morning-And-Evening-Adhkar-DB) | [MIT](scripts/starter/adhkar-db/LICENSE) |
 | Hadith texts of the purification and prayer guide (only those cited) | [fawazahmed0/hadith-api](https://github.com/fawazahmed0/hadith-api), text mostly from sunnah.com | [Unlicense](https://github.com/fawazahmed0/hadith-api/blob/1/LICENSE) |

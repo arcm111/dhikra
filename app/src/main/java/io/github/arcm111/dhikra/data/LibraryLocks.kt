@@ -20,8 +20,9 @@ object LibraryLocks {
         return if (ref.startsWith("group:")) isLockedGroup(id, builtIn) else isLockedEntry(id, builtIn)
     }
 
-    /** [entry] as a new text of the user's own: a new id, its title marked a copy by [title]. */
-    fun copyOf(entry: LibraryEntry, title: (String) -> String): LibraryEntry = entry.copy(id = newId(), title = title(entry.title))
+    /** [entry] as a new text of the user's own: a new id, its title marked a copy by [title], about the same thing. */
+    fun copyOf(entry: LibraryEntry, title: (String) -> String): LibraryEntry =
+        entry.copy(id = newId(), title = title(entry.title), category = entry.shownCategory?.key.orEmpty())
 
     /** [group] as a new group of the user's own (reading the same texts). */
     fun copyOf(group: LibraryGroup, title: (String) -> String): LibraryGroup = group.copy(id = newId(), title = title(group.title))

@@ -93,6 +93,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -259,8 +260,11 @@ fun StepReader(
     titleInTopBar: Boolean = false,
     /** Read only: the place to go along with in the text, as it moves (a recitation heard). */
     follow: ReaderFollow? = null,
+    onAyatRead: ((IntRange) -> Unit)? = null,
     /** Read only: what stands under the pages. */
     readOnlyFooter: (@Composable () -> Unit)? = null,
+    /** Read only: how many times the text shown is said («×٣»), under it, when more than once. */
+    showCounts: Boolean = false,
     /** Told the step shown (its id), as the reader moves from step to step. */
     onStepShown: (String) -> Unit = {},
 ) {
@@ -388,7 +392,9 @@ fun StepReader(
                     startPage = if (index == initialPage) startPage else 0,
                     onPageShown = onPageShown,
                     follow = follow,
+                    onAyatRead = onAyatRead,
                     readOnlyFooter = readOnlyFooter,
+                    showCounts = showCounts,
                     modifier = Modifier.graphicsLayer {
                         // The screens leaving or entering dim and shrink a little, like cards of a stack.
                         // A page past the pager's end — kept composed a moment after the step shown is
@@ -516,7 +522,9 @@ private fun ReaderStepScreen(
     startPage: Int = 0,
     onPageShown: (page: Int, count: Int) -> Unit = { _, _ -> },
     follow: ReaderFollow? = null,
+    onAyatRead: ((IntRange) -> Unit)? = null,
     readOnlyFooter: (@Composable () -> Unit)? = null,
+    showCounts: Boolean = false,
 ) {
     val step = page.step
     val texts = page.texts
@@ -767,6 +775,20 @@ private fun ReaderStepScreen(
                         onCycleStart = { cycleStart = it },
                         onReachedEnd = { awaitingTap = it },
                         follow = follow.takeIf { i == current },
+                        onAyatRead = onAyatRead.takeIf { i == current },
+                    )
+                }
+                if (showCounts && readOnly && text.count > 1) {
+                    Text(
+                        stringResource(R.string.times_count, uiDigits(text.count)),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MustardLight,
+                        modifier = Modifier
+                            .padding(top = 8.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.08f))
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
                     )
                 }
                 readOnlyFooter?.invoke()
@@ -902,6 +924,11 @@ private val FollowedAyah = MustardLight.copy(alpha = 0.17f)
 /** The one behind its word. */
 private val FollowedWord = MustardLight.copy(alpha = 0.42f)
 
+/** A page left sooner than read this fast (its marks counted) was only turned past, not read. */
+private const val QUICKEST_LETTERS_PER_SECOND = 45f
+private const val MIN_READ_MILLIS = 2_000L
+private const val MAX_READ_MILLIS = 20_000L
+
 /** The words the pages turn ahead of the one recited, for the eye to go on. */
 private const val FOLLOW_WORDS_AHEAD = 1
 
@@ -960,8 +987,9 @@ private fun TextSheet(
     onCycleStart: (Long) -> Unit,
     onReachedEnd: (Boolean) -> Unit,
     follow: ReaderFollow? = null,
+    onAyatRead: ((IntRange) -> Unit)? = null,
 ) {
-    // Where the ayat lie, and the height of the opening over them; only for a recitation followed.
+    // Where the ayat lie, and the height of the opening over them; only for a recitation followed, or to tell those read.
     var ayat by remember(text.id, textScale) { mutableStateOf<Pair<AyatLayout, Int>?>(null) }
     // Where the text's lines (and the source and notes under it) lie, once laid out.
     var spans by remember(text.id, textScale) { mutableStateOf<List<Span>?>(null) }
@@ -1020,6 +1048,24 @@ private fun TextSheet(
                 val dragged by pagerState.interactionSource.collectIsDraggedAsState()
                 LaunchedEffect(follow, dragged) { if (dragged) follow.onLeft() }
             }
+            if (onAyatRead != null) {
+                // The ayat of a page stayed on as long as reading it takes, at its quickest.
+                val latestRead by rememberUpdatedState(onAyatRead)
+                val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
+                val shown = pagerState.settledPage
+                LaunchedEffect(shown, cuts, ayat, lifecycle) {
+                    val (layout, opening) = ayat ?: return@LaunchedEffect
+                    val pages = cuts ?: return@LaunchedEffect
+                    val cut = pages.getOrNull(shown) ?: return@LaunchedEffect
+                    val read = layout.endingBetween(cut.top - opening, cut.bottom - opening) ?: return@LaunchedEffect
+                    val letters = text.text.length.toFloat() * (cut.bottom - cut.top) / pages.last().bottom.coerceAtLeast(1)
+                    // (Not while the app is left open behind another, or the screen off.)
+                    lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+                        delay((letters / QUICKEST_LETTERS_PER_SECOND * 1000).toLong().coerceIn(MIN_READ_MILLIS, MAX_READ_MILLIS))
+                        latestRead(read)
+                    }
+                }
+            }
             // The text is laid out once, out of sight: it records its drawing, and each page draws
             // its slice of that drawing. Laying the whole text out on every page (a long surah, its
             // justification measured again each time) made turning the pages lag.
@@ -1055,7 +1101,7 @@ private fun TextSheet(
                     notesOpen = notesOpen,
                     onNotesFold = { notesFold = true },
                     onNotesSpan = { notesSpan = it },
-                    onAyat = if (follow == null) null else ({ layout, opening -> ayat = layout to opening }),
+                    onAyat = if (follow == null && onAyatRead == null) null else ({ layout, opening -> ayat = layout to opening }),
                     modifier = Modifier
                         .width(this@BoxWithConstraints.maxWidth)
                         .then(record),
@@ -2042,7 +2088,7 @@ private fun Hint(text: String, color: Color = Color.White.copy(alpha = 0.6f)) {
 
 /** Gold hint with a chevron that keeps lifting, showing the way the next step comes from. */
 @Composable
-private fun SwipeHint(text: String) {
+internal fun SwipeHint(text: String) {
     val lift by rememberInfiniteTransition(label = "swipeHint").animateFloat(
         initialValue = 0f,
         targetValue = 1f,

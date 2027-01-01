@@ -47,12 +47,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -61,6 +63,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.arcm111.dhikra.R
+import io.github.arcm111.dhikra.data.timingAt
 import io.github.arcm111.dhikra.ui.AppLanguage
 import io.github.arcm111.dhikra.ui.theme.LocalDhikraPalette
 import io.github.arcm111.dhikra.ui.uiDigits
@@ -147,7 +150,32 @@ internal fun CalendarScreen(onBack: () -> Unit, timeZone: String?, prayers: Cale
             if (day != null) {
                 PlainCard(card) { DayDetails(day, Modifier.padding(16.dp)) }
                 val missed = prayers.missedOn(day.date)
-                if (missed.isNotEmpty()) MissedPrayers(missed, onMadeUp = { prayer, made -> prayers.onMadeUp(day.date, prayer, made) }, modifier = card)
+                // One prayed in its time after all: when, on that day's times.
+                val times by produceState<io.github.arcm111.dhikra.data.PrayerTimetable?>(null, day.date) { value = null; value = prayers.timesOn(day.date) }
+                var forgot by remember(day.date) { mutableStateOf<io.github.arcm111.dhikra.data.Prayer?>(null) }
+                if (missed.isNotEmpty()) MissedPrayers(
+                    missed,
+                    onMadeUp = { prayer, made -> prayers.onMadeUp(day.date, prayer, made) },
+                    modifier = card,
+                    onForgot = if (times == null) null else ({ forgot = it }),
+                )
+                val table = times
+                val prayer = forgot
+                if (table != null && prayer != null) {
+                    // Its last minute at the latest: missed, its time is over.
+                    val whole = table.timingAt(prayer, table.at(prayer))
+                    if (whole != null) io.github.arcm111.dhikra.ui.prayer.PrayedSheet(
+                        prayer = prayer,
+                        timetable = table,
+                        latest = whole.copy(elapsed = whole.length - 1),
+                        kept = null,
+                        now = false,
+                        onPrayed = { minutes -> prayers.onPrayed(day.date, prayer, minutes); forgot = null },
+                        onNotPrayed = null,
+                        onMadeUp = null,
+                        onDismiss = { forgot = null },
+                    )
+                }
             }
             MonthOccasions(
                 month,
@@ -343,7 +371,7 @@ private fun MonthOccasions(month: HijriMonth, onOpen: (Int) -> Unit, modifier: M
                             o.from.daysAway <= 0 && o.to.daysAway >= 0 -> stringResource(R.string.events_today)
                             past -> stringResource(R.string.events_past)
                             o.from.daysAway == 1 -> stringResource(R.string.events_tomorrow)
-                            else -> stringResource(R.string.events_in_days, uiDigits(o.from.daysAway))
+                            else -> pluralStringResource(R.plurals.events_in_days, o.from.daysAway, uiDigits(o.from.daysAway))
                         },
                         style = MaterialTheme.typography.labelLarge,
                         color = if (o.from.daysAway in 0..1 || (o.from.daysAway <= 0 && o.to.daysAway >= 0)) palette.doneText else scheme.onSurfaceVariant,

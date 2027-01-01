@@ -1,6 +1,30 @@
 package io.github.arcm111.dhikra.ui.today
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.TextStyle
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.Path
@@ -44,6 +68,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -63,6 +88,7 @@ import io.github.arcm111.dhikra.ui.components.PageHeader
 import io.github.arcm111.dhikra.ui.components.sectionIcon
 import io.github.arcm111.dhikra.ui.formatClock
 import io.github.arcm111.dhikra.ui.prayer.label
+import io.github.arcm111.dhikra.ui.prayer.rememberSecondOfDay
 import io.github.arcm111.dhikra.ui.theme.MustardLight
 import io.github.arcm111.dhikra.ui.theme.OrangeLight
 import io.github.arcm111.dhikra.ui.uiDigits
@@ -118,10 +144,10 @@ internal fun rememberDayDates(timeZone: String?, daysBack: Int, hijriOffset: Int
 }
 
 /**
- * The day, in the main view's header, on its glass. On top, the prayer going on, large, over the hour
- * it began (with a city chosen), across from the Hijri date over the weekday, and the moon in its
- * phase; then how far through its time it is ([PrayerBarLine]), and today's occasions (a gold star, the
- * fasts too) or else the next one and when it comes. Opens the calendar.
+ * The day, in the main view's header, on its glass. On top, the prayer going on, large, over the time
+ * left of it, counting down (with a city chosen), across from the Hijri date over the weekday, and the
+ * moon in its phase; then how far through its time it is, on a bar as wide as the card
+ * ([PrayerBar]), and today's occasions and the next one, in turn ([EventsLine]). Opens the calendar.
  */
 @Composable
 internal fun DateEventsCard(
@@ -133,6 +159,8 @@ internal fun DateEventsCard(
     prayers: DayTimeline?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The prayer times' city's time zone, for the countdown's seconds. */
+    timeZone: String? = null,
 ) {
     val soft = Color.White.copy(alpha = 0.72f)
     Surface(
@@ -155,12 +183,7 @@ internal fun DateEventsCard(
                             color = Color.White,
                             maxLines = 1,
                         )
-                        Text(
-                            formatClock(period.start),
-                            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                            color = soft,
-                            maxLines = 1,
-                        )
+                        PrayerCountdown(prayers, timeZone)
                     }
                 }
                 // Alone, without a city: the date from the card's start.
@@ -181,41 +204,69 @@ internal fun DateEventsCard(
                 // The moon as it is on this night of the month.
                 MoonPhase(dates.hijriDayOfMonth, Modifier.size(28.dp))
             }
-            if (prayers != null) PrayerBarLine(prayers, clockMinutes, Modifier.padding(top = 6.dp))
-            // Today's occasions, or the next one.
-            val today = events.today
-            val next = events.next
-            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Filled.Star,
-                    null,
-                    tint = if (today.isNotEmpty()) MustardLight else soft.copy(alpha = 0.55f),
-                    modifier = Modifier.size(16.dp),
+            if (prayers != null) PrayerBar(prayers, clockMinutes, Modifier.padding(top = 8.dp))
+            EventsLine(events, Modifier.padding(top = 6.dp))
+        }
+    }
+}
+
+/** An occasion on the day's card: when it is, and its name; [today]'s in gold. */
+private data class EventSlide(val whenText: String, val title: String, val today: Boolean)
+
+/**
+ * Today's occasions, then the next one coming, on one line: when there are several, one at a time, each
+ * fading softly into the place of the one before it, nothing moving; a dot for each at the line's end.
+ * Read aloud all together.
+ */
+@Composable
+private fun EventsLine(events: DayEvents, modifier: Modifier = Modifier) {
+    val soft = Color.White.copy(alpha = 0.72f)
+    val slides = events.today.map { EventSlide(stringResource(R.string.events_today), stringResource(it.title), today = true) } +
+        listOfNotNull(
+            events.next?.let {
+                EventSlide(
+                    if (it.daysAway == 1) stringResource(R.string.events_tomorrow) else pluralStringResource(R.plurals.events_in_days, it.daysAway, uiDigits(it.daysAway)),
+                    stringResource(it.event.title),
+                    today = false,
                 )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    when {
-                        today.isNotEmpty() -> stringResource(R.string.events_today)
-                        next == null -> stringResource(R.string.events_none_soon)
-                        next.daysAway == 1 -> stringResource(R.string.events_tomorrow)
-                        else -> stringResource(R.string.events_in_days, uiDigits(next.daysAway))
-                    },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = soft,
-                    maxLines = 1,
-                )
-                val title = when {
-                    today.isNotEmpty() -> today.map { stringResource(it.title) }.joinToString(" · ")
-                    next != null -> stringResource(next.event.title)
-                    else -> ""
-                }
-                if (title.isNotEmpty()) {
+            },
+        ).ifEmpty { if (events.today.isEmpty()) listOf(EventSlide(stringResource(R.string.events_none_soon), "", today = false)) else emptyList() }
+    var at by remember(slides.size) { mutableIntStateOf(0) }
+    val lifecycle = LocalLifecycleOwner.current
+    LaunchedEffect(slides.size, lifecycle) {
+        if (slides.size > 1) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                delay(EVENT_MILLIS)
+                at = (at + 1) % slides.size
+            }
+        }
+    }
+    val spoken = slides.joinToString("، ".takeIf { AppLanguage.current == AppLanguage.AR } ?: ", ") { "${it.whenText} ${it.title}".trim() }
+    Row(modifier.clearAndSetSemantics { contentDescription = spoken }, verticalAlignment = Alignment.CenterVertically) {
+        val shown = slides[at.coerceIn(slides.indices)]
+        // (The star stays where it is: only its colour turns.)
+        val star by animateColorAsState(if (shown.today) MustardLight else soft.copy(alpha = 0.55f), tween(EVENT_FADE_MILLIS * 2), label = "star")
+        Icon(Icons.Filled.Star, null, tint = star, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(8.dp))
+        AnimatedContent(
+            targetState = shown,
+            // One gone before the other comes: the two are never read over each other.
+            transitionSpec = {
+                fadeIn(tween(EVENT_FADE_MILLIS, delayMillis = EVENT_FADE_MILLIS, easing = LinearOutSlowInEasing)) togetherWith
+                    fadeOut(tween(EVENT_FADE_MILLIS, easing = FastOutLinearInEasing)) using null
+            },
+            label = "events",
+            modifier = Modifier.weight(1f),
+        ) { slide ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(slide.whenText, style = MaterialTheme.typography.labelMedium, color = soft, maxLines = 1)
+                if (slide.title.isNotEmpty()) {
                     VerticalDivider(Modifier.height(14.dp).padding(horizontal = 8.dp), color = Color.White.copy(alpha = 0.2f))
                     Text(
-                        title,
+                        slide.title,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (today.isNotEmpty()) MustardLight else Color.White,
+                        color = if (slide.today) MustardLight else Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
@@ -223,35 +274,85 @@ internal fun DateEventsCard(
                 }
             }
         }
+        if (slides.size > 1) {
+            Row(Modifier.padding(start = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                repeat(slides.size) { i ->
+                    val alpha by animateFloatAsState(if (i == at) 0.8f else 0.3f, tween(EVENT_FADE_MILLIS * 2), label = "dot")
+                    Box(Modifier.size(4.dp).background(Color.White.copy(alpha = alpha), CircleShape))
+                }
+            }
+        }
     }
 }
 
-/**
- * How far through its time the prayer going on is: a bar filling from its start to the next prayer, that
- * one's hour at its end; in gold, and in the last hour in orange, as on the prayer tab. Read aloud
- * with the time left.
- */
+/** How long an occasion stays before the next one takes its place. */
+private const val EVENT_MILLIS = 8_000L
+
+/** How long one takes to fade out, and the next to fade in after it. */
+private const val EVENT_FADE_MILLIS = 600
+
+/** The accent of the prayer going on with [left] minutes to the next: gold, in the last hour orange, as on the prayer tab. */
+private fun prayerAccent(left: Int): Color = if (left < 60) OrangeLight else MustardLight
+
+/** The time left until the next prayer, to the second ([countdownText]); read aloud with that prayer's name, in minutes. */
 @Composable
-private fun PrayerBarLine(timeline: DayTimeline, nowMinutes: Int, modifier: Modifier = Modifier) {
+private fun PrayerCountdown(timeline: DayTimeline, timeZone: String?) {
     val periods = timeline.prayers
     val period = periods.getOrNull(timeline.prayerIndex) ?: return
-    val next = periods[(timeline.prayerIndex + 1) % periods.size]
-    val nextPrayer = stringResource((next.prayer ?: return).label)
-    val left = minutesLeft(period.end, nowMinutes)
-    val accent = if (left < 60) OrangeLight else MustardLight
+    val nextPrayer = stringResource((periods[(timeline.prayerIndex + 1) % periods.size].prayer ?: return).label)
+    val secondsLeft = Math.floorMod(period.end * 60 - rememberSecondOfDay(timeZone), 24 * 3600)
+    val left = secondsLeft / 60
     val spoken = nextPrayer + " " +
         if (left < 60) stringResource(R.string.prayer_in_minutes, uiDigits(left))
         else stringResource(R.string.prayer_in_hours, uiDigits(left / 60), uiDigits(left % 60))
-    Row(modifier.clearAndSetSemantics { contentDescription = spoken }, verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f).height(6.dp).background(Color.White.copy(alpha = 0.16f), CircleShape)) {
-            Box(Modifier.fillMaxHeight().fillMaxWidth(periodShare(period.start, period.end, nowMinutes)).background(accent, CircleShape))
+    SteadyDigits(
+        countdownText(secondsLeft),
+        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+        color = prayerAccent(left),
+        modifier = Modifier.clearAndSetSemantics { contentDescription = spoken },
+    )
+}
+
+/**
+ * A running time, its digits each in a place as wide as the widest of them, so that nothing moves as
+ * it counts (the font has figures of one width for the Latin digits only, not the Arabic ones). Left
+ * to right in either language, as times are.
+ */
+@Composable
+internal fun SteadyDigits(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val place = remember(measurer, style, density, AppLanguage.current) {
+        with(density) { (0..9).maxOf { measurer.measure(uiDigits(it), style).size.width }.toDp() }
+    }
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(modifier) {
+            text.forEach { char ->
+                Text(
+                    char.toString(),
+                    style = style,
+                    color = color,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = if (char.isDigit()) Modifier.width(place) else Modifier,
+                )
+            }
         }
-        Spacer(Modifier.width(10.dp))
-        Text(
-            formatClock(next.start),
-            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-            color = Color.White.copy(alpha = 0.8f),
-            maxLines = 1,
+    }
+}
+
+/** How far through its time the prayer going on is, the card's whole width, filling from its start to the next prayer. */
+@Composable
+private fun PrayerBar(timeline: DayTimeline, nowMinutes: Int, modifier: Modifier = Modifier) {
+    val period = timeline.prayers.getOrNull(timeline.prayerIndex) ?: return
+    // (The countdown says it.)
+    Box(modifier.fillMaxWidth().height(6.dp).background(Color.White.copy(alpha = 0.16f), CircleShape).clearAndSetSemantics {}) {
+        Box(
+            Modifier
+                .fillMaxHeight()
+                .fillMaxWidth(periodShare(period.start, period.end, nowMinutes))
+                .background(prayerAccent(Math.floorMod(period.end - nowMinutes, 24 * 60)), CircleShape),
         )
     }
 }

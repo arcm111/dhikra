@@ -18,6 +18,14 @@ class ProgramJsonTest {
     }
 
     @Test
+    fun aTextsCategory_isKept() {
+        val bundle = DefaultProgram.bundle()
+        val own = LibraryEntry(id = "own", type = ItemType.DUA, title = "دعائي", text = "دعاء", category = LibraryCategory.PRAISE.key)
+        val decoded = ProgramJson.decode(ProgramJson.encode(bundle.copy(library = bundle.library.upsert(own))))
+        assertEquals(LibraryCategory.PRAISE, decoded.library.entry("own")?.shownCategory)
+    }
+
+    @Test
     fun export_doesNotCarryTheProgramId_soAnImportIsANewProgram() {
         val bundle = DefaultProgram.bundle()
         val json = ProgramJson.encode(bundle)

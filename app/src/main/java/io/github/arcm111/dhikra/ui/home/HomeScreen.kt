@@ -171,6 +171,8 @@ class HomeActions(
     val onDismissYesterday: () -> Unit = {},
     /** A missed prayer (its day, `yyyy-MM-dd`) made up, or not after all. */
     val onPrayerMadeUp: (String, io.github.arcm111.dhikra.data.Prayer, Boolean) -> Unit = { _, _, _ -> },
+    /** A prayer of a day (`yyyy-MM-dd`) prayed at a time (minutes after midnight), told afterwards. */
+    val onPrayerPrayed: (String, io.github.arcm111.dhikra.data.Prayer, Int) -> Unit = { _, _, _ -> },
     /** Opens the calendar (Hijri months, with the Gregorian dates). */
     val onOpenCalendar: () -> Unit = {},
     /** Opens the Quran reader. */

@@ -279,6 +279,7 @@ object ProgramJson {
         val quran = entry.quran
         if (quran != null) put("quran", quran.toString()) else put("text", entry.text)
         if (entry.reminder) put("reminder", true)
+        putIfNotBlank("category", entry.category)
     }
 
     /**
@@ -301,6 +302,7 @@ object ProgramJson {
             opening = json.optString("opening").trim(),
             quran = quran,
             reminder = json.optBoolean("reminder", false),
+            category = json.optString("category").trim(),
         )
     }
 

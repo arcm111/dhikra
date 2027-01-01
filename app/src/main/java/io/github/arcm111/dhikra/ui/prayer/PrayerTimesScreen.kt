@@ -54,6 +54,8 @@ import io.github.arcm111.dhikra.reminder.ReminderScheduler
 import io.github.arcm111.dhikra.ui.components.ReminderSoundDialog
 import io.github.arcm111.dhikra.ui.components.reminderSoundLabel
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -115,7 +117,6 @@ import io.github.arcm111.dhikra.data.Prayer
 import io.github.arcm111.dhikra.data.PrayerCity
 import io.github.arcm111.dhikra.data.PrayerTimesSource
 import io.github.arcm111.dhikra.data.PrayerTimetable
-import io.github.arcm111.dhikra.data.UpcomingPrayer
 import io.github.arcm111.dhikra.ui.components.PrayerIcon
 import io.github.arcm111.dhikra.ui.components.starLattice
 import io.github.arcm111.dhikra.ui.formatClock
@@ -146,7 +147,9 @@ internal class CitiesState(
 ) {
     fun timetableOf(id: String): PrayerTimetable? = timetables[id]
 
-    val shownId: String? get() = ids.getOrNull(pager.currentPage) ?: homeId
+    /** The pager's last page, after the cities: the empty card that adds another. The times under it stay the last city's. */
+    val addPage: Int get() = ids.size
+    val shownId: String? get() = ids.getOrNull(pager.currentPage.coerceAtMost(ids.lastIndex)) ?: homeId
     val shown: PrayerTimetable? get() = shownId?.let(::timetableOf)
     val homeShown: Boolean get() = shownId == homeId
 
@@ -196,7 +199,8 @@ internal fun rememberCities(home: PrayerTimetable?, settings: PrayerSettings): C
             }.toMap()
         }
     }
-    val pager = rememberPagerState { ids.size }
+    // (The page after the last city: the empty card that adds one.)
+    val pager = rememberPagerState { ids.size + 1 }
     val picking = rememberSaveable { mutableStateOf<String?>(null) }
     // A city to go to: waited for until it is among them (the user's own changes a moment later).
     var showNext by remember { mutableStateOf<String?>(null) }
@@ -312,6 +316,76 @@ internal fun PrayerTabTitle(cities: CitiesState) {
 
 private fun cityIcon(home: Boolean) = if (home) Icons.Outlined.LocationOn else io.github.arcm111.dhikra.ui.components.GlobeIcon
 
+/**
+ * The time now in [city] ([nowMinutes], on its own clock) and the day there, facing where it is:
+ * its name with its mark (the user's own city, [home], or another) over its country. On the header, in [color].
+ */
+@Composable
+internal fun CityClockCard(city: PrayerCity, nowMinutes: Int, home: Boolean, color: Color, modifier: Modifier = Modifier) {
+    val soft = Color.White.copy(alpha = 0.72f)
+    val language = io.github.arcm111.dhikra.ui.AppLanguage.current
+    // The day there, turning with its own clock at midnight.
+    val date = remember(city.timeZone, language, nowMinutes) {
+        runCatching {
+            val locale = if (language == io.github.arcm111.dhikra.ui.AppLanguage.AR) "ar" else "en"
+            android.icu.text.DateFormat.getInstanceForSkeleton("EEEEdMMMM", android.icu.util.ULocale(locale))
+                .apply { city.timeZone?.let { timeZone = android.icu.util.TimeZone.getTimeZone(it) } }
+                .format(java.util.Date())
+        }.map(::uiDigits).getOrDefault("")
+    }
+    Surface(shape = MaterialTheme.shapes.large, color = color, contentColor = Color.White, modifier = modifier.fillMaxWidth()) {
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics(mergeDescendants = true) {},
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(cityIcon(home), null, tint = io.github.arcm111.dhikra.ui.theme.MustardLight, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(city.shownName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Text(city.shownCountry, style = MaterialTheme.typography.labelMedium, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    formatClock(nowMinutes),
+                    style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
+                Text(date, style = MaterialTheme.typography.labelMedium, color = soft, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** After the cities' cards: an empty one, a large «+» on it, that adds a city ([minHeight]: as tall as theirs). On the header, in [color]. */
+@Composable
+internal fun AddCityCard(onClick: () -> Unit, color: Color, minHeight: Dp, modifier: Modifier = Modifier) {
+    val gold = io.github.arcm111.dhikra.ui.theme.MustardLight
+    val shape = MaterialTheme.shapes.large
+    Column(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = minHeight)
+            .clip(shape)
+            .background(color)
+            .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)), shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(Modifier.size(56.dp).background(gold.copy(alpha = 0.16f), CircleShape), contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.Add, null, tint = gold, modifier = Modifier.size(32.dp))
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(stringResource(R.string.prayer_city_add), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color.White)
+        Text(stringResource(R.string.prayer_city_add_note), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.72f), textAlign = TextAlign.Center)
+    }
+}
+
 /** The qibla compass, the whole screen in the app's dark green, for the user's own city; until there is one, it asks for it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -373,24 +447,33 @@ fun QiblaScreen(city: PrayerCity?, source: PrayerTimesSource, onSelectCity: (Str
     }
 }
 
-/** The day's six times in one card; the next prayer is highlighted and those passed are dimmed. */
+/**
+ * The day's six times in one card, a slim row each under the table's headings; the one going on is
+ * highlighted (the latest begun; before الفجر, still العشاء) and those passed are dimmed. With [prayed], the prayers begun say how they stand, and a tap on one tells when it was
+ * prayed.
+ */
 @Composable
-internal fun DayTimes(timetable: PrayerTimetable, next: UpcomingPrayer, nowMinutes: Int, alerts: Map<Prayer, PrayerAlert>) {
+internal fun DayTimes(timetable: PrayerTimetable, nowMinutes: Int, alerts: Map<Prayer, PrayerAlert>, prayed: PrayedMarks? = null) {
     val scheme = MaterialTheme.colorScheme
     val palette = LocalDhikraPalette.current
+    // Before الفجر the night's العشاء is still going on: nothing of the new day has passed.
+    val begun = Prayer.entries.lastOrNull { timetable.at(it) <= nowMinutes }
+    val current = begun ?: Prayer.ISHA
     Surface(
         shape = MaterialTheme.shapes.large,
         color = scheme.surfaceContainerLowest,
         border = BorderStroke(1.dp, scheme.primary.copy(alpha = 0.22f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.padding(6.dp)) {
+        Column(Modifier.padding(4.dp)) {
+            DayTimesHeadings(withPrayed = prayed != null)
             Prayer.entries.forEachIndexed { index, prayer ->
-                val isNext = prayer == next.prayer
-                val passed = next.tomorrow || timetable.at(prayer) <= nowMinutes
-                if (index > 0 && !isNext && Prayer.entries[index - 1] != next.prayer) {
+                val isCurrent = prayer == current
+                val passed = timetable.at(prayer) <= nowMinutes
+                val mark = prayed?.marks?.get(prayer)
+                if (index > 0 && !isCurrent && Prayer.entries[index - 1] != current) {
                     HorizontalDivider(
-                        color = scheme.outlineVariant.copy(alpha = 0.6f),
+                        color = scheme.outlineVariant.copy(alpha = 0.5f),
                         modifier = Modifier.padding(horizontal = 12.dp),
                     )
                 }
@@ -398,68 +481,117 @@ internal fun DayTimes(timetable: PrayerTimetable, next: UpcomingPrayer, nowMinut
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(MaterialTheme.shapes.medium)
-                        .background(if (isNext) scheme.primaryContainer else Color.Transparent)
-                        .padding(horizontal = 10.dp, vertical = 9.dp),
+                        .background(if (isCurrent) scheme.primaryContainer else Color.Transparent)
+                        .then(
+                            if (mark == null) Modifier
+                            else Modifier.clickable(onClickLabel = stringResource(R.string.prayed_edit), role = Role.Button) { prayed.onPrayer(prayer) },
+                        )
+                        .heightIn(min = 40.dp)
+                        .padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(if (isNext) scheme.primary else palette.ornament.copy(alpha = 0.14f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = prayer.icon,
-                            contentDescription = null,
-                            tint = if (isNext) scheme.onPrimary else palette.ornamentText,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                    Spacer(Modifier.width(14.dp))
+                    Icon(
+                        imageVector = prayer.icon,
+                        contentDescription = null,
+                        tint = if (isCurrent) scheme.primary else palette.ornamentText,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.width(12.dp))
                     Text(
                         text = stringResource(prayer.label),
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleSmall,
                         color = when {
-                            isNext -> scheme.onPrimaryContainer
+                            isCurrent -> scheme.onPrimaryContainer
                             passed -> scheme.onSurfaceVariant
                             else -> scheme.onSurface
                         },
                         modifier = Modifier.weight(1f),
                     )
-                    if (isNext) {
-                        Text(
-                            text = untilText(next.inMinutes),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = scheme.onPrimaryContainer,
-                            modifier = Modifier.padding(end = 12.dp),
-                        )
+                    if (mark != null) {
+                        PrayedPill(mark)
+                        Spacer(Modifier.width(12.dp))
                     }
                     Text(
                         text = formatClock(timetable.at(prayer)),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = if (isNext) FontWeight.SemiBold else null,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = if (isCurrent) FontWeight.SemiBold else null,
                         color = when {
-                            isNext -> scheme.primary
+                            isCurrent -> scheme.primary
                             passed -> scheme.onSurfaceVariant
                             else -> scheme.onSurface
                         },
+                        textAlign = TextAlign.End,
+                        // The hours in line, whatever their digits.
+                        modifier = Modifier.width(TimeColumn),
                     )
                     // Whether this prayer's alert is set: a bell, or a bell struck through.
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(ColumnGap))
+                    Box(Modifier.width(AlertColumn), contentAlignment = Alignment.Center) {
                     if (prayer.isPrayer) {
                         val on = alerts[prayer]?.enabled == true
                         Icon(
                             imageVector = if (on) Icons.Filled.Notifications else BellOffIcon,
                             contentDescription = stringResource(if (on) R.string.prayer_alert_on else R.string.prayer_alert_off),
                             tint = if (on) scheme.primary else scheme.onSurfaceVariant.copy(alpha = 0.5f),
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(18.dp),
                         )
-                    } else {
-                        Spacer(Modifier.width(20.dp))
+                    }
                     }
                 }
             }
+        }
+    }
+}
+
+/** The table's columns, in line under their headings. */
+private val TimeColumn = 56.dp
+private val AlertColumn = 44.dp
+private val ColumnGap = 6.dp
+
+/** The headings of [DayTimes]: the prayer, whether it was prayed (today's, in the user's own city), its time and its alert. */
+@Composable
+private fun DayTimesHeadings(withPrayed: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    @Composable
+    fun heading(text: Int, modifier: Modifier = Modifier, align: TextAlign = TextAlign.Start) = Text(
+        stringResource(text),
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.SemiBold,
+        color = scheme.onSurfaceVariant,
+        textAlign = align,
+        maxLines = 1,
+        modifier = modifier,
+    )
+    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+        heading(R.string.times_prayer, Modifier.weight(1f))
+        if (withPrayed) heading(R.string.times_prayed, Modifier.padding(end = 12.dp))
+        heading(R.string.times_time, Modifier.width(TimeColumn), TextAlign.End)
+        Spacer(Modifier.width(ColumnGap))
+        heading(R.string.times_alert, Modifier.width(AlertColumn), TextAlign.Center)
+    }
+    HorizontalDivider(color = scheme.outlineVariant, modifier = Modifier.padding(horizontal = 6.dp).padding(bottom = 2.dp))
+}
+
+/** How a prayer stands: when it was prayed, missed or made up; or, its time going on, asking. */
+@Composable
+private fun PrayedPill(mark: PrayedMark) {
+    val scheme = MaterialTheme.colorScheme
+    val ink = if (mark == PrayedMark.Missed) scheme.error else scheme.primary
+    val done = mark is PrayedMark.Prayed || mark == PrayedMark.MadeUp
+    Surface(
+        shape = CircleShape,
+        color = if (mark == PrayedMark.Now) Color.Transparent else ink.copy(alpha = 0.10f),
+        border = if (mark == PrayedMark.Now) BorderStroke(1.dp, ink.copy(alpha = 0.6f)) else null,
+    ) {
+        Row(Modifier.padding(horizontal = 9.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (done) Icon(Icons.Filled.Check, stringResource(R.string.third_prayed), tint = ink, modifier = Modifier.size(14.dp))
+            val text = when (mark) {
+                is PrayedMark.Prayed -> mark.at?.let { formatClock(it) }
+                PrayedMark.MadeUp -> stringResource(R.string.prayed_qada)
+                PrayedMark.Missed -> stringResource(R.string.prayer_missed)
+                PrayedMark.Now -> stringResource(R.string.prayed_ask)
+            }
+            if (text != null) Text(text, style = MaterialTheme.typography.labelMedium, color = ink, maxLines = 1, modifier = Modifier.padding(start = if (done) 4.dp else 0.dp))
         }
     }
 }

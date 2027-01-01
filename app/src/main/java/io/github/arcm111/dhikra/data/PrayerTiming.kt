@@ -45,6 +45,18 @@ fun PrayerTimetable.timingAt(prayer: Prayer, nowMinutes: Int): Timing? {
     return Timing((sinceFajr(nowMinutes) - start).coerceAtLeast(0), length)
 }
 
+/**
+ * How many minutes of [prayer]'s time have gone by at [nowMinutes] of the program's day of these
+ * times, up to its last one: the latest it can have been prayed in its time. Null before it began
+ * (and for sunrise).
+ */
+fun PrayerTimetable.latestTiming(prayer: Prayer, nowMinutes: Int): Timing? {
+    val timing = timingAt(prayer, nowMinutes) ?: return null
+    val fajr = at(Prayer.FAJR)
+    if (Math.floorMod(nowMinutes - fajr, 24 * 60) < Math.floorMod(at(prayer) - fajr, 24 * 60)) return null
+    return timing.copy(elapsed = timing.elapsed.coerceAtMost(timing.length - 1))
+}
+
 /** The periods the prayers' timing is shown over. */
 enum class TimingPeriod { DAY, WEEK, MONTH, YEAR }
 

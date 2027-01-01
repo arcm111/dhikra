@@ -35,10 +35,11 @@ REMINDERS
 • Optional gentle reminders through the day, with texts you pick
 
 PRIVATE BY DESIGN
-• Works fully offline, with no internet permission
-• No location access: you pick your city
+• Your program, the Quran, adhkar and prayer times work without the internet; only the indoor qibla map and the optional hadith explanations go online
+• You pick your city for the prayer times; location is optional, only to set a place for the indoor qibla
+• Following a recitation listens only when you start it; the sound is recognised on your phone, never saved or sent
 • No ads, no analytics, no account
-• Everything you create stays on your phone
+• What you create is kept on your phone
 
 Available in Arabic and English, with a full right-to-left interface.
 

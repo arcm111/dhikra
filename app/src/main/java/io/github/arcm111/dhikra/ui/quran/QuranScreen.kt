@@ -88,6 +88,7 @@ import io.github.arcm111.dhikra.data.QuranPassage
 import io.github.arcm111.dhikra.data.QuranPlace
 import io.github.arcm111.dhikra.data.QuranReading
 import io.github.arcm111.dhikra.data.QuranRef
+import io.github.arcm111.dhikra.data.QuranWird
 import io.github.arcm111.dhikra.data.Surah
 import io.github.arcm111.dhikra.ui.UiState
 import io.github.arcm111.dhikra.ui.components.BookmarkFilledIcon
@@ -278,6 +279,7 @@ private fun SurahReader(
         )
     }
     val now = recitation()
+    val scope = rememberCoroutineScope()
     // The ayah lit, told under the page (not each of its words: the screen is not drawn anew for them).
     val litAyah by remember { derivedStateOf { word.value?.copy(word = 1) } }
     key(surah.number) { StepReader(
@@ -294,6 +296,8 @@ private fun SurahReader(
             onPage(shown)
         },
         follow = follow.takeIf { now.on },
+        // Counted in the day's reading; led by the recitation, what is recited is (see [RecitedAyat]).
+        onAyatRead = if (now.on && now.attached) null else ({ read -> scope.launch(kotlinx.coroutines.Dispatchers.IO) { QuranWird.read(context, surah.number, read) } }),
         readOnlyFooter = {
             RecitationStrip(
                 recitation = if (now.place == null) now else now.copy(place = litAyah ?: now.place),

@@ -52,6 +52,26 @@ class LibraryShelfTest {
     }
 
     @Test
+    fun categories_theAppsInTheirOrder_andOneAlone() {
+        fun named(id: String, category: String = "") = text(id, ItemType.DHIKR, id, id).copy(category = category)
+        val app = Library(entries = listOf(named("other"), named("istighfar"), named("tasbih"), named("tahmid"), named("takbir")))
+        val all = app.merge(Library(entries = listOf(named("own", "istighfar"), named("plain"))))
+        fun ids(category: ShelfCategory) = all.shelf(ItemType.DHIKR, builtIn = app, category = category)
+            .let { shelf -> shelf.mine.map { it.substringAfter(':') } to shelf.defaults.map { it.substringAfter(':') } }
+        assertEquals(listOf("own", "plain") to listOf("takbir", "tasbih", "tahmid", "istighfar", "other"), ids(ShelfCategory.All))
+        assertEquals(listOf("own") to listOf("istighfar"), ids(ShelfCategory.Of(LibraryCategory.ISTIGHFAR)))
+        assertEquals(listOf("plain") to listOf("other"), ids(ShelfCategory.Of(null)))
+    }
+
+    @Test
+    fun aCategory_isOfTheTextsCollection_andACopyKeepsIt() {
+        assertEquals(null, text("x", ItemType.DUA, "x").copy(category = "tasbih").shownCategory)
+        val copy = LibraryLocks.copyOf(text("tasbih", ItemType.DHIKR, "سبحان الله")) { it }
+        assertEquals(LibraryCategory.TASBIH, copy.shownCategory)
+        assertEquals(LibraryCategory.entries.size, LibraryCategory.entries.map { it.type to it.key }.toSet().size)
+    }
+
+    @Test
     fun templates_ofSectionsAndSubsections() {
         val template = SectionTemplate(ProgramSection(id = "t", title = "قالبي", items = emptyList()), forPrayer = false)
         val bundle = ProgramBundle(Program(id = "p", name = "p", sections = emptyList(), templates = listOf(template)), library)

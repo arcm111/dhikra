@@ -15,7 +15,9 @@ class DefaultProgramTest {
     private val beginner = store.programs.first { it.id == DefaultProgram.BEGINNER_ID }
     private val starter = store.programs.first { it.id == DefaultProgram.STARTER_ID }
     private val advanced = store.programs.first { it.id == DefaultProgram.ADVANCED_ID }
+    private val hisn = store.programs.first { it.id == DefaultProgram.HISN_ID }
     private val levels = listOf(DefaultProgram.BEGINNER_ID, DefaultProgram.STARTER_ID, DefaultProgram.ADVANCED_ID)
+    private val builtIn = levels + DefaultProgram.HISN_ID
 
     /** The morning & evening adhkar dataset the starter is built from (scripts/starter). */
     private val dataset: List<DatasetText> by lazy {
@@ -31,12 +33,12 @@ class DefaultProgramTest {
     private data class DatasetText(val order: Int, val type: Int, val count: Int, val content: String)
 
     @Test
-    fun firstLaunch_followsTheBeginnersProgram_ofTheThreeBuiltIn() {
-        assertEquals(levels, store.programs.map { it.id })
+    fun firstLaunch_followsTheBeginnersProgram_ofThoseBuiltIn() {
+        assertEquals(builtIn, store.programs.map { it.id })
         assertEquals(DefaultProgram.BEGINNER_ID, store.active.id)
         assertEquals(starter, DefaultProgram.create())
         assertEquals(ProgramBundle(beginner, library), DefaultProgram.bundle())
-        assertEquals(listOf("برنامج المبتدئ", "البرنامج المتوسط", "البرنامج المتقدم"), store.programs.map { it.name })
+        assertEquals(listOf("برنامج المبتدئ", "البرنامج المتوسط", "البرنامج المتقدم", "برنامج حصن المسلم"), store.programs.map { it.name })
         assertEquals(store.programs, DefaultProgram.programs())
         assertEquals(starter, DefaultProgram.program(DefaultProgram.STARTER_ID))
         // «برنامج المرحلة الثانية» is no longer built in.
@@ -269,10 +271,10 @@ class DefaultProgramTest {
 
         val updated = stored.withDefaults(store)
         // The new levels join the starter, where it was.
-        assertEquals(listOf(DefaultProgram.PROGRAM_ID) + levels + "mine", updated.programs.map { it.id })
+        assertEquals(listOf(DefaultProgram.PROGRAM_ID) + builtIn + "mine", updated.programs.map { it.id })
         assertEquals(secondStage, updated.programs[0])
-        assertEquals(store.programs, updated.programs.subList(1, 4))
-        assertEquals(mine, updated.programs[4])
+        assertEquals(store.programs, updated.programs.subList(1, 5))
+        assertEquals(mine, updated.programs[5])
         // Still following the same program.
         assertEquals(DefaultProgram.PROGRAM_ID, updated.activeId)
         assertEquals(DefaultProgram.STARTER_ID, stored.select(DefaultProgram.STARTER_ID).withDefaults(store).active.id)
@@ -300,6 +302,80 @@ class DefaultProgramTest {
         assertEquals(ids.size, ids.toSet().size)
         val added = updated.programs.first { it.id == DefaultProgram.STARTER_ID }
         assertEquals(starter.sections.map { it.title }, added.sections.map { it.title })
+    }
+
+    @Test
+    fun hisnsProgram_hasTheBooksDay_withItsCounts() {
+        assertEquals(
+            listOf(
+                "بعد صلاة الفجر", "أذكار الصباح", "بعد صلاة الظهر", "بعد صلاة العصر",
+                "أذكار المساء", "بعد صلاة المغرب", "بعد صلاة العشاء", "صلاة الوتر", "أذكار النوم",
+            ),
+            hisn.sections.map { it.title },
+        )
+        // As many as the book's chapters have.
+        assertEquals(24, hisn.sections.single { it.title == "أذكار الصباح" }.items.size)
+        assertEquals(22, hisn.sections.single { it.title == "أذكار المساء" }.items.size)
+        fun steps(title: String) = hisn.resolvedWith(library).sections.single { it.title == title }.items.flatMap { listOf(it) + it.members }
+        assertEquals(listOf(10), steps("بعد صلاة المغرب").filter { it.entryId == "tahlil_yuhyi" }.map { it.count })
+        assertEquals(1, steps("بعد صلاة الفجر").count { it.entryId == "dua_ilm_nafi" })
+        assertTrue(steps("بعد صلاة الظهر").none { it.entryId == "tahlil_yuhyi" || it.entryId == "dua_ilm_nafi" })
+        // Directions for the reader are notes, not words to say.
+        assertTrue(normalised(library.entry("tahlil_yuhyi")!!.text).endsWith("قدير"))
+        // Each at a time of the day.
+        assertTrue(hisn.sections.all { it.anchor != null || it.reminderMinutes != null })
+    }
+
+    @Test
+    fun hisnsSteps_areAllInTheLibrarysTabs_asDefaults() {
+        val shelves = listOf(ItemType.DHIKR, ItemType.DUA, ItemType.QURAN).map { library.shelf(it) }
+        val steps = hisn.sections.flatMap { it.items } + hisn.sections.flatMap { it.items }.filter { it.isBlock }.flatMap { library.block(it.blockId)!!.items }
+        val texts = steps.filter { it.type.isContent }
+        assertTrue(texts.size > 60)
+        texts.forEach { step ->
+            val ref = if (step.groupId.isNullOrEmpty()) Favourites.entry(step.entryId!!) else Favourites.group(step.groupId!!)
+            assertTrue(ref, shelves.any { ref in it.defaults })
+        }
+        shelves.forEach { assertEquals(emptyList<String>(), it.mine) }
+    }
+
+    @Test
+    fun everyTextAndGroup_hasACategoryOfItsCollection() {
+        listOf(ItemType.DHIKR, ItemType.DUA, ItemType.QURAN).forEach { type ->
+            library.ofType(type).forEach { assertEquals(it.id, type, it.shownCategory?.type) }
+            library.groupsOfType(type).forEach { assertEquals(it.id, type, library.categoryOf(Favourites.group(it.id))?.type) }
+            // None of them empty.
+            val used = library.ofType(type).map { it.shownCategory }.toSet()
+            assertEquals(LibraryCategory.of(type).toSet(), used)
+        }
+        assertEquals(LibraryCategory.TASBIH, library.categoryOf(Favourites.group("group_tasbih_salat")))
+        assertEquals(LibraryCategory.QURAN_PROTECTION, library.categoryOf(Favourites.group("group_muawwidhat")))
+    }
+
+    @Test
+    fun hisnsProgram_joinsTheStoredOnes_whichStayAsTheyAre() {
+        val mine = Program(id = "mine", name = "برنامجي", sections = listOf(ProgramSection(id = "hm_witr", title = "وتري")))
+        val edited = starter.copy(name = "معدَّل", sections = starter.sections.drop(3))
+        val own = Library(listOf(LibraryEntry(id = "x", type = ItemType.DUA, title = "x", text = "x")))
+        val stored = ProgramStore(listOf(beginner, edited, mine), "mine", own, mapOf(DefaultProgram.STARTER_ID to own, DefaultProgram.BEGINNER_ID to library))
+        val added = stored.withAdded(DefaultProgram.HISN_ID, store)
+        assertEquals(listOf(DefaultProgram.BEGINNER_ID, DefaultProgram.STARTER_ID, DefaultProgram.HISN_ID, "mine"), added.programs.map { it.id })
+        assertEquals(stored.programs, added.programs.filterNot { it.id == DefaultProgram.HISN_ID })
+        assertEquals("mine", added.active.id)
+        listOf("mine", DefaultProgram.STARTER_ID, DefaultProgram.BEGINNER_ID).forEach { id ->
+            // What they had, then the texts Hisn's program reads which they lacked.
+            val (had, has) = stored.libraryOf(id) to added.libraryOf(id)
+            assertEquals(had.entries, has.entries.take(had.entries.size))
+            assertEquals(had.blocks, has.blocks)
+            assertEquals(has.entries.size, has.entries.map { it.id }.toSet().size)
+            assertTrue(store.library.entries.filter { hisn.reads(it.id, store.library) }.all { has.entry(it.id) != null })
+            assertTrue(store.library.groups.filter { hisn.readsGroup(it.id, store.library) }.all { has.group(it.id) != null })
+        }
+        assertEquals(null, added.libraryOf("mine").entry("hisn_49"))
+        assertEquals(store.libraryOf(DefaultProgram.HISN_ID), added.libraryOf(DefaultProgram.HISN_ID))
+        val ids = added.programs.flatMap { it.ids }
+        assertEquals(ids.size, ids.toSet().size)
+        assertEquals(added, added.withAdded(DefaultProgram.HISN_ID, store))
     }
 
     @Test
@@ -336,7 +412,7 @@ class DefaultProgramTest {
 
     private companion object {
         /** The letters of the Quran passages the programs read. */
-        val QURAN_LETTERS = mapOf("2:255" to 190, "112:1-4" to 67, "113:1-5" to 90, "114:1-6" to 99, "2:285-286" to 321, "3:190-200" to 840, "46:15@22" to 93)
+        val QURAN_LETTERS = mapOf("2:255" to 190, "112:1-4" to 67, "113:1-5" to 90, "114:1-6" to 99, "2:285-286" to 321, "3:190-200" to 840, "46:15@22" to 93, "32:1-30" to 1497, "67:1-30" to 1287)
 
         /** The ids of the starter's sections and steps, in order, when it was the only built-in program. */
         const val STARTER_V9_IDS =

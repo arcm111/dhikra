@@ -314,7 +314,6 @@
     <string name="prayer_asr">العصر</string>
     <string name="prayer_maghrib">المغرب</string>
     <string name="prayer_isha">العشاء</string>
-    <string name="prayer_today">مواقيت اليوم</string>
     <string name="prayer_in_hours">بعد %1$s س %2$s د</string>
     <string name="prayer_in_minutes">بعد %1$s د</string>
     <string name="prayer_choose_city">اختيار المدينة</string>
@@ -598,6 +597,7 @@
     <string name="widget_timing_name">توقيت الصلاة</string>
     <string name="widget_timing_description">متى صلّيت كل صلاة من وقتها، في اليوم والأسبوع والشهر والسنة</string>
     <string name="timing_none">لا سجل بعد</string>
+    <string name="widget_progress_description">تقدّمك في برنامج اليوم وما بقي قبل الصلاة القادمة</string>
     <string name="widget_hijri_name">التقويم الهجري</string>
     <string name="widget_hijri_description">الشهر الهجري مع التاريخ الميلادي لكل يوم</string>
     <string name="widget_prayer_left">الوقت المتبقي حتى %1$s</string>
@@ -625,10 +625,6 @@
     <string name="repetitions_value">عدد التكرار: %1$s</string>
     <string name="group_details">تفاصيل المجموعة</string>
     <string name="group_edit_texts">تعديل نصوص المجموعة</string>
-    <string name="viewer_group">مجموعة</string>
-    <string name="viewer_position">%1$s / %2$s</string>
-    <string name="viewer_next">اسحب لأعلى: %1$s</string>
-    <string name="viewer_previous">اسحب لأسفل: %1$s</string>
     <string name="share_as_text">مشاركة كنص</string>
     <string name="share_as_file">مشاركة كملف ذكرى</string>
     <string name="import_favourites_title">استيراد المفضلة</string>
@@ -715,7 +711,7 @@
     <string name="reminder_end_word_hint">اضغط الكلمة التي ينتهي عندها التذكير في الآية الأخيرة.</string>
     <string name="favourites_empty_in">لا مفضلات في %1$s بعد.</string>
     <string name="home_unfinished">لم تكتمل بعد</string>
-    <string name="home_later">لاحقًا اليوم</string>
+    <string name="home_prayer_until">صلاة %1$s حتى %2$s</string>
     <string name="period_day">اليوم</string>
     <string name="period_week">الأسبوع</string>
     <string name="period_month">الشهر</string>
@@ -953,7 +949,14 @@
     <string name="events_observed_by_some">يحتفل به بعض المسلمين، ولا يرى ذلك آخرون.</string>
     <string name="events_fasting">صيام مستحب</string>
     <string name="events_upcoming">المناسبات القادمة</string>
-    <string name="events_in_days">بعد %1$s يومًا</string>
+    <plurals name="events_in_days">
+        <item quantity="zero">بعد %1$s يوم</item>
+        <item quantity="one">بعد يوم</item>
+        <item quantity="two">بعد يومين</item>
+        <item quantity="few">بعد %1$s أيام</item>
+        <item quantity="many">بعد %1$s يومًا</item>
+        <item quantity="other">بعد %1$s يوم</item>
+    </plurals>
     <string name="events_tomorrow">غدًا</string>
     <string name="events_today">اليوم</string>
     <string name="events_show_optional">إظهار المناسبات المختلف فيها</string>
@@ -1045,7 +1048,7 @@
     <string name="guide_src_grades">أحكام أحاديث السنن</string>
     <string name="guide_src_grades_details">حكم الشيخ الألباني كما ورد في البيانات نفسها. أحاديث البخاري ومسلم صحيحة.</string>
     <string name="guide_src_quran">نص القرآن الكريم</string>
-    <string name="guide_src_quran_details">مشروع تنزيل (Tanzil)، النص العثماني، بترخيص CC BY 3.0.</string>
+    <string name="guide_src_quran_details">مشروع تنزيل (Tanzil)، النص العثماني وصفحات المصحف، بترخيص CC BY 3.0.</string>
     <string name="guide_src_fonts">الخطوط</string>
     <string name="guide_src_fonts_details">Amiri وScheherazade New، بترخيص SIL Open Font License 1.1 (نص الترخيص مرفق بالتطبيق).</string>
     <plurals name="guide_sections">
@@ -1155,6 +1158,23 @@
     <string name="library_search">ابحث في المكتبة</string>
     <string name="library_filter">تصفية</string>
     <string name="library_filter_on">تصفية (مفعّلة)</string>
+    <string name="category_label">الفئة (اختياري)</string>
+    <string name="category_none">أخرى</string>
+    <string name="category_tasbih">التسبيح والتكبير</string>
+    <string name="category_hamd">الحمد</string>
+    <string name="category_tahlil">التهليل</string>
+    <string name="category_istighfar">الاستغفار</string>
+    <string name="category_salawat">الصلاة على النبي ﷺ</string>
+    <string name="category_contentment">الحفظ والرضا</string>
+    <string name="category_repentance">الاستغفار والتوبة</string>
+    <string name="category_praise">الثناء والشكر</string>
+    <string name="category_day_and_night">الصباح والمساء</string>
+    <string name="category_refuge">الاستعاذة والحفظ</string>
+    <string name="category_asking">السؤال والطلب</string>
+    <string name="category_sleep">النوم</string>
+    <string name="category_quran_protection">الحفظ والتحصين</string>
+    <string name="category_quran_sleep">قبل النوم</string>
+    <string name="category_quran_dua">آيات الدعاء والتفكر</string>
     <string name="library_mine">من إضافتي</string>
     <string name="library_default">افتراضي</string>
     <string name="library_any_source">من إضافتي والافتراضي</string>
@@ -1163,4 +1183,64 @@
     <string name="library_section_templates">قوالب الأقسام</string>
     <string name="library_subsections">قوالب الأقسام الفرعية</string>
     <string name="templates_empty">لا توجد قوالب بعد. أنشئ قالبًا بالزر +، ثم ابدأ منه أقسام برنامجك.</string>
+    <!-- The daily Quran target, on the main view -->
+    <string name="wird_title">ورد القرآن اليومي</string>
+    <string name="wird_none">لم تحدّد هدفًا لقراءتك اليومية بعد</string>
+    <string name="wird_set">حدّد هدفًا</string>
+    <string name="wird_change">تغيير الهدف</string>
+    <string name="wird_done">أتممت وردك اليوم</string>
+    <string name="wird_continue">متابعة: سورة %1$s</string>
+    <string name="wird_start">ابدأ القراءة</string>
+    <string name="wird_goal_title">هدف القراءة اليومي</string>
+    <string name="wird_goal_note">بصفحات المصحف المطبوع. تُحسب الصفحات التي تقرؤها هنا، والآيات التي يتابعها التطبيق من تلاوة تستمع إليها.</string>
+    <string name="wird_juz">جزء</string>
+    <string name="wird_half_juz">نصف جزء</string>
+    <string name="wird_by_hand">قرأت اليوم من مصحف آخر</string>
+    <string name="wird_remove">إزالة الهدف</string>
+    <string name="wird_listening">يستمع الآن إلى تلاوة</string>
+    <string name="wird_open_recitation">فتح موضع التلاوة</string>
+    <plurals name="wird_pages">
+        <item quantity="zero">لا صفحات</item>
+        <item quantity="one">صفحة واحدة</item>
+        <item quantity="two">صفحتان</item>
+        <item quantity="few">%1$s صفحات</item>
+        <item quantity="many">%1$s صفحة</item>
+        <item quantity="other">%1$s صفحة</item>
+    </plurals>
+    <plurals name="wird_progress">
+        <item quantity="zero">%1$s من %2$s</item>
+        <item quantity="one">%1$s من صفحة واحدة</item>
+        <item quantity="two">%1$s من صفحتين</item>
+        <item quantity="few">%1$s من %2$s صفحات</item>
+        <item quantity="many">%1$s من %2$s صفحة</item>
+        <item quantity="other">%1$s من %2$s صفحة</item>
+    </plurals>
+    <plurals name="wird_khatma">
+        <item quantity="zero">تختم القرآن في نحو %1$s يوم</item>
+        <item quantity="one">تختم القرآن في يوم</item>
+        <item quantity="two">تختم القرآن في نحو يومين</item>
+        <item quantity="few">تختم القرآن في نحو %1$s أيام</item>
+        <item quantity="many">تختم القرآن في نحو %1$s يومًا</item>
+        <item quantity="other">تختم القرآن في نحو %1$s يوم</item>
+    </plurals>
+    <!-- When a prayer was prayed, told afterwards -->
+    <string name="prayed_question">متى صليت %1$s؟</string>
+    <string name="prayed_window">وقتها من %1$s إلى %2$s</string>
+    <string name="prayed_at_start">أول الوقت</string>
+    <string name="prayed_after">بعد %1$s د</string>
+    <string name="prayed_now">الآن</string>
+    <string name="prayed_earlier">أبكر بدقيقة</string>
+    <string name="prayed_later">أبعد بدقيقة</string>
+    <string name="prayed_not">لم أصلّها</string>
+    <string name="prayed_made_up">قضيتها بعد وقتها</string>
+    <string name="prayed_forgot">صليتها في وقتها ونسيت تسجيلها</string>
+    <string name="prayed_ask">صليت؟</string>
+    <string name="prayed_qada">قضاء</string>
+    <string name="prayed_edit">تعديل وقت صلاتها</string>
+    <string name="times_prayer">الصلاة</string>
+    <string name="times_prayed">صُلّيت</string>
+    <string name="times_time">الوقت</string>
+    <string name="times_alert">التنبيه</string>
+    <string name="prayer_city_add_note">لعرض مواقيت مدينة أخرى</string>
+    <string name="viewer_all">اسحب لأعلى لعرض القائمة</string>
 </resources>

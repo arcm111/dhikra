@@ -26,16 +26,31 @@
 
 <section lang="en">
 <h1>Dhikra Privacy Policy</h1>
-<p class="meta">Effective date: 20 November 2026 · App: Dhikra (<code>io.github.arcm111.dhikra</code>)</p>
+<p class="meta">Effective date: 27 December 2026 · App: Dhikra (<code>io.github.arcm111.dhikra</code>)</p>
 
-<p>Dhikra is a dhikr, Quran and prayer-times app that works entirely on your device. This policy explains what
-information the app handles and what happens to it. In short: <strong>Dhikra does not collect, transmit, sell or
-share any personal data.</strong></p>
+<p>Dhikra is a dhikr, Quran and prayer-times app that does its work on your device. This policy explains what
+information the app handles and what happens to it. In short: <strong>the developer receives no information about you,
+and nothing is sold. Two optional features, the indoor qibla map and hadith explanations, contact outside services
+when you use them</strong>, as described below.</p>
 
-<h2>No internet access, no tracking</h2>
-<p>Dhikra does not request internet access. It contains no advertising, analytics, crash-reporting or tracking
-software, and it has no accounts or sign-in. The developer receives no information about you or how you use the
-app.</p>
+<h2>Internet access</h2>
+<p>Your program, the Quran, the adhkar, the prayer times and the reminders all work without the internet. The app goes
+online only for these two features:</p>
+<ul>
+  <li><strong>The indoor qibla map.</strong> To show the map around a place you set, the place on the map (its
+      coordinates) is sent to <strong>Google Maps</strong>, both when you set the place and when the compass shows its
+      map again to align the phone. If Google Maps is unavailable, the coordinates are sent instead to one of the public
+      <strong>OpenStreetMap (Overpass)</strong> servers, run by different operators in different countries. If you
+      search for a postcode or address, what you type is sent to <strong>OpenStreetMap's Nominatim</strong>, with the
+      country of your chosen city, or to <strong>postcodes.io</strong> for UK postcodes.</li>
+  <li><strong>Hadith explanations</strong> in the purification and prayer guide. If you turn them on, the number of the
+      hadith you ask about is sent to <strong>HadeethEnc.com</strong>, and the explanation is kept on your phone. You
+      can turn this off in the guide's Sources and licences.</li>
+</ul>
+<p>Like any internet service, these receive your IP address with the request, and handle it under their own privacy
+policies. Google Maps is a Google component inside the app and may also process information about your device and its
+use of the map, under the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</p>
+<p>Dhikra has no advertising, no analytics or crash-reporting of its own, and no accounts or sign-in.</p>
 
 <h2>Information stored on your device</h2>
 <p>To work, the app saves the following only in its private storage on your phone:</p>
@@ -44,21 +59,44 @@ app.</p>
   <li>Your progress and counter values.</li>
   <li>The city you choose for prayer times, and your prayer-time settings (calculation method, Asr school,
       adjustments).</li>
-  <li>App preferences such as language, reminder sound, and the position and size of the floating counter.</li>
+  <li>A record of when you checked off each prayer, and of the prayers missed.</li>
+  <li>The places you save for the indoor qibla: their names, positions and directions, and a copy of the map around
+      the last one when it comes from OpenStreetMap.</li>
+  <li>App preferences such as language, reminder sound, the app you last chose to follow a recitation from, and the
+      position and size of the floating counter.</li>
 </ul>
-<p>This information never leaves your device through the app. You can delete it at any time by clearing the app's
-data in Android settings or by uninstalling the app.</p>
+<p>Apart from what the two features above send, this information does not leave your device through the app, unless
+you share or export it or Android backs it up (see below). You can delete it at any time by clearing the app's data in
+Android settings or by uninstalling the app.</p>
 
 <h2>Location</h2>
-<p>Dhikra does not access your location. You pick your city from a list built into the app, and prayer times are
-calculated on the device from that city's coordinates.</p>
+<p>Prayer times do not use your phone's location: you pick your city from a list built into the app, and the times are
+calculated on the device.</p>
+<p>Location is optional, and used only for the indoor qibla. If you allow it, the app reads the phone's position while
+you are setting a place, to put the map where you are. The app does not read your location in the background. The
+place you save is kept on your phone, and its position is sent to the map services named above to show the map. You can
+do without the permission by entering a postcode or moving the map yourself, and you can remove it at any time from the
+compass or in Android settings.</p>
+
+<h2>Microphone and the sound of other apps</h2>
+<p>The Quran reader can follow a recitation. It listens only after you start it, either to the microphone or to the
+sound of another app, whichever you choose, and shows a notification while it listens. It stops when you stop it, or by
+itself after ten minutes without sound.</p>
+<p>The sound is recognised on your phone, and is <strong>not saved or sent anywhere</strong>. To hear another app,
+Android requires its screen recording or sharing prompt; Dhikra takes only the sound, never the picture of your screen.
+So that you can choose an app, Dhikra shows a list of the apps you can open on your phone; the list is not sent
+anywhere.</p>
 
 <h2>Permissions</h2>
 <ul>
   <li><strong>Notifications</strong>: to show the reminders and prayer alerts you set.</li>
-  <li><strong>Display over other apps</strong> and <strong>foreground service</strong>: for the optional floating
-      counter you can keep on screen while using other apps. It only displays the counter and records your taps;
-      it does not read the content of other apps.</li>
+  <li><strong>Internet</strong>: for the indoor qibla map and the hadith explanations only.</li>
+  <li><strong>Location</strong> (optional): to set a place for the indoor qibla.</li>
+  <li><strong>Record audio</strong> (optional): to follow a recitation, from the microphone or from another app.</li>
+  <li><strong>Display over other apps</strong> (optional): for the floating counter and the floating ayah. They do not
+      read what other apps show.</li>
+  <li><strong>Foreground services</strong>: to keep the floating counter on screen, and to go on following a
+      recitation while you use another app.</li>
   <li><strong>Exact alarms</strong> and <strong>run at startup</strong>: so reminders fire on time and are restored
       after the phone restarts, the app is updated, or the time zone changes.</li>
 </ul>
@@ -74,7 +112,7 @@ example, your Google account backup). That backup is managed by Android and your
 developer, and the developer has no access to it. You can turn it off in Android settings.</p>
 
 <h2>Children</h2>
-<p>Dhikra does not collect personal information from anyone, including children.</p>
+<p>The developer receives no personal information from anyone, including children.</p>
 
 <h2>Changes to this policy</h2>
 <p>If this policy changes, the updated version will be published on this page with a new effective date.</p>
@@ -88,15 +126,30 @@ developer, and the developer has no access to it. You can turn it off in Android
 
 <section lang="ar" dir="rtl">
 <h1>سياسة الخصوصية لتطبيق ذكرى</h1>
-<p class="meta">تاريخ السريان: ٢٠ نوفمبر ٢٠٢٦ · التطبيق: Dhikra (<code>io.github.arcm111.dhikra</code>)</p>
+<p class="meta">تاريخ السريان: ٢٧ ديسمبر ٢٠٢٦ · التطبيق: Dhikra (<code>io.github.arcm111.dhikra</code>)</p>
 
-<p>ذكرى تطبيق للأذكار والقرآن ومواقيت الصلاة يعمل بالكامل على جهازك. توضّح هذه السياسة المعلومات التي يتعامل
-معها التطبيق وما يحدث لها. باختصار: <strong>لا يجمع التطبيق أي بيانات شخصية، ولا يرسلها، ولا يبيعها، ولا يشاركها
-مع أحد.</strong></p>
+<p>ذكرى تطبيق للأذكار والقرآن ومواقيت الصلاة يؤدي عمله على جهازك. توضّح هذه السياسة المعلومات التي يتعامل معها
+التطبيق وما يحدث لها. باختصار: <strong>لا يصل إلى المطوّر أي شيء عنك، ولا يُباع شيء من معلوماتك. وفي التطبيق ميزتان
+اختياريتان تتصلان بخدمات خارجية عند استخدامهما: خريطة القبلة داخل المباني، وشروح الأحاديث</strong>، كما هو مبيّن
+أدناه.</p>
 
-<h2>بلا إنترنت وبلا تتبّع</h2>
-<p>لا يطلب التطبيق صلاحية الوصول إلى الإنترنت، ولا يحتوي على إعلانات أو أدوات تحليل أو تقارير أعطال أو تتبّع،
-ولا يتطلب حسابًا أو تسجيل دخول. ولا يصل إلى المطوّر أي شيء عنك أو عن طريقة استخدامك للتطبيق.</p>
+<h2>الاتصال بالإنترنت</h2>
+<p>يعمل برنامجك والقرآن والأذكار ومواقيت الصلاة والتذكيرات كلها بلا إنترنت. ولا يتصل التطبيق بالإنترنت إلا لهاتين
+الميزتين:</p>
+<ul>
+  <li><strong>خريطة القبلة داخل المباني.</strong> لعرض الخريطة حول المكان الذي تحدّده، تُرسل إحداثياته إلى
+      <strong>خرائط Google</strong>، عند تحديد المكان وكلما عرضت البوصلة خريطته من جديد لمحاذاة الهاتف. وإذا تعذّرت
+      خرائط Google، أُرسلت الإحداثيات بدلًا من ذلك إلى أحد خوادم <strong>OpenStreetMap (Overpass)</strong> العامة،
+      وتديرها جهات مختلفة في بلدان مختلفة. وإذا بحثت عن رمز بريدي أو عنوان، أُرسل ما تكتبه مع بلد مدينتك المختارة إلى
+      خدمة <strong>Nominatim من OpenStreetMap</strong>، أو إلى <strong>postcodes.io</strong> للرموز البريدية في
+      المملكة المتحدة.</li>
+  <li><strong>شروح الأحاديث</strong> في دليل الطهارة والصلاة. إذا فعّلتها، يُرسل رقم الحديث الذي تطلب شرحه إلى
+      <strong>HadeethEnc.com</strong>، ويُحفظ الشرح على هاتفك. ويمكنك إيقاف ذلك من صفحة المصادر والتراخيص في الدليل.</li>
+</ul>
+<p>وكأي خدمة على الإنترنت، يصل إلى هذه الخدمات عنوان IP الخاص بك مع الطلب، وتتعامل معه وفق سياسات الخصوصية الخاصة
+بها. وخرائط Google مكوّن من Google داخل التطبيق، وقد يعالج أيضًا معلومات عن جهازك واستخدامه للخريطة وفق
+<a href="https://policies.google.com/privacy">سياسة خصوصية Google</a>.</p>
+<p>وليس في التطبيق إعلانات، ولا أدوات تحليل أو تقارير أعطال خاصة به، ولا يتطلب حسابًا أو تسجيل دخول.</p>
 
 <h2>المعلومات المحفوظة على جهازك</h2>
 <p>يحفظ التطبيق ما يلي في مساحته الخاصة على هاتفك فقط:</p>
@@ -104,21 +157,39 @@ developer, and the developer has no access to it. You can turn it off in Android
   <li>برنامجك اليومي: الأقسام والخطوات والنصوص والتذكيرات التي تنشئها أو تعدّلها.</li>
   <li>تقدّمك وقيم العدّادات.</li>
   <li>المدينة التي تختارها لمواقيت الصلاة، وإعدادات المواقيت (طريقة الحساب، ومذهب العصر، والتعديلات).</li>
-  <li>تفضيلات التطبيق مثل اللغة وصوت التذكير وموضع العدّاد العائم وحجمه.</li>
+  <li>سجلّ بأوقات إتمامك لكل صلاة، وبالصلوات الفائتة.</li>
+  <li>الأماكن التي تحفظها للقبلة داخل المباني: أسماؤها ومواقعها واتجاهاتها، ونسخة من الخريطة حول آخرها إذا كانت من
+      OpenStreetMap.</li>
+  <li>تفضيلات التطبيق مثل اللغة وصوت التذكير، وآخر تطبيق اخترت متابعة التلاوة منه، وموضع العدّاد العائم وحجمه.</li>
 </ul>
-<p>لا تغادر هذه المعلومات جهازك عن طريق التطبيق، ويمكنك حذفها في أي وقت بمسح بيانات التطبيق من إعدادات أندرويد
-أو بإلغاء تثبيته.</p>
+<p>وباستثناء ما ترسله الميزتان المذكورتان أعلاه، لا تغادر هذه المعلومات جهازك عن طريق التطبيق إلا إذا شاركتها أو
+صدّرتها، أو نسخها أندرويد احتياطيًا (انظر أدناه). ويمكنك حذفها في أي وقت بمسح بيانات التطبيق من إعدادات أندرويد أو
+بإلغاء تثبيته.</p>
 
 <h2>الموقع</h2>
-<p>لا يصل التطبيق إلى موقعك. أنت تختار مدينتك من قائمة مضمّنة في التطبيق، وتُحسب مواقيت الصلاة على الجهاز من
-إحداثيات تلك المدينة.</p>
+<p>لا تستخدم مواقيت الصلاة موقع هاتفك: أنت تختار مدينتك من قائمة مضمّنة في التطبيق، وتُحسب المواقيت على الجهاز.</p>
+<p>والموقع اختياري، ولا يُستخدم إلا للقبلة داخل المباني. إذا سمحت به، قرأ التطبيق موقع الهاتف أثناء تحديد المكان ليضع
+الخريطة حيث أنت. ولا يقرأ التطبيق موقعك في الخلفية. ويُحفظ المكان الذي تختاره على هاتفك، ويُرسل موقعه إلى خدمات
+الخرائط المذكورة أعلاه لعرض الخريطة. ويمكنك الاستغناء عن هذه الصلاحية بإدخال رمز بريدي أو تحريك الخريطة بنفسك، كما
+يمكنك سحبها في أي وقت من البوصلة أو من إعدادات أندرويد.</p>
+
+<h2>الميكروفون وصوت التطبيقات الأخرى</h2>
+<p>يستطيع قارئ القرآن متابعة تلاوة. ولا يستمع إلا بعد أن تبدأ ذلك بنفسك، إلى الميكروفون أو إلى صوت تطبيق آخر بحسب
+اختيارك، ويعرض إشعارًا ما دام يستمع. ويتوقف حين توقفه، أو من تلقاء نفسه بعد عشر دقائق بلا صوت.</p>
+<p>يجري التعرّف على الصوت على هاتفك، <strong>ولا يُحفظ ولا يُرسل إلى أي جهة</strong>. ولسماع تطبيق آخر يشترط أندرويد
+الموافقة على رسالة تسجيل الشاشة أو مشاركتها، ولا يأخذ التطبيق إلا الصوت، ولا يأخذ صورة شاشتك أبدًا. ولتختار التطبيق،
+يعرض لك «ذكرى» قائمة بالتطبيقات التي يمكن فتحها على هاتفك، ولا تُرسل هذه القائمة إلى أي جهة.</p>
 
 <h2>الصلاحيات</h2>
 <ul>
   <li><strong>الإشعارات</strong>: لعرض التذكيرات وتنبيهات الصلاة التي تضبطها.</li>
-  <li><strong>الظهور فوق التطبيقات الأخرى</strong> و<strong>الخدمة في المقدّمة</strong>: للعدّاد العائم الاختياري
-      الذي يمكنك إبقاؤه على الشاشة أثناء استخدام تطبيقات أخرى. وهو يعرض العدّاد ويسجّل نقراتك فقط، ولا يقرأ محتوى
+  <li><strong>الإنترنت</strong>: لخريطة القبلة داخل المباني وشروح الأحاديث فقط.</li>
+  <li><strong>الموقع</strong> (اختياري): لتحديد مكان للقبلة داخل المباني.</li>
+  <li><strong>تسجيل الصوت</strong> (اختياري): لمتابعة تلاوة من الميكروفون أو من تطبيق آخر.</li>
+  <li><strong>الظهور فوق التطبيقات الأخرى</strong> (اختياري): للعدّاد العائم والآية العائمة، وهما لا يقرآن ما تعرضه
       التطبيقات الأخرى.</li>
+  <li><strong>الخدمات في المقدّمة</strong>: لإبقاء العدّاد العائم على الشاشة، ولمواصلة متابعة التلاوة أثناء استخدامك
+      تطبيقًا آخر.</li>
   <li><strong>المنبّهات الدقيقة</strong> و<strong>التشغيل عند بدء الجهاز</strong>: لتصل التذكيرات في وقتها، ولإعادة
       ضبطها بعد إعادة تشغيل الهاتف أو تحديث التطبيق أو تغيّر المنطقة الزمنية.</li>
 </ul>
@@ -134,7 +205,7 @@ developer, and the developer has no access to it. You can turn it off in Android
 إليها. ويمكنك إيقافها من إعدادات أندرويد.</p>
 
 <h2>الأطفال</h2>
-<p>لا يجمع التطبيق معلومات شخصية من أحد، بمن في ذلك الأطفال.</p>
+<p>لا يصل إلى المطوّر أي معلومات شخصية من أحد، بمن في ذلك الأطفال.</p>
 
 <h2>التغييرات على هذه السياسة</h2>
 <p>إذا تغيّرت هذه السياسة، فستُنشر النسخة المحدّثة في هذه الصفحة مع تاريخ سريان جديد.</p>

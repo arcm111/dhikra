@@ -1,5 +1,14 @@
 package io.github.arcm111.dhikra.ui.hub
 
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.lazy.LazyRow
+import io.github.arcm111.dhikra.ui.library.label
+import io.github.arcm111.dhikra.data.categoryOf
+import io.github.arcm111.dhikra.data.byCategory
+import io.github.arcm111.dhikra.data.ShelfCategory
+import io.github.arcm111.dhikra.data.LibraryCategory
+import io.github.arcm111.dhikra.data.Library
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -19,6 +28,10 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.DropdownMenu
@@ -100,12 +113,9 @@ internal val LibraryTypes = listOf(ItemType.DHIKR, ItemType.DUA, ItemType.QURAN)
 /** A collection's name on its tab, short. */
 internal val ItemType.tabName: Int get() = if (this == ItemType.QURAN) R.string.tab_quran else collectionName
 
-/** The templates' tab, after the collections'. */
-private val TemplatesTab = LibraryTypes.size
-
 /**
  * «المكتبة», a tab of the main view: the adhkar, the du'a, the Quran's passages (whole ayat) and the
- * program's templates, a tab each; searched and filtered (single texts or groups, the user's own or
+ * program's templates, a tab each, tapped or swiped to; searched and filtered (single texts or groups, the user's own or
  * the app's) from the header, and listed apart: the user's own, then those that come with the app. The
  * app's own texts are locked: copied, the copy is the user's to edit ([LibraryLocks]). A «+» adds to
  * the tab shown; a long press picks texts to share.
@@ -120,61 +130,60 @@ internal fun LibraryTab(
     val library = state.library
     val resources = LocalResources.current
     val surahNames = io.github.arcm111.dhikra.ui.library.rememberSurahNames()
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    // The tabs, a page each, side by side.
+    val pager = rememberPagerState { LibraryTypes.size + 1 }
+    val scope = rememberCoroutineScope()
     var query by rememberSaveable { mutableStateOf("") }
     var kind by rememberSaveable { mutableStateOf(ShelfKind.ALL) }
     var source by rememberSaveable { mutableStateOf(ShelfSource.ALL) }
     val filter = ShelfFilter(kind, source)
+    // What each tab's texts shown are about: a category's key, [NO_CATEGORY], or empty for all.
+    var categories by rememberSaveable { mutableStateOf(LibraryTypes.map { "" }) }
+    fun categoryOn(page: Int): ShelfCategory = shelfCategory(LibraryTypes.getOrNull(page), categories.getOrElse(page) { "" })
     // Everything of the tab shown again: what was just added is in view.
-    val showAll = { query = ""; kind = ShelfKind.ALL; source = ShelfSource.ALL }
+    val showAll = { query = ""; kind = ShelfKind.ALL; source = ShelfSource.ALL; categories = LibraryTypes.map { "" } }
     val key = ArabicText.searchKey(query.trim())
-    val type = LibraryTypes.getOrNull(tab)
+    val type = LibraryTypes.getOrNull(pager.currentPage)
     // The texts or groups picked to share ([Favourites] references); empty when not selecting.
     var picked by rememberSaveable { mutableStateOf(listOf<String>()) }
     val selecting = picked.isNotEmpty()
     BackHandler(enabled = selecting) { picked = emptyList() }
     fun toggle(ref: String) { picked = if (ref in picked) picked - ref else picked + ref }
 
-    val texts = remember(library, type, filter, key) { type?.let { library.shelf(it, filter, key) } }
-    val templates = remember(state.store.bundle, type, filter, key) { if (type == null) state.store.bundle.templateShelf(filter, key) else null }
-
     var adding by remember { mutableStateOf(false) }
     var newEntry by remember { mutableStateOf<ItemType?>(null) }
     var newGroup by remember { mutableStateOf<ItemType?>(null) }
     var editingGroup by remember { mutableStateOf<LibraryGroup?>(null) }
     var template by remember { mutableStateOf<TemplateTarget?>(null) }
-    val listState = rememberLazyListState()
-    // Another tab, search or filter starts at the top; coming back from a text opened stays where it was.
+    // Each tab's list keeps its place; another search or filter starts them at the top.
+    val lists = List(pager.pageCount) { rememberLazyListState() }
     LaunchedEffect(Unit) {
-        snapshotFlow { listOf(tab, query, kind, source) }.drop(1).collect { listState.scrollToItem(0) }
+        snapshotFlow { listOf(query, kind, source) }.drop(1).collect { lists.forEach { it.requestScrollToItem(0) } }
     }
-    // One of the user's own added (they come first): brought into view, the list otherwise keeping its place under it.
-    val own = texts?.mine?.size ?: templates?.mine?.size ?: 0
-    var ownBefore by rememberSaveable { mutableIntStateOf(own) }
-    LaunchedEffect(own) {
-        if (own > ownBefore) listState.scrollToItem(0)
-        ownBefore = own
+    LaunchedEffect(Unit) {
+        snapshotFlow { categories }.drop(1).collect { lists.getOrNull(pager.currentPage)?.requestScrollToItem(0) }
     }
+    // A selection stays within one collection.
+    LaunchedEffect(Unit) { snapshotFlow { pager.currentPage }.drop(1).collect { picked = emptyList() } }
 
     Scaffold(
         topBar = {
             header {
+                IconTabs(
+                    tabs = LibraryTypes.map { it.icon to stringResource(it.tabName) } + (TemplatesIcon to stringResource(R.string.templates_title)),
+                    selected = pager.currentPage,
+                    onSelect = { scope.launch { pager.animateScrollToPage(it) } },
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    onHeader = true,
+                )
                 Row(
-                    Modifier.padding(horizontal = 16.dp),
+                    Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     HeaderSearchField(query, stringResource(R.string.library_search), { query = it; picked = emptyList() }, Modifier.weight(1f))
                     FilterButton(filter, templates = type == null) { kind = it.kind; source = it.source; picked = emptyList() }
                 }
-                IconTabs(
-                    tabs = LibraryTypes.map { it.icon to stringResource(it.tabName) } + (TemplatesIcon to stringResource(R.string.templates_title)),
-                    selected = tab,
-                    // A selection stays within one collection.
-                    onSelect = { tab = it; picked = emptyList() },
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp),
-                    onHeader = true,
-                )
             }
         },
         floatingActionButton = {
@@ -203,62 +212,86 @@ internal fun LibraryTab(
                 count = picked.size,
                 accent = accent,
                 onClose = { picked = emptyList() },
-                onSelectAll = { picked = texts?.all.orEmpty() },
+                onSelectAll = { picked = type?.let { library.shelf(it, filter, key, category = categoryOn(pager.currentPage)).all }.orEmpty() },
                 onShare = { actions.onShareItems(picked); picked = emptyList() },
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
             )
-            LazyColumn(
-                state = listState,
-                // Room under the last row for the «+».
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
+            HorizontalPager(
+                state = pager,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
-            ) {
-                val filtered = key.isNotEmpty() || filter.isActive
-                if (texts != null) {
-                    if (texts.isEmpty) item(key = "empty") { EmptyText(if (filtered) R.string.no_results else R.string.collection_empty) }
-                    shelf(texts, itemKey = { it }) { ref ->
-                        val id = ref.substringAfter(':')
-                        val group = if (ref.startsWith("group:")) library.group(id) else null
-                        LibraryCard(
-                            ref = ref,
-                            library = library,
-                            favourite = ref in state.favourites,
-                            onToggleFavourite = { actions.onToggleFavourite(ref) },
-                            onClick = { if (selecting) toggle(ref) else actions.onOpenItem(ref) },
-                            modifier = Modifier.padding(bottom = 10.dp),
-                            inProgram = if (group != null) state.libraryReaders.readsGroup(id, library) else state.libraryReaders.reads(id, library),
-                            selected = if (selecting) ref in picked else null,
-                            onLongClick = { toggle(ref) },
-                            onEdit = if (LibraryLocks.isLocked(ref)) null else ({ editingGroup = group }),
-                            onDuplicate = if (group == null) null else ({
-                                library.duplicateGroup(id) { resources.getString(R.string.section_copy, it) }?.let { (_, copy) ->
-                                    actions.onSaveGroupCopy(copy, id)
-                                    showAll()
-                                    editingGroup = copy
-                                }
-                            }),
-                            surahNames = surahNames,
-                        )
+                // What is picked is of the tab shown.
+                userScrollEnabled = !selecting,
+            ) { page ->
+                val shown = LibraryTypes.getOrNull(page)
+                val category = categoryOn(page)
+                val texts = remember(library, shown, filter, key, category) { shown?.let { library.shelf(it, filter, key, category = category) } }
+                val templates = remember(state.store.bundle, shown, filter, key) { if (shown == null) state.store.bundle.templateShelf(filter, key) else null }
+                // One of the user's own added (they come first): brought into view, the list otherwise keeping its place under it.
+                val own = texts?.mine?.size ?: templates?.mine?.size ?: 0
+                var ownBefore by rememberSaveable { mutableIntStateOf(own) }
+                LaunchedEffect(own) {
+                    if (own > ownBefore) lists[page].scrollToItem(0)
+                    ownBefore = own
+                }
+                Column(Modifier.fillMaxSize()) {
+                // (The Quran's few passages have headings enough.)
+                if (shown != null && shown != ItemType.QURAN) {
+                    CategoryChips(library, shown, category, accent = shown.colors().accent) { picked = emptyList(); categories = categories.toMutableList().also { list -> list[page] = it } }
+                }
+                LazyColumn(
+                    state = lists[page],
+                    // Room under the last row for the «+».
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    val filtered = key.isNotEmpty() || filter.isActive || category != ShelfCategory.All
+                    if (texts != null) {
+                        if (texts.isEmpty) item(key = "empty") { EmptyText(if (filtered) R.string.no_results else R.string.collection_empty) }
+                        shelf(texts, itemKey = { it }, categoryOf = if (category == ShelfCategory.All) library::categoryOf else null) { ref ->
+                            val id = ref.substringAfter(':')
+                            val group = if (ref.startsWith("group:")) library.group(id) else null
+                            LibraryCard(
+                                ref = ref,
+                                library = library,
+                                favourite = ref in state.favourites,
+                                onToggleFavourite = { actions.onToggleFavourite(ref) },
+                                onClick = { if (selecting) toggle(ref) else actions.onOpenItem(ref) },
+                                modifier = Modifier.padding(bottom = 10.dp),
+                                inProgram = if (group != null) state.libraryReaders.readsGroup(id, library) else state.libraryReaders.reads(id, library),
+                                selected = if (selecting) ref in picked else null,
+                                onLongClick = { toggle(ref) },
+                                onEdit = if (LibraryLocks.isLocked(ref)) null else ({ editingGroup = group }),
+                                onDuplicate = if (group == null) null else ({
+                                    library.duplicateGroup(id) { resources.getString(R.string.section_copy, it) }?.let { (_, copy) ->
+                                        actions.onSaveGroupCopy(copy, id)
+                                        showAll()
+                                        editingGroup = copy
+                                    }
+                                }),
+                                surahNames = surahNames,
+                            )
+                        }
+                        // Where the Quran's text comes from, after its passages.
+                        if (shown == ItemType.QURAN && !texts.isEmpty) {
+                            item(key = "source") { QuranSourceNote(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) }
+                        }
                     }
-                    // Where the Quran's text comes from, after its passages.
-                    if (type == ItemType.QURAN && !texts.isEmpty) {
-                        item(key = "source") { QuranSourceNote(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) }
+                    if (templates != null) {
+                        if (templates.isEmpty) item(key = "empty") { EmptyText(if (filtered) R.string.no_results else R.string.templates_empty) }
+                        shelf(templates, itemKey = { (if (it is TemplateItem.Block) "block/" else "template/") + it.id }) { item ->
+                            TemplateStepCard(
+                                item = item,
+                                onClick = {
+                                    template = when (item) {
+                                        is TemplateItem.Section -> TemplateTarget.Section(item.id, item.template.forPrayer)
+                                        is TemplateItem.Block -> TemplateTarget.Block(item.id)
+                                    }
+                                },
+                                modifier = Modifier.padding(bottom = 10.dp),
+                            )
+                        }
                     }
                 }
-                if (templates != null) {
-                    if (templates.isEmpty) item(key = "empty") { EmptyText(if (filtered) R.string.no_results else R.string.templates_empty) }
-                    shelf(templates, itemKey = { (if (it is TemplateItem.Block) "block/" else "template/") + it.id }) { item ->
-                        TemplateStepCard(
-                            item = item,
-                            onClick = {
-                                template = when (item) {
-                                    is TemplateItem.Section -> TemplateTarget.Section(item.id, item.template.forPrayer)
-                                    is TemplateItem.Block -> TemplateTarget.Block(item.id)
-                                }
-                            },
-                            modifier = Modifier.padding(bottom = 10.dp),
-                        )
-                    }
                 }
             }
         }
@@ -292,20 +325,105 @@ internal fun LibraryTab(
     template?.let { TemplateEditor(it, state, actions, onClose = { template = null }) }
 }
 
-/** The list's two parts, those that have any: «Mine» then «Default», each its heading (with how many) over its cards. */
-private fun <T> LazyListScope.shelf(shelf: Shelf<T>, itemKey: (T) -> String, card: @Composable (T) -> Unit) {
-    listOf(R.string.library_mine to shelf.mine, R.string.library_default to shelf.defaults).forEach { (title, items) ->
-        if (items.isEmpty()) return@forEach
-        item(key = "heading/$title") {
-            Text(
-                stringResource(title) + "  ·  " + uiDigits(items.size),
+/** A row of a list in parts ([shelfRows]): a part's heading, a category's under it, or a card. */
+internal sealed interface ShelfRow<out T> {
+    data class Part(val title: Int, val size: Int) : ShelfRow<Nothing>
+    data class Category(val category: LibraryCategory?, val size: Int) : ShelfRow<Nothing>
+    data class Card<T>(val item: T) : ShelfRow<T>
+}
+
+/**
+ * The rows of a list in its two parts, those that have any: «Mine» then «Default», each its heading
+ * (with how many) over its cards; those that come with the app under what they are about, when
+ * [categoryOf] says it of any.
+ */
+internal fun <T> shelfRows(shelf: Shelf<T>, categoryOf: ((T) -> LibraryCategory?)? = null): List<ShelfRow<T>> = buildList {
+    if (shelf.mine.isNotEmpty()) {
+        add(ShelfRow.Part(R.string.library_mine, shelf.mine.size))
+        shelf.mine.forEach { add(ShelfRow.Card(it)) }
+    }
+    if (shelf.defaults.isNotEmpty()) {
+        add(ShelfRow.Part(R.string.library_default, shelf.defaults.size))
+        val parts = shelf.defaults.byCategory(categoryOf ?: { null })
+        parts.forEach { part ->
+            if (parts.size > 1 || part.category != null) add(ShelfRow.Category(part.category, part.items.size))
+            part.items.forEach { add(ShelfRow.Card(it)) }
+        }
+    }
+}
+
+/** The list [shelfRows] makes, each item drawn by [card]. */
+internal fun <T> LazyListScope.shelf(
+    shelf: Shelf<T>,
+    itemKey: (T) -> String,
+    categoryOf: ((T) -> LibraryCategory?)? = null,
+    card: @Composable (T) -> Unit,
+) {
+    items(
+        shelfRows(shelf, categoryOf),
+        key = {
+            when (it) {
+                is ShelfRow.Part -> "heading/${it.title}"
+                is ShelfRow.Category -> "category/${it.category?.key.orEmpty()}"
+                is ShelfRow.Card -> itemKey(it.item)
+            }
+        },
+        contentType = { it::class },
+    ) { row ->
+        when (row) {
+            is ShelfRow.Part -> Text(
+                stringResource(row.title) + "  ·  " + uiDigits(row.size),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 8.dp).semantics { heading() },
             )
+            is ShelfRow.Category -> Text(
+                stringResource(row.category.label) + "  ·  " + uiDigits(row.size),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp, top = 6.dp, bottom = 8.dp).semantics { heading() },
+            )
+            is ShelfRow.Card -> card(row.item)
         }
-        items(items, key = itemKey) { card(it) }
+    }
+}
+
+/** Kept as the category picked, for the texts of none. */
+private const val NO_CATEGORY = "-"
+
+private fun shelfCategory(type: ItemType?, key: String): ShelfCategory = when {
+    type == null || key.isEmpty() -> ShelfCategory.All
+    key == NO_CATEGORY -> ShelfCategory.Of(null)
+    else -> LibraryCategory.fromKey(key, type)?.let { ShelfCategory.Of(it) } ?: ShelfCategory.All
+}
+
+/**
+ * Over a collection's list: what its texts are about, a chip each — those it has any of — after «all».
+ * One shows its texts alone; tapped again, all of them.
+ */
+@Composable
+private fun CategoryChips(library: Library, type: ItemType, picked: ShelfCategory, accent: Color, onPick: (String) -> Unit) {
+    val shown = remember(library, type) { library.shelf(type).all.byCategory(library::categoryOf).map { it.category } }
+    // The last text of the category picked gone: all of them again.
+    LaunchedEffect(shown, picked) { if (picked is ShelfCategory.Of && picked.category !in shown) onPick("") }
+    if (shown.none { it != null }) return
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+    ) {
+        @Composable
+        fun chip(label: Int, on: Boolean, key: String) = FilterChip(
+            selected = on,
+            onClick = { onPick(if (on) "" else key) },
+            label = { Text(stringResource(label)) },
+            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = accent.copy(alpha = 0.18f), selectedLabelColor = MaterialTheme.colorScheme.onSurface),
+        )
+        item(key = "all") { chip(R.string.hub_all, picked == ShelfCategory.All, "") }
+        items(shown, key = { it?.key ?: NO_CATEGORY }) { category ->
+            chip(category.label, picked == ShelfCategory.Of(category), category?.key ?: NO_CATEGORY)
+        }
     }
 }
 

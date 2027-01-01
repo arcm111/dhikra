@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes the app's three built-in programs, by how long a day of them takes.
+"""Writes the app's built-in programs: three by how long a day of them takes, and Hisn al-Muslim's.
 
 Reads app/src/main/resources/default_program.json and writes it back with:
 - the morning & evening adhkar of the open dataset Seen-Arabic/Morning-And-Evening-Adhkar-DB
@@ -8,10 +8,12 @@ Reads app/src/main/resources/default_program.json and writes it back with:
   (then the bundled Quran reference entries are used: Quran text is never copied);
 - the subsection «أذكار بعد الصلاة» (BLOCK_ID), read after each of the five prayers, the prayer itself
   a task before it;
-- the three built-in programs, each adding to the one before: `"beginner"` (after each prayer; the
+- three built-in programs, each adding to the one before: `"beginner"` (after each prayer; the
   one a first launch follows), `"starter"` (the intermediate one: the morning, evening and sleep
   adhkar too) and `"advanced"` (Duha, thanks, a Quran wird and the night prayer too);
-- the texts only the advanced one reads (HISN_TEXTS, from the app's hisn.db; QURAN_TEXTS, references);
+- the program of the day's adhkar of Hisn al-Muslim, `"hisn"`: the book's texts, counts and order (as
+  hisn.db has them), the ones the library already has word for word read from it;
+- the texts only the advanced one and Hisn's read (HISN_TEXTS, from the app's hisn.db; QURAN_TEXTS, references);
 - the Quran passages of quran-reminders.json (QURAN_REMINDERS) as library entries `q_<sura>_<ayah>`
   (or the library's own entry for the same ayat), listed under `"reminders"`: the texts the random
   reminders pick from until the user picks their own.
@@ -46,8 +48,11 @@ STARTER_ID = "starter"  # The intermediate one: its id is the one of the version
 STARTER_NAME = "البرنامج المتوسط"
 ADVANCED_ID = "advanced"
 ADVANCED_NAME = "البرنامج المتقدم"
-BUILT_IN = (BEGINNER_ID, STARTER_ID, ADVANCED_ID)
+HISN_ID = "hisn"
+HISN_NAME = "برنامج حصن المسلم"
+BUILT_IN = (BEGINNER_ID, STARTER_ID, ADVANCED_ID, HISN_ID)
 BLOCK_ID = "block_baad_salat"
+HISN_BLOCK_ID = "block_hisn_baad_salat"
 ENTRY_PREFIX = "me_"
 
 # Dataset texts that are Quran: the step reads the bundled Quran (entry or group) instead.
@@ -67,7 +72,7 @@ NEW_ENTRIES = {
     33: ("dhikr", "أستغفر الله وأتوب إليه"),
 }
 
-# The advanced program's texts from hisn.db: the entry's id («hisn_<id>», as the app names a Hisn
+# The advanced program's and Hisn's texts from hisn.db: the entry's id («hisn_<id>», as the app names a Hisn
 # text it keeps, when it is whole), the text's id there, the title, and what to leave out of the
 # text's end: directions for the reader, not words to say (they are the step's note instead).
 HISN_TEXTS = {
@@ -79,13 +84,31 @@ HISN_TEXTS = {
                             "والثالثة يجهر بها ويمد بها صوته يقول: [رب الملائكة والروح]"),
     "hisn_237": (237, "رب اغفر لي وتب علي", ""),
     "hisn_76": (76, "اللهم أعني على ذكرك وشكرك", ""),
+    "hisn_318": (318, "اللهم أنت السلام، ومنك السلام", ""),
+    "hisn_341": (341, "اللهم لا مانع لما أعطيت", ""),
+    "hisn_85": (85, "لا إله إلا الله، ولا نعبد إلا إياه", ""),
+    "tahlil_yuhyi": (89, "لا إله إلا الله وحده، يحيي ويميت", "(بعد صلاة المغرب والصبح)"),
+    "hisn_141": (141, "اللهم إنك خلقت نفسي", ""),
+    "hisn_145": (145, "اللهم رب السماوات السبع", ""),
+    "hisn_146": (146, "الحمد لله الذي أطعمنا وسقانا", ""),
+    "hisn_149": (149, "اللهم أسلمت نفسي إليك", ""),
+    "hisn_158": (158, "اللهم إني أعوذ برضاك من سخطك", ""),
 }
 
-# Its Quran passages: id, (reference, title).
+# Their Quran passages: id, (reference, title).
 QURAN_TEXTS = {
     "q_3_190_200": ("3:190-200", "خواتيم سورة آل عمران"),
     "q_46_15_w22": ("46:15@22", "رب أوزعني أن أشكر نعمتك"),
+    "q_32_1_30": ("32:1-30", "سورة السجدة"),
+    "q_67_1_30": ("67:1-30", "سورة الملك"),
 }
+
+# The book's morning and evening adhkar that are Quran: the step reads the bundled Quran instead.
+HISN_QURAN = {
+    93: ("entry", "ayat_al_kursi"), 117: ("entry", "ayat_al_kursi"),
+    94: ("group", "group_muawwidhat"), 118: ("group", "group_muawwidhat"),
+}
+HISN_MORNING, HISN_EVENING = 29, 30  # Their chapters in hisn.db.
 
 
 def norm(text: str) -> str:
@@ -139,7 +162,7 @@ def main() -> None:
     # What an earlier run added.
     store["programs"] = [p for p in store["programs"] if p["id"] not in BUILT_IN]
     store.setdefault("groups", [])
-    store["blocks"] = [b for b in store.get("blocks", []) if b["id"] != BLOCK_ID]
+    store["blocks"] = [b for b in store.get("blocks", []) if b["id"] not in (BLOCK_ID, HISN_BLOCK_ID)]
     used = json.dumps([store["programs"], store.get("groups", []), store["blocks"]], ensure_ascii=False)
     store["library"] = [
         e for e in store["library"]
@@ -290,7 +313,7 @@ def main() -> None:
         ]
 
     # The advanced program: the intermediate one's sections, and these.
-    add_advanced_texts(store)
+    add_hisn_texts(store)
     duha = {
         "id": "ad_duha", "title": "صلاة الضحى", "icon": "☀️", "reminder": "07:30", "prayer": "sunrise",
         "offset": 20, "note": "وقتها من ارتفاع الشمس بعد الشروق إلى قبيل الظهر",
@@ -330,12 +353,95 @@ def main() -> None:
              "note": "بعد السلام من الوتر، ويمد صوته بالثالثة ويجهر بها"},
         ],
     }
+    def hisn_adhkar(prefix: str, chapter: int) -> list:
+        """The morning's or the evening's adhkar as the book has them: its order and counts, each text
+        the library's own (all of them are there word for word; anything else is an error)."""
+        steps = []
+        for text_id, content, count, note in hisn_chapter(chapter):
+            if text_id in HISN_QURAN:
+                kind, ref = HISN_QURAN[text_id]
+                step = {"type": "quran", kind: ref, "count": 1 if kind == "group" else count}
+            else:
+                ref = by_text.get(norm(content))
+                if ref is None:
+                    sys.exit(f"Hisn text {text_id} is not in the library: {content[:60]}")
+                step = {"type": library[ref]["type"], "entry": ref, "count": count}
+            steps.append(clean({"id": f"{prefix}_{text_id}", **step, "note": note or ""}))
+        return steps
+
+    def hisn_after(key: str, name: str, reminder: str) -> dict:
+        """The section after a prayer: the prayer, the book's adhkar after it, and what is said after it alone."""
+        twice = key in ("fajr", "maghrib")
+        section = after_prayer("hm", key, name, reminder)
+        section["items"][1]["block"] = HISN_BLOCK_ID
+        section["items"].append(
+            {"id": f"hm_{key}_muawwidhat", "type": "quran", "group": "group_muawwidhat" if twice else "dada18cc2c8e",
+             "note": "بعد كل صلاة مرة واحدة، وبعد صلاة المغرب والفجر ثلاث مرات"})
+        if twice:
+            section["items"].append(
+                {"id": f"hm_{key}_yuhyi", "type": "dhikr", "entry": "tahlil_yuhyi", "count": 10, "note": "بعد صلاة المغرب والصبح"})
+        if key == "fajr":
+            section["items"].append(
+                {"id": "hm_fajr_ilm", "type": "dua", "entry": "dua_ilm_nafi", "note": "بعد السلام من صلاة الفجر"})
+        return section
+
+    store["blocks"].append({
+        "id": HISN_BLOCK_ID,
+        "title": "أذكار بعد السلام (حصن المسلم)",
+        "items": [
+            {"id": "hs_istighfar", "type": "dhikr", "entry": "istighfar", "count": 3},
+            {"id": "hs_salam", "type": "dua", "entry": "hisn_318"},
+            {"id": "hs_tahlil", "type": "dhikr", "entry": "tahlil_wahdahu", "count": 3},
+            {"id": "hs_mani", "type": "dua", "entry": "hisn_341"},
+            {"id": "hs_nabudu", "type": "dhikr", "entry": "hisn_85"},
+            {"id": "hs_tasbih", "type": "dhikr", "group": "group_tasbih_salat",
+             "note": "من قال ذلك دبر كل صلاة غُفرت خطاياه وإن كانت مثل زبد البحر"},
+            {"id": "hs_kursi", "type": "quran", "entry": "ayat_al_kursi",
+             "note": "من قرأها دبر كل صلاة لم يمنعه من دخول الجنة إلا أن يموت"},
+        ],
+    })
+    hisn_morning = {**sabah("hm"), "items": hisn_adhkar("hm_sabah", HISN_MORNING)}
+    hisn_evening = {**masaa("hm"), "items": hisn_adhkar("hm_masaa", HISN_EVENING)}
+    witr = {
+        "id": "hm_witr", "title": "صلاة الوتر", "icon": "🌙", "reminder": "20:30", "prayer": "isha", "offset": 60,
+        "note": "وقتها من بعد صلاة العشاء إلى طلوع الفجر",
+        "items": [
+            {"id": "hm_witr_salat", "type": "task", "title": "صلاة الوتر", "text": "أقلها ركعة، وتُجعل آخر صلاة الليل"},
+            {"id": "hm_witr_qunut", "type": "dua", "entry": "hisn_157", "note": "يُقال في قنوت الوتر"},
+            {"id": "hm_witr_rida", "type": "dua", "entry": "hisn_158", "note": "يُقال في قنوت الوتر"},
+            {"id": "hm_witr_malik", "type": "dhikr", "entry": "subhan_malik_quddus", "count": 3,
+             "note": "بعد السلام من الوتر، ويمد صوته بالثالثة ويجهر بها"},
+        ],
+    }
+    bed = {step["id"].removeprefix("hm_nawm_"): step for step in nawm("hm")["items"]}
+    hisn_sleep = {
+        **nawm("hm"),
+        "items": [
+            bed["muawwidhat"], bed["kursi"], bed["baqara"], bed["janbi"],
+            {"id": "hm_nawm_khalaqta", "type": "dua", "entry": "hisn_141"},
+            {**bed["qini"], "note": "كان ﷺ إذا أراد أن يرقد وضع يده اليمنى تحت خده ثم يقولها"},
+            bed["amutu"], bed["tasbih"],
+            {"id": "hm_nawm_samawat", "type": "dua", "entry": "hisn_145"},
+            {"id": "hm_nawm_atamana", "type": "dhikr", "entry": "hisn_146"},
+            {"id": "hm_nawm_ghayb", "type": "dua", "entry": "dua_alim_ghayb"},
+            {"id": "hm_nawm_sajda", "type": "quran", "entry": "q_32_1_30", "note": "كان ﷺ لا ينام حتى يقرأ السجدة وتبارك"},
+            {"id": "hm_nawm_mulk", "type": "quran", "entry": "q_67_1_30"},
+            {"id": "hm_nawm_aslamtu", "type": "dua", "entry": "hisn_149",
+             "note": "إذا أخذت مضجعك فتوضأ وضوءك للصلاة، ثم اضطجع على شقك الأيمن، ثم قلها، واجعلها آخر ما تقول، فإن مُتَّ مُتَّ على الفطرة"},
+        ],
+    }
     fajr, morning, *middle, isha, sleep = intermediate("ad")
     programs = [
         {"id": BEGINNER_ID, "name": BEGINNER_NAME, "sections": list(beginner("bg").values())},
         {"id": STARTER_ID, "name": STARTER_NAME, "sections": intermediate("st")},
         {"id": ADVANCED_ID, "name": ADVANCED_NAME,
          "sections": [fajr, morning, duha, shukr, *middle, isha, quran, sleep, qiyam]},
+        {"id": HISN_ID, "name": HISN_NAME,
+         "sections": [
+             hisn_after("fajr", "الفجر", "05:00"), hisn_morning, hisn_after("dhuhr", "الظهر", "12:00"),
+             hisn_after("asr", "العصر", "15:30"), hisn_evening, hisn_after("maghrib", "المغرب", "18:00"),
+             hisn_after("isha", "العشاء", "19:30"), witr, hisn_sleep,
+         ]},
     ]
     # These are the only built-in programs, with only what they read.
     dropped = [p["name"] for p in store["programs"]]
@@ -360,7 +466,14 @@ def main() -> None:
     print(f"Wrote {STORE.relative_to(ROOT)}: programs {[p['id'] for p in store['programs']]}, active {store['active']}")
 
 
-def add_advanced_texts(store: dict) -> None:
+def hisn_chapter(chapter: int) -> list:
+    """A chapter of hisn.db: each text's id, wording, count and virtue, in the book's order."""
+    import sqlite3
+    hisn = sqlite3.connect(f"file:{HISN_DB}?mode=ro", uri=True)
+    return hisn.execute("SELECT id, content, count, fadl FROM text WHERE chapter = ? ORDER BY ord", (chapter,)).fetchall()
+
+
+def add_hisn_texts(store: dict) -> None:
     """Adds the texts of HISN_TEXTS, with their takhreej, and the passages of QURAN_TEXTS to the library."""
     import sqlite3
     hisn = sqlite3.connect(f"file:{HISN_DB}?mode=ro", uri=True)

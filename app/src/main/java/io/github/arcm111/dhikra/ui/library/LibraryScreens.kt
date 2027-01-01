@@ -1,5 +1,8 @@
 package io.github.arcm111.dhikra.ui.library
 
+import androidx.compose.foundation.layout.FlowRow
+import io.github.arcm111.dhikra.data.shownCategory
+import io.github.arcm111.dhikra.data.LibraryCategory
 import androidx.compose.ui.semantics.heading
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.role
@@ -1029,6 +1032,7 @@ fun EntryEditorDialog(
     var description by rememberSaveable { mutableStateOf(initial?.description.orEmpty()) }
     var opening by rememberSaveable { mutableStateOf(initial?.opening.orEmpty()) }
     var text by rememberSaveable { mutableStateOf(initial?.text.orEmpty()) }
+    var category by rememberSaveable { mutableStateOf(initial?.shownCategory?.key.orEmpty()) }
     var showErrors by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     val hasOpening = type == ItemType.QURAN || type == ItemType.DUA
@@ -1119,6 +1123,7 @@ fun EntryEditorDialog(
             opening = if (hasOpening) opening.trim() else "",
             text = passage?.text ?: text.trim(),
             quran = passage?.ref,
+            category = if (reminder) "" else category,
         )
     }
 
@@ -1138,9 +1143,10 @@ fun EntryEditorDialog(
     }
 
     val dirty = if (initial == null) {
-        title.isNotBlank() || description.isNotBlank() || opening.isNotBlank() || text.isNotBlank() || sura != 0
+        title.isNotBlank() || description.isNotBlank() || opening.isNotBlank() || text.isNotBlank() || sura != 0 || category.isNotEmpty()
     } else {
         title.trim() != initial.title || description.trim() != initial.description || opening.trim() != initial.opening ||
+            (!reminder && category != initial.shownCategory?.key.orEmpty()) ||
             (!isQuran && text.trim() != initial.text) || (isQuran && sura != 0 && passage?.ref?.let { it != initial.quran } ?: (ref != initial.quran?.whole))
     }
     EditorPopup(
@@ -1261,6 +1267,7 @@ fun EntryEditorDialog(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
+                    if (!reminder) CategoryPicker(type, category) { category = it }
                 }
     }
 
@@ -1288,6 +1295,48 @@ fun EntryEditorDialog(
         )
     }
 }
+
+/** What the text is about, one of its collection's categories or none: tapped again, it is taken off. */
+@Composable
+private fun CategoryPicker(type: ItemType, picked: String, onPick: (String) -> Unit) {
+    Column {
+        Text(
+            stringResource(R.string.category_label),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LibraryCategory.of(type).forEach { category ->
+                FilterChip(
+                    selected = picked == category.key,
+                    onClick = { onPick(if (picked == category.key) "" else category.key) },
+                    label = { Text(stringResource(category.label)) },
+                )
+            }
+        }
+    }
+}
+
+/** A category's name, on its chip and over its items; those of none are «other». */
+internal val LibraryCategory?.label: Int
+    get() = when (this) {
+        LibraryCategory.TASBIH -> R.string.category_tasbih
+        LibraryCategory.HAMD -> R.string.category_hamd
+        LibraryCategory.TAHLIL -> R.string.category_tahlil
+        LibraryCategory.ISTIGHFAR -> R.string.category_istighfar
+        LibraryCategory.SALAWAT -> R.string.category_salawat
+        LibraryCategory.CONTENTMENT -> R.string.category_contentment
+        LibraryCategory.REPENTANCE -> R.string.category_repentance
+        LibraryCategory.PRAISE -> R.string.category_praise
+        LibraryCategory.DAY_AND_NIGHT -> R.string.category_day_and_night
+        LibraryCategory.REFUGE -> R.string.category_refuge
+        LibraryCategory.ASKING -> R.string.category_asking
+        LibraryCategory.SLEEP -> R.string.category_sleep
+        LibraryCategory.QURAN_PROTECTION -> R.string.category_quran_protection
+        LibraryCategory.QURAN_SLEEP -> R.string.category_quran_sleep
+        LibraryCategory.QURAN_DUA -> R.string.category_quran_dua
+        null -> R.string.category_none
+    }
 
 /**
  * Said at the top of an editor when what is edited is read in more than one place: the edits will

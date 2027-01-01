@@ -4,7 +4,8 @@ package io.github.arcm111.dhikra.data
  * The app's built-in programs, three levels by how long a day takes (see [ProgramDuration]), each
  * adding to the one before: the beginner's ([BEGINNER_ID], followed on first launch) after the five
  * prayers; the intermediate ([STARTER_ID]) the morning, evening and sleep adhkar too; the advanced
- * ([ADVANCED_ID]) Duha, thanks, a Quran wird and the night prayer too. With their library: the morning and evening adhkar (from the open dataset
+ * ([ADVANCED_ID]) Duha, thanks, a Quran wird and the night prayer too. Beside them, the day's adhkar of
+ * Hisn al-Muslim ([HISN_ID]), as the book has them. With their library: the morning and evening adhkar (from the open dataset
  * Morning-And-Evening-Adhkar-DB, MIT), the adhkar after each prayer and before sleep, as single texts
  * and as groups of texts read one after the other. The programs only reference their texts, and the
  * Quran passages are themselves references to their ayat: their text comes from the bundled Quran
@@ -13,8 +14,8 @@ package io.github.arcm111.dhikra.data
  * The content is the program store file `default_program.json` (the app's own store format, see
  * [ProgramJson.encodeStore]), bundled as a Java resource so the tests and the previews read it too.
  * It is made by `scripts/starter/build_starter.py`; after changing it, bump [VERSION] — unless the
- * change is made to the stored programs themselves, as the prayers' tasks are ([withPrayerTasks]):
- * a new version puts the built-in programs back as they come, and starts the day over.
+ * change is made to the stored programs themselves, as the prayers' tasks are ([withPrayerTasks]),
+ * or a program is only added ([ProgramStore.withAdded]): a new version puts the built-in programs back as they come, and starts the day over.
  */
 object DefaultProgram {
 
@@ -40,6 +41,9 @@ object DefaultProgram {
     /** Id of the advanced program. */
     const val ADVANCED_ID = "advanced"
 
+    /** Id of the program of Hisn al-Muslim's daily adhkar. */
+    const val HISN_ID = "hisn"
+
     private const val RESOURCE = "/default_program.json"
 
     private val json: String by lazy {
@@ -59,7 +63,7 @@ object DefaultProgram {
     /** The built-in programs with their library, the beginner's followed: what a first launch starts with. */
     fun store(): ProgramStore = builtIn
 
-    /** The built-in programs, the shortest first. */
+    /** The built-in programs: the levels, the shortest first, then Hisn al-Muslim's. */
     fun programs(): List<Program> = builtIn.programs
 
     /** The built-in program [id], if there is one. */

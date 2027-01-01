@@ -107,4 +107,36 @@ class PrayerLogTest {
         assertEquals(setOf(Prayer.ASR), prayersDone(sections, mapOf(sections[2].items.single().id to 1)))
         assertEquals(emptySet<Prayer>(), trackedPrayers(emptyList()))
     }
+
+    @Test
+    fun aMissedPrayer_toldPrayedInItsTime_isMissedNoMore_andKeepsThatTime() {
+        val log = PrayerLog().begun(day, times, 300).with(day, five, emptySet())
+        val now = 1060
+        assertEquals(listOf(Prayer.FAJR, Prayer.DHUHR, Prayer.ASR), log.missed(day, day, times, now).map { it.prayer })
+        // At 12:20, of a time from 12:00 to 15:00.
+        val told = log.prayed(day, Prayer.DHUHR, times.timingAt(Prayer.DHUHR, 740))
+        assertEquals(listOf(Prayer.FAJR, Prayer.ASR), told.missed(day, day, times, now).map { it.prayer })
+        assertEquals(Timing(20, 180), told.days.getValue(day).timing[Prayer.DHUHR])
+        // The program's record kept again right after: the time told is not replaced by now's.
+        assertEquals(told, told.with(day, five, setOf(Prayer.DHUHR)) { times.timingAt(it, now) })
+        // Told again, otherwise; and one made up is not so any more.
+        assertEquals(Timing(0, 180), told.prayed(day, Prayer.DHUHR, Timing(0, 180)).days.getValue(day).timing[Prayer.DHUHR])
+        assertEquals(emptySet<Prayer>(), log.madeUp(day, Prayer.ASR, true).prayed(day, Prayer.ASR, null).days.getValue(day).madeUp)
+        // Unchecked after all: missed again, its time forgotten.
+        val undone = told.with(day, five, emptySet())
+        assertEquals(emptyMap<Prayer, Timing>(), undone.days.getValue(day).timing)
+        // Not before the prayers began to be kept.
+        assertEquals(log, log.prayed("2026-12-01", Prayer.ASR, null))
+    }
+
+    @Test
+    fun theLatestAPrayerCanHaveBeenPrayed_isNow_orItsLastMinute() {
+        assertEquals(null, times.latestTiming(Prayer.ASR, 899))
+        assertEquals(Timing(0, 150), times.latestTiming(Prayer.ASR, 900))
+        assertEquals(Timing(149, 150), times.latestTiming(Prayer.ASR, 1200))
+        assertEquals(null, times.latestTiming(Prayer.SUNRISE, 500))
+        // After midnight, العشاء of the day before goes on; at الفجر, a new day.
+        assertEquals(Timing(300 + 59, 600), times.latestTiming(Prayer.ISHA, 59))
+        assertEquals(null, times.latestTiming(Prayer.ISHA, 300))
+    }
 }

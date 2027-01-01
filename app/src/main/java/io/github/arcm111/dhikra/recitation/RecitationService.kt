@@ -95,6 +95,7 @@ class RecitationService : Service() {
                 this.hearing = hearing
                 running = true
                 Recitation.begin(null, mic = true)
+                RecitationReading.follow(this)
                 floating.follow(scope)
                 thread(name = "recitation-sound") { listen(hearing) }
                 thread(name = "recitation-recognition", priority = Thread.NORM_PRIORITY) { follow() }
@@ -115,6 +116,7 @@ class RecitationService : Service() {
             val hearing = hear(granted, app)
             running = true
             Recitation.begin(app)
+            RecitationReading.follow(this)
             show(app)
             floating.follow(scope)
             thread(name = "recitation-sound") { listen(hearing) }

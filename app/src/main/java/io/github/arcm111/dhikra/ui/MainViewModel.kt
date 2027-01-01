@@ -529,6 +529,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         if (state.day == state.today) times?.timingAt(prayer, minutesNow(times.city.timeZone)) else Timing(1, 1)
                     }
                     updatePrayerLog { log ->
+                        // Changed meanwhile: told anew right after (what a prayer's time was set to is not undone).
+                        val latest = _state.value
+                        if (latest.day != state.day || latest.progress != state.progress) return@updatePrayerLog log
                         val started = if (log.start == null) log.copy(start = begun.start, skipped = begun.skipped) else log
                         missing.entries.fold(started) { kept, (day, done) -> kept.with(day, tracked, done) }
                             .with(state.day, tracked, doneToday, timing)
@@ -549,6 +552,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (tasks.isNotEmpty()) updateProgress { progress ->
             tasks.forEach { if (madeUp) progress[it.id] = it.target else progress.remove(it.id) }
         }
+    }
+
+    /**
+     * [prayer] of [day] was prayed at [minutes] (of the day's clock), told afterwards: kept as prayed
+     * then, missed no more, and its task in the day's program checked.
+     */
+    fun setPrayerPrayed(day: String, prayer: Prayer, minutes: Int) {
+        val current = _state.value
+        val followed = day == current.day
+        val tasks = prayerTasks(current.schedule.sections, prayer).map { it.step }
+        if (followed && tasks.isNotEmpty()) updateProgress { progress -> tasks.forEach { progress[it.id] = it.target } }
+        viewModelScope.launch(Dispatchers.Default) {
+            val times = prayerTimesOn(day)
+            updatePrayerLog { it.prayed(day, prayer, times?.timingAt(prayer, minutes)) }
+            // A day before's record of the program too, if it has one: taken up again, it says the same.
+            if (!followed) withContext(Dispatchers.IO) {
+                val progress = repository.history.loadProgress(day)
+                if (!progress.isNullOrEmpty()) repository.saveProgress(day, progress + tasks.associate { it.id to it.target })
+            }
+        }
+    }
+
+    /** The prayer times of [day] (`yyyy-MM-dd`) in the user's city; null without one. */
+    suspend fun prayerTimesOn(day: String): PrayerTimetable? = withContext(Dispatchers.IO) {
+        repository.loadPrayerCity()?.let { prayerSource.timetable(it, day) }
     }
 
     private suspend fun updatePrayerLog(transform: (PrayerLog) -> PrayerLog) = prayerLogLock.withLock {

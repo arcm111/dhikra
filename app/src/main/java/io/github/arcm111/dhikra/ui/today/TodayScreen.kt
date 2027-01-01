@@ -16,6 +16,7 @@ import io.github.arcm111.dhikra.data.ProgressPeriod
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.produceState
 import io.github.arcm111.dhikra.data.appPrayerTimes
 import io.github.arcm111.dhikra.ui.library.collectionName
@@ -90,6 +91,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -174,6 +176,8 @@ import io.github.arcm111.dhikra.ui.components.starLattice
 import io.github.arcm111.dhikra.ui.components.NightInk
 import io.github.arcm111.dhikra.ui.theme.ForestLight
 import io.github.arcm111.dhikra.data.Prayer
+import io.github.arcm111.dhikra.data.hasEnded
+import io.github.arcm111.dhikra.data.latestTiming
 import io.github.arcm111.dhikra.ui.theme.OrangeLight
 import io.github.arcm111.dhikra.ui.theme.Orange
 import kotlin.math.PI
@@ -316,6 +320,7 @@ private fun DayView(
                     clockMinutes = clockMinutes,
                     prayers = prayerTimeline,
                     onClick = actions.onOpenCalendar,
+                    timeZone = zone,
                     modifier = headerCard.padding(bottom = 8.dp),
                 )
                 ProgressCard(
@@ -330,13 +335,16 @@ private fun DayView(
                     modifier = headerCard,
                 )
             }
-            // The city the times are for, the qibla; the prayer time going on (its countdown), a card for each city.
+            // The city the times are for, the qibla, their settings; for each city its clock and the prayer time going on (its countdown).
             MainTab.Prayer -> DhikraHeader(bottomPadding = 12.dp, colors = headerColors) {
                 TopAppBar(
                     title = { io.github.arcm111.dhikra.ui.prayer.PrayerTabTitle(cities) },
                     actions = {
                         IconButton(onClick = actions.onOpenQibla) {
                             Icon(io.github.arcm111.dhikra.ui.components.CompassIcon, stringResource(R.string.qibla_title), tint = Color.White)
+                        }
+                        IconButton(onClick = actions.onOpenPrayerSettings) {
+                            Icon(Icons.Outlined.Settings, stringResource(R.string.prayer_settings), tint = Color.White)
                         }
                         menu()
                     },
@@ -347,37 +355,57 @@ private fun DayView(
                 if (cities.homeId == null) {
                     ChooseCityCard(onClick = cities::pickHome, inHeader = true, modifier = headerCard)
                 } else {
+                    // The height of the cities' cards: the empty one that adds another is as tall.
+                    var cardHeight by remember { mutableIntStateOf(0) }
+                    val density = LocalDensity.current
                     HorizontalPager(
                         state = cities.pager,
-                        key = { cities.ids.getOrElse(it) { it } },
+                        key = { cities.ids.getOrElse(it) { "add" } },
                         contentPadding = PaddingValues(horizontal = side + CardSide),
                         pageSpacing = CardSide * 2,
                         verticalAlignment = Alignment.Top,
                     ) { page ->
                         val timetable = cities.ids.getOrNull(page)?.let(cities::timetableOf)
-                        if (timetable == null) {
-                            Box(Modifier.fillMaxWidth().height(124.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = MustardLight) }
+                        if (page >= cities.addPage) {
+                            io.github.arcm111.dhikra.ui.prayer.AddCityCard(
+                                onClick = cities::pickAnother,
+                                color = HeaderGlass,
+                                minHeight = if (cardHeight > 0) with(density) { cardHeight.toDp() } else 196.dp,
+                            )
+                        } else if (timetable == null) {
+                            Box(Modifier.fillMaxWidth().height(196.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = MustardLight) }
                         } else {
                             // The user's own city's as the page has it; another's by its own clock.
                             val home = timetable.city.id == cities.homeId
                             val there = rememberMinuteOfDay(timetable.city.timeZone)
                             val minutes = if (home) clockMinutes else there
-                            PrayerTimeCard(
-                                timeline = prayerTimeline.takeIf { home } ?: remember(timetable, minutes) { buildDayTimeline(emptyList(), timetable, minutes) },
-                                timetable = timetable,
-                                nowMinutes = minutes,
-                                inHeader = true,
-                                timeZone = timetable.city.timeZone,
-                            )
-                        }
-                    }
-                    // Which of the cities it is: a dot each, the one shown lit.
-                    if (cities.ids.size > 1) {
-                        Row(Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            repeat(cities.ids.size) { i ->
-                                Box(Modifier.size(6.dp).clip(CircleShape).background(Color.White.copy(alpha = if (i == cities.pager.currentPage) 0.95f else 0.35f)))
+                            Column(Modifier.onSizeChanged { cardHeight = it.height }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                io.github.arcm111.dhikra.ui.prayer.CityClockCard(timetable.city, minutes, home, HeaderGlass)
+                                PrayerTimeCard(
+                                    timeline = prayerTimeline.takeIf { home } ?: remember(timetable, minutes) { buildDayTimeline(emptyList(), timetable, minutes) },
+                                    timetable = timetable,
+                                    nowMinutes = minutes,
+                                    inHeader = true,
+                                    timeZone = timetable.city.timeZone,
+                                )
                             }
                         }
+                    }
+                    // Which of the cities it is: a dot each, the one shown lit; and a small «+» for the empty card.
+                    Row(
+                        Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        repeat(cities.ids.size) { i ->
+                            Box(Modifier.size(6.dp).clip(CircleShape).background(Color.White.copy(alpha = if (i == cities.pager.currentPage) 0.95f else 0.35f)))
+                        }
+                        Icon(
+                            Icons.Filled.Add,
+                            null,
+                            tint = Color.White.copy(alpha = if (cities.pager.currentPage == cities.addPage) 0.95f else 0.45f),
+                            modifier = Modifier.size(10.dp),
+                        )
                     }
                 }
             }
@@ -433,6 +461,10 @@ private fun DayView(
                 )
                 // Always there, if empty: the page stays at its top when the window is turned.
                 item(key = "header") { if (short) header() }
+                // The day's Quran: its target and how much of it is read, and the recitation listened to.
+                item(key = "quran") {
+                    QuranWirdCard(today = state.today, actions = actions, onOpenQuran = { tab = MainTab.Quran }, modifier = card)
+                }
                 item(key = "program") {
                     ProgramEntryCard(
                         program = state.program,
@@ -441,26 +473,29 @@ private fun DayView(
                         modifier = card,
                     )
                 }
-                // «الآن»: the sections whose time it is, when there are any.
+                // «الآن»: the prayer going on until it is prayed, then the sections whose time it is, when there are any.
                 val period = timeline.periods.getOrNull(timeline.currentIndex)
-                val due = period?.let { nowAndNext(sections, it.start, it.end, nowMinutes).now }.orEmpty()
+                // Yesterday's, taken up again, are all past their time.
+                val toPray = if (state.followingPast) emptyList() else timeline.prayerToPray(sections, state::isComplete)
+                val due = (toPray + period?.let { nowAndNext(sections, it.start, it.end, nowMinutes).now }.orEmpty()).distinctBy { it.id }
                 if (due.isNotEmpty()) {
                     item(key = "now") {
-                        NowCard(sections = due, state = state, empty = "", onOpenSection = onOpenSection, modifier = card)
+                        NowCard(
+                            sections = due,
+                            state = state,
+                            empty = "",
+                            onOpenSection = onOpenSection,
+                            modifier = card,
+                            toPray = timeline.prayers.getOrNull(timeline.prayerIndex)?.takeIf { toPray.isNotEmpty() },
+                            toPrayIn = toPray.mapTo(mutableSetOf()) { it.id },
+                        )
                     }
                 }
-                // Under it, the day's others not done yet, folded: those to come, then those whose time has passed.
-                val rest = timeline.stillToDo(due.mapTo(mutableSetOf()) { it.id }) { it.trackableItems.isNotEmpty() && !isFinished(it, state) }
-                if (rest.later.isNotEmpty()) {
-                    item(key = "later") {
-                        FoldedSectionsCard(stringResource(R.string.home_later), rest.later, state, onOpenSection, card) { section ->
-                            section.reminderMinutes?.let { formatClock(it) + "  ·  " + untilText(minutesLeft(it, nowMinutes)) }
-                        }
-                    }
-                }
-                if (rest.unfinished.isNotEmpty()) {
+                // Under it, folded, the day's others not done yet whose time has passed.
+                val unfinished = timeline.stillToDo(due.mapTo(mutableSetOf()) { it.id }) { it.trackableItems.isNotEmpty() && !isFinished(it, state) }
+                if (unfinished.isNotEmpty()) {
                     item(key = "unfinished") {
-                        FoldedSectionsCard(stringResource(R.string.home_unfinished), rest.unfinished, state, onOpenSection, card) { section ->
+                        FoldedSectionsCard(stringResource(R.string.home_unfinished), unfinished, state, onOpenSection, card) { section ->
                             section.reminderMinutes?.let(::formatClock)
                         }
                     }
@@ -643,7 +678,11 @@ private fun RowScope.NavItem(tab: MainTab, selected: MainTab, onSelect: (MainTab
                 .clip(CircleShape)
                 .background(if (on) scheme.primary.copy(alpha = 0.12f) else Color.Transparent)
                 .padding(horizontal = 14.dp, vertical = 3.dp),
-        ) { Icon(tab.icon, null, tint = tint, modifier = Modifier.size(22.dp)) }
+        ) {
+            Icon(tab.icon, null, tint = tint, modifier = Modifier.size(22.dp))
+            // A recitation listened to, told on every tab.
+            if (tab == MainTab.Quran) RecitationDot(Modifier.align(Alignment.TopEnd))
+        }
         Text(
             stringResource(tab.label),
             style = MaterialTheme.typography.labelSmall,
@@ -677,7 +716,7 @@ private fun MainTabHeader(
 
 /**
  * The prayer tab's page: the day's prayer times in the city shown in the header, with their alerts
- * (the user's own city's only) and the way to their settings; then the user's prayers at a glance
+ * (the user's own city's only); then the user's prayers at a glance
  * ([PrayerNowCard], opening the calendar), and today's missed ones to make up.
  */
 @Composable
@@ -694,13 +733,16 @@ private fun PrayerTabBody(
     header: (@Composable () -> Unit)? = null,
 ) {
     val direction = LocalLayoutDirection.current
+    // The prayer whose time prayed is being told.
+    var telling by rememberSaveable { mutableStateOf<Prayer?>(null) }
+    telling?.let { prayer -> TellPrayed(prayer, state, actions, nowMinutes, onDone = { telling = null }) }
     Column(modifier.verticalScroll(rememberScrollState()).padding(top = contentPadding.calculateTopPadding() - 12.dp)) {
         header?.invoke()
         Column(
             Modifier.padding(
                 start = contentPadding.calculateStartPadding(direction) + 8.dp,
                 end = contentPadding.calculateEndPadding(direction),
-                top = 4.dp,
+                top = 12.dp,
                 bottom = contentPadding.calculateBottomPadding() - 64.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -708,22 +750,12 @@ private fun PrayerTabBody(
             cities.shown?.let { shown ->
                 val there = rememberMinuteOfDay(shown.city.timeZone)
                 val minutes = if (cities.homeShown) nowMinutes else there
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            stringResource(R.string.prayer_today),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.weight(1f).padding(start = 4.dp).semantics { heading() },
-                        )
-                        IconButton(onClick = actions.onOpenPrayerSettings) {
-                            Icon(Icons.Outlined.Settings, stringResource(R.string.prayer_settings), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-                        }
-                    }
-                    // Another city's without bells: the alerts follow the user's own.
-                    io.github.arcm111.dhikra.ui.prayer.DayTimes(shown, shown.next(minutes), minutes, if (cities.homeShown) state.prayerAlerts else emptyMap())
-                }
+                // Another city's without bells: the alerts follow the user's own.
+                io.github.arcm111.dhikra.ui.prayer.DayTimes(
+                    shown, minutes,
+                    alerts = if (cities.homeShown) state.prayerAlerts else emptyMap(),
+                    prayed = if (cities.homeShown) prayedOf(state, shown, minutes) { telling = it } else null,
+                )
             }
             val home = state.prayerTimes
             if (home != null && timeline != null) {
@@ -743,6 +775,49 @@ private fun PrayerTabBody(
             }
         }
     }
+}
+
+/**
+ * How today's prayers stand on the rows of their times, each opened by [onPrayer]. None while
+ * yesterday's program is followed: today's prayers are not checked off then.
+ */
+private fun prayedOf(state: UiState, timetable: io.github.arcm111.dhikra.data.PrayerTimetable, nowMinutes: Int, onPrayer: (Prayer) -> Unit): io.github.arcm111.dhikra.ui.prayer.PrayedMarks? {
+    if (state.day != state.today) return null
+    val marks = io.github.arcm111.dhikra.ui.prayer.prayedMarks(
+        record = state.prayerLog.days[state.today],
+        tracked = io.github.arcm111.dhikra.data.trackedPrayers(state.schedule.sections),
+        timetable = timetable,
+        begun = { timetable.latestTiming(it, nowMinutes) != null },
+        ended = { timetable.hasEnded(it, nowMinutes) },
+    )
+    return io.github.arcm111.dhikra.ui.prayer.PrayedMarks(marks, onPrayer)
+}
+
+/** Telling when today's [prayer] was prayed (see [io.github.arcm111.dhikra.ui.prayer.PrayedSheet]). */
+@Composable
+private fun TellPrayed(prayer: Prayer, state: UiState, actions: HomeActions, nowMinutes: Int, onDone: () -> Unit) {
+    val timetable = state.prayerTimes
+    val latest = timetable?.latestTiming(prayer, nowMinutes)
+    if (timetable == null || latest == null || state.day != state.today) {
+        // The day turned meanwhile.
+        LaunchedEffect(Unit) { onDone() }
+        return
+    }
+    val record = state.prayerLog.days[state.today]
+    val madeUp = record != null && prayer in record.madeUp
+    val done = record != null && prayer in record.done
+    val ended = timetable.hasEnded(prayer, nowMinutes)
+    io.github.arcm111.dhikra.ui.prayer.PrayedSheet(
+        prayer = prayer,
+        timetable = timetable,
+        latest = latest,
+        kept = record?.timing?.get(prayer)?.takeIf { done && !madeUp },
+        now = !ended,
+        onPrayed = { minutes -> actions.onPrayerPrayed(state.today, prayer, minutes); onDone() },
+        onNotPrayed = if (done || madeUp) ({ actions.onPrayerMadeUp(state.today, prayer, false); onDone() }) else null,
+        onMadeUp = if (ended && !madeUp) ({ actions.onPrayerMadeUp(state.today, prayer, true); onDone() }) else null,
+        onDismiss = onDone,
+    )
 }
 
 /**
@@ -941,20 +1016,18 @@ private fun PrayerTimeCard(
                 Spacer(Modifier.height(6.dp))
                 Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
                     TimerRing(elapsed = share, color = accent, modifier = Modifier.fillMaxSize())
-                    // The time left: «٧:٣٤» (h:mm), and in the last hour «٤٥:٠٩» (m:ss).
+                    // The time left: «٧:٣٤» (h:mm), and in the last hour «٤٥:٠٩» (m:ss), then its seconds.
                     val clock = if (underHour) {
-                        "%d:%02d".format(secondsLeft / 60, secondsLeft % 60)
+                        countdownText(secondsLeft)
                     } else {
-                        "%d:%02d".format(secondsLeft / 3600, secondsLeft % 3600 / 60)
+                        uiDigits("%d:%02d".format(secondsLeft / 3600, secondsLeft % 3600 / 60))
                     }
                     val spoken = untilDescription(secondsLeft)
-                    Text(
-                        text = uiDigits(clock),
-                        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-                        fontWeight = FontWeight.SemiBold,
+                    SteadyDigits(
+                        clock,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = Color.White,
-                        maxLines = 1,
-                        modifier = Modifier.semantics { contentDescription = spoken },
+                        modifier = Modifier.clearAndSetSemantics { contentDescription = spoken },
                     )
                 }
                 Spacer(Modifier.height(6.dp))
@@ -1217,9 +1290,11 @@ private fun Modifier.centredAt(x: Float): Modifier = layout { measurable, constr
 /** A prayer's initial: the first letter of its name after the article («ف» الفجر, «ع» العصر and العشاء). */
 @Composable
 internal fun prayerInitial(prayer: Prayer): String {
-    val name = stringResource(prayer.label)
-    return name.removePrefix("ال").ifEmpty { name }.take(1)
+    return prayerInitial(stringResource(prayer.label))
 }
+
+/** The first letter of a prayer's [name], after its article. */
+internal fun prayerInitial(name: String): String = name.removePrefix("ال").ifEmpty { name }.take(1)
 
 /**
  * «الآن»: the section(s) of the prayer time going on whose time came last, put forward the same
@@ -1234,6 +1309,9 @@ private fun NowCard(
     empty: String,
     onOpenSection: (String) -> Unit,
     modifier: Modifier = Modifier,
+    /** The time of the prayer going on, while it is not prayed, and the sections it is in (ids). */
+    toPray: DayPeriod? = null,
+    toPrayIn: Set<String> = emptySet(),
 ) {
     val scheme = MaterialTheme.colorScheme
     val green = scheme.primary
@@ -1259,7 +1337,13 @@ private fun NowCard(
                     NowSection(
                         section,
                         state,
-                        label = listOfNotNull(stringResource(R.string.home_now), section.reminderMinutes?.let(::formatClock)).joinToString("  ·  "),
+                        label = listOfNotNull(
+                            stringResource(R.string.home_now),
+                            // The prayer still to pray: until when.
+                            toPray?.prayer?.takeIf { section.id in toPrayIn }
+                                ?.let { stringResource(R.string.home_prayer_until, stringResource(it.label), formatClock(toPray.end)) }
+                                ?: section.reminderMinutes?.let(::formatClock),
+                        ).joinToString("  ·  "),
                         onOpen = { onOpenSection(section.id) },
                     )
                 }
@@ -2097,14 +2181,9 @@ private fun progressMessage(timeline: DayTimeline, sections: List<ProgramSection
     if (sections.none { it.trackableItems.isNotEmpty() }) return null
     val left = sections.count(::open)
     if (left == 0) return stringResource(R.string.progress_all_done)
-    val index = timeline.currentIndex
-    val nowLeft = timeline.periods.getOrNull(index)?.sections?.count(::open) ?: 0
-    val nextPrayer = timeline.periods.getOrNull(index + 1)?.prayer
-    return if (nowLeft > 0 && nextPrayer != null) {
-        pluralStringResource(R.plurals.progress_left_before, nowLeft, uiDigits(nowLeft), stringResource(nextPrayer.label))
-    } else {
-        pluralStringResource(R.plurals.progress_left_today, left, uiDigits(left))
-    }
+    val (count, before) = timeline.sectionsLeft(sections, ::open)
+    return if (before != null) pluralStringResource(R.plurals.progress_left_before, count, uiDigits(count), stringResource(before.label))
+    else pluralStringResource(R.plurals.progress_left_today, count, uiDigits(count))
 }
 
 

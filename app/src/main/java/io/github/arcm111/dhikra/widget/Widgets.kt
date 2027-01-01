@@ -49,6 +49,7 @@ import kotlin.math.sin
  * - «وقت الصلاة»: as the header's prayer card — the time left to the next prayer on a draining
  *   ring (counting down live), its name and hour, the prayer going on with the city, and the
  *   day's prayers on a 24-hour line;
+ * - «تقدّم اليوم»: the progress card of the main view (see [ProgressWidget]);
  * - «التقويم الهجري»: the Hijri month (Umm al-Qura), each day with its Gregorian date under it,
  *   today in gold.
  * Both read what the app has stored, and are redrawn when the prayer changes or the day turns.
@@ -79,12 +80,14 @@ object Widgets {
 
     private const val REFRESH_DELAY_MS = 400L
 
-    internal fun updateAll(context: Context) {
+    /** Redraws every widget; on a [tick] (the prayer widget's, every minute) the progress only when it is due. */
+    internal fun updateAll(context: Context, tick: Boolean = false) {
         val manager = AppWidgetManager.getInstance(context)
         val prayer = manager.getAppWidgetIds(ComponentName(context, PrayerWidget::class.java))
         val hijri = manager.getAppWidgetIds(ComponentName(context, HijriWidget::class.java))
         val timing = manager.getAppWidgetIds(ComponentName(context, PrayerTimingWidget::class.java))
-        if (prayer.isEmpty() && hijri.isEmpty() && timing.isEmpty()) {
+        val progress = manager.getAppWidgetIds(ComponentName(context, DayProgressWidget::class.java))
+        if (prayer.isEmpty() && hijri.isEmpty() && timing.isEmpty() && progress.isEmpty()) {
             cancelTick(context)
             return
         }
@@ -110,8 +113,18 @@ object Widgets {
             // The day's chart changes as each prayer's time ends: at the next prayer.
             timetable?.next(minutes)?.let { next -> nextUpdate = minOf(nextUpdate, now + (next.inMinutes + 1) * 60_000L) }
         }
+        if (progress.isNotEmpty()) {
+            if (!tick || now >= progressDue) {
+                val left = ProgressWidget.update(context, manager, progress, repository, zone, now)
+                progressDue = minOf(nextMidnight(now, zone), left ?: Long.MAX_VALUE)
+            }
+            nextUpdate = minOf(nextUpdate, progressDue)
+        }
         scheduleTick(context, nextUpdate)
     }
+
+    /** When the progress widget next changes by itself (0: not drawn since the app's process began). */
+    @Volatile private var progressDue = 0L
 
     // ---------------------------------------------------------------- The prayer time
 
@@ -640,7 +653,7 @@ class PrayerWidget : AppWidgetProvider() {
         updateAsync(context)
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Widgets.ACTION_TICK) updateAsync(context) else super.onReceive(context, intent)
+        if (intent.action == Widgets.ACTION_TICK) updateAsync(context, tick = true) else super.onReceive(context, intent)
     }
 }
 
@@ -652,12 +665,12 @@ class HijriWidget : AppWidgetProvider() {
         updateAsync(context)
 }
 
-private fun BroadcastReceiver.updateAsync(context: Context) {
+internal fun BroadcastReceiver.updateAsync(context: Context, tick: Boolean = false) {
     val pending = goAsync()
     val app = context.applicationContext
     thread(name = "widgets") {
         try {
-            runCatching { Widgets.updateAll(app) }
+            runCatching { Widgets.updateAll(app, tick) }
         } finally {
             pending.finish()
         }

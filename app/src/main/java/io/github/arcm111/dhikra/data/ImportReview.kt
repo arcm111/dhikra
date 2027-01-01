@@ -139,7 +139,8 @@ private fun ProgramItem.remapped(entryId: (String) -> String, groupId: (String) 
 )
 
 /** The same text: all its fields but its id. */
-private fun LibraryEntry.sameAs(other: LibraryEntry): Boolean = copy(id = other.id) == other
+// (Filed under another category, or none, it is the same text: the library's category stays.)
+private fun LibraryEntry.sameAs(other: LibraryEntry): Boolean = copy(id = other.id, category = other.category) == other
 
 /** The same words read (a Quran passage: the same ayat), whatever its title. */
 private fun LibraryEntry.sameWordsAs(other: LibraryEntry): Boolean = when {

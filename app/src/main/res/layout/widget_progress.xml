@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- «تقدّم اليوم»: the main view's progress card — the share done on a ring, what is left and the steps
+     done, and the sections by prayer time (see ProgressWidget). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/progress_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_night" android:layoutDirection="rtl">
+    <ImageView android:id="@+id/progress_bg" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:scaleType="fitXY" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="14dp" android:paddingEnd="14dp">
+        <FrameLayout android:layout_width="52dp" android:layout_height="52dp">
+            <ImageView android:id="@+id/progress_ring" android:layout_width="match_parent" android:layout_height="match_parent"
+                android:importantForAccessibility="no" />
+            <TextView android:id="@+id/progress_share" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_gravity="center" android:singleLine="true" android:textColor="#FFFFFFFF" android:textSize="14sp"
+                android:includeFontPadding="false" android:fontFamily="sans-serif-medium" android:text="٤٠٪" />
+        </FrameLayout>
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:orientation="vertical" android:layout_marginStart="12dp" android:layout_marginEnd="8dp">
+            <TextView android:id="@+id/progress_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:singleLine="true" android:ellipsize="end" android:textAlignment="viewStart" android:textColor="#FFFFFFFF" android:textSize="16sp"
+                android:includeFontPadding="false" android:fontFamily="sans-serif-medium" android:text="@string/today_progress" />
+            <TextView android:id="@+id/progress_message" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:singleLine="true" android:ellipsize="end" android:textAlignment="viewStart" android:textColor="#FFE6CF86" android:textSize="12sp"
+                android:includeFontPadding="false" android:layout_marginTop="3dp" android:fontFamily="sans-serif-medium" />
+            <TextView android:id="@+id/progress_steps" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:singleLine="true" android:ellipsize="end" android:textAlignment="viewStart" android:textColor="#E6FFFFFF" android:textSize="12sp"
+                android:includeFontPadding="false" android:layout_marginTop="3dp" />
+        </LinearLayout>
+        <ImageView android:id="@+id/progress_table" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:adjustViewBounds="true" android:scaleType="fitCenter" />
+    </LinearLayout>
+</FrameLayout>
